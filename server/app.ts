@@ -2,7 +2,7 @@ import express from "express";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
-import { deleteTask, openEvidence, readTrace, research } from "./research.js";
+import { checkDraft, deleteTask, openEvidence, readTrace, research } from "./research.js";
 import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
 import { find, inspect, open, AgentRole, Freshness } from "./engine.js";
@@ -26,6 +26,7 @@ export function createApp() {
   for (const [path, handler] of [
     ["/api/research", research],
     ["/api/research/open", openEvidence],
+    ["/api/research/check", checkDraft],
     ["/api/research/trace", readTrace],
     ["/api/research/delete", deleteTask],
   ] as const)

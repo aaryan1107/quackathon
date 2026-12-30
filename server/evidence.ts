@@ -18,6 +18,9 @@ export interface Unit {
   text: string;
   /** Column names, for a table row. */
   columns?: string;
+  /** The sentences on either side in the same paragraph. */
+  before?: string;
+  after?: string;
   start?: number;
   end?: number;
   terms: Set<string>;
@@ -87,6 +90,44 @@ const counts = (text: string, question: string) => {
   // "30 days" is a number of days, not of exports.
   return number.test(without(kept, DATE, REFERENCE, ...(/\bhow many\b/i.test(question) && !new RegExp(`\\b${PERIODS}\\b`, "i").test(question) ? [SPAN] : [])));
 };
+/** "How many jobs" is not answered by "each job can contain 250 rows": when the thing is named, it must be what is counted. */
+function countsThese(text: string, question: string): boolean {
+  const asked = question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
+  const head = asked && words(asked).at(-1);
+  if (!head) return true;
+  if (head === "time") return /\b(once|twice|thrice|times?)\b/i.test(text);
+  const raw = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const said = raw.flatMap(words);
+  if (!said.includes(head)) return true; // named differently here: the other checks decide
+  // A number up to four words before the thing, or one that follows it as its value.
+  const near = said.some((w, i) => w === head && raw.slice(Math.max(0, i - 4), i).some((x) => number.test(x)));
+  return near || new RegExp(`\\b${head}\\p{L}*\\b[^.;]{0,30}(\\bis|\\bare|\\bto|:|=|\\bof)\\s+(up to |about |around |only )?(${NUMBER})(?!\\S*\\s+\\p{L}{3,}s\\b)`, "iu").test(text);
+}
+const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec";
+const DAYS = "(?:mon|tues|wednes|thurs|fri|satur|sun)days?";
+const TIME = has(String.raw`\b\d{1,2}([:.]\d\d)?\s?(am|pm|a\.m|p\.m)\b|\b([01]?\d|2[0-3]):[0-5]\d\b|\b(noon|midnight|midday|dawn|dusk|sunset|sunrise)\b`, `\\b(${MONTHS})\\b`, `\\b${DAYS}\\b`, `\\b${PERIODS}\\b`, String.raw`\b(19|20)\d\d\b`);
+const ROLE = /\b(managers?|directors?|teams?|committees?|councils?|boards?|owners?|nurses?|doctors?|physicians?|clinicians?|pharmacists?|officers?|departments?|office|staff|engineers?|administrators?|admins?|members?|volunteers?|crews?|editors?|authors?|founders?|presidents?|chairs?|secretar(y|ies)|treasurers?|inspectors?|technicians?|coordinators?|supervisors?|partners?|researchers?|scientists?|professors?|teachers?|trainers?|coach(es)?|rangers?|wardens?|curators?|librarians?|lawyers?|judges?|auditors?|contractors?|suppliers?|agenc(y|ies)|compan(y|ies)|authorit(y|ies)|unions?|groups?|desk|parents?|guardians?|residents?|employees?|students?|customers?|users?|guests?|visitors?|drivers?|operators?|specialists?|consultants?|advis[eo]rs?|assistants?|leads?|heads?|mayor|ministers?|society|association|foundation|institute|university)\b/gi;
+/** Does the passage name a person, role or group that the question did not already name? */
+function namesSomeone(text: string, question: string): boolean {
+  const asked = termsOf(question);
+  const fresh = (name: string) => words(name).some((w) => !asked.has(w));
+  if ((text.match(ROLE) ?? []).some(fresh)) return true;
+  const calendar = new RegExp(`^(${MONTHS}|${DAYS}|i|the|a|an|in|on|at|for|if|when|after|before|it|this|these|all|each|every|no)$`, "i");
+  const people = [...text.matchAll(/(?:\b(?:Dr|Mr|Mrs|Ms|Prof)\.?\s+)?\b\p{Lu}[\p{Ll}'’-]+(?:\s+\p{Lu}[\p{Ll}'’-]+)+/gu)].map((m) => m[0]);
+  if (people.some((n) => n.split(/\s+/).filter((w) => !calendar.test(w)).length >= 2 && fresh(n))) return true;
+  return new RegExp(`\\bby (?!(${MONTHS}|${DAYS}|email|phone|post|mail|fax|bus|train|car|hand|default|law|then|the end|using|\\p{L}+ing)\\b)(the |a |an |our |your |its )?\\p{L}`, "iu").test(text);
+}
+/** Does the passage put something somewhere, once times and durations are set aside? */
+function namesPlace(text: string, question: string): boolean {
+  if (/\bwhere\b/i.test(question) && /\b([Oo]pen|[Ss]elect|[Cc]hoose|[Cc]lick|[Tt]ap|[Gg]o to|[Vv]isit|[Uu]nder)\b[^.]{0,40}\p{Lu}\p{Ll}+/u.test(text)) return true;
+  const rest = text
+    .replace(new RegExp(`\\b(in|on|at|from|to|by|until|through|between|and)\\s+(the )?((early|late|mid|end of|first|last|second|third|next) )*(\\d{1,2}(st|nd|rd|th)? )?(${MONTHS}|${DAYS})\\b( mornings?| evenings?| afternoons?| nights?)?( \\d{1,4})?`, "gi"), " ")
+    .replace(new RegExp(`\\b(in|on|at|for|within|over|to|from)\\s+(the )?(\\p{L}+ ){0,2}(${NUMBER}|${PERIODS}|mornings?|evenings?|afternoons?|noon|midnight|\\d)\\S*`, "giu"), " ")
+    .replace(/\b(in|on|at|to|from) (advance|person|full|total|general|time|least|most|once|request|average|addition|case|order|use|place|hold|sale|line|foot|demand|cash|writing|charge|cost|duty|call|no|any|which|that|this|these|it|them|all)\b/gi, " ");
+  const city = /\b(city|country|town|village)\b/i.test(question);
+  const place = city ? /\b([Ii]n|[Aa]t|[Tt]o|[Ff]rom|[Nn]ear|[Oo]utside)\s+(the )?\p{Lu}\p{L}+/u : /\b(in|at|on|near|to|from|inside|outside|behind|beside|under|above|below|opposite|next to|into|through|via|along|across|off|by)\s+(the |a |an |our |your |its |any |each )?\p{L}{3,}/iu;
+  return place.test(rest) || (!city && /\b(floor|building|street|road|avenue|hall|desk|lobby|entrance|platform|station)\b/i.test(rest) && /\d|\p{Lu}/u.test(rest));
+}
 interface Asks {
   asked: RegExp;
   /** Does the passage state a value of this kind? */
@@ -102,7 +143,7 @@ const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+$
 /** A question about a value is only answered by a passage that states one. */
 const ASKS: Asks[] = [
   {
-    asked: /\bhow much (does|do|is|are|would|will)\b.*\b(cost|pay|charge)|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
+    asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
     stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
     column: PRICE, words: new Set(),
   },
@@ -111,7 +152,7 @@ const ASKS: Asks[] = [
     stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit/iu.test(t) || RATE.test(t) || (LIMIT.test(t) && counts(t, q)),
     column: has(String.raw`\b(limit|quota|max|maximum|cap)\b`, `\\bper ${PERIODS}`), words: new Set(),
   },
-  { asked: /\bhow many\b/i, stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t, q), column: /^$/, words: new Set() },
+  { asked: /\bhow many\b/i, stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || (/\bhow many times\b/i.test(q) && /\b(once|twice|thrice)\b/i.test(t)) || (counts(t, q) && countsThese(t, q)), column: /^$/, words: new Set() },
   {
     asked: /\bhow long\b/i,
     stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
@@ -123,8 +164,25 @@ const ASKS: Asks[] = [
     stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
     column: /\b(date|day|month|year|released?|launched)\b/i, words: new Set(),
   },
+  {
+    asked: /\bwhen (do|does|is|are|can|must|should|may)\b|\b(at )?what time\b/i,
+    stated: (t) => TIME.test(t) || /\b(before|after|until|during|once|whenever|as soon as|when|while|every|daily|weekly|monthly|annually|immediately)\b/i.test(t),
+    column: /\b(date|day|time|hours|opens?|closes?|starts?|ends?)\b/i, words: new Set(),
+  },
+  { asked: /\bwho(se|m)?\b(?! (want|need|wish)s?\b)/i, stated: (t, q) => namesSomeone(t, q), column: /\b(name|owner|contact|author|lead|manager|by)\b/i, words: new Set() },
+  { asked: /\bwhere\b|\b(what|which) (city|country|town|village|building|room|floor|address|street|location|place|venue|region)\b/i, stated: (t, q) => namesPlace(t, q), column: /\b(where|location|place|city|country|room|address|venue|region|office)\b/i, words: new Set() },
+  {
+    asked: /\bwhy\b|\bwhat (is|was|were|are) the (reason|cause)|\bwhat caused\b/i,
+    stated: (t) => /\b(because|due to|owing to|thanks to|caus\w+|reasons?|as a result|therefore|in order to|so that|so (it|they|we|you|the|its|their|visitors|users|guests|neighbou?r\w*)|since (it|they|we|the|this|these|there)|means that|lead(s|ing)? to|led to|damag\w+|to (avoid|prevent|protect|reduce|stop|keep|make|allow|let|help|ensure|improve|save|limit|meet|comply|give|minimi[sz]e|preserve|maintain|cut|free|support))\b/i.test(t),
+    column: /\b(reason|why|cause)\b/i, words: new Set(),
+  },
+  {
+    asked: /\bhow (fast|big|large|heavy|far|tall|deep|hot|cold|old|wide|high|thick|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
+    stated: (t) => number.test(without(t, REFERENCE)) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
+    column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
+  },
 ];
-for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year"].entries())
+for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large heavy far tall deep hot cold old wide high thick loud early late much"].entries())
   ASKS[i].words = new Set(words(list));
 
 /** Names in the question, such as a plan or product. A capital that only starts a sentence, or a Title Case question, names nothing. */
@@ -144,8 +202,10 @@ export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot
 
 /** "monthly" and "per month" should meet. */
 const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "day", yearly: "year", annual: "year", annually: "year", weekly: "week", hourly: "hour" };
-const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? w);
-const termsOf = (text: string) => new Set(normal(words(text)));
+/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. */
+const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
+const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? root(w));
+export const termsOf = (text: string) => new Set(normal(words(text)));
 
 const EXTRA_STOP = new Set(normal(words("please tell show find give explain describe there any some about he she him her his they them say said talk mention speaker video")));
 export const versionIn = (text: string) => text.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
@@ -157,7 +217,16 @@ export function questionTerms(question: string, query: string): string[] {
 }
 
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+/** "Dr. Lind spoke" is one sentence. */
+export function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  for (const { segment } of segmenter.segment(text))
+    if (out.length && /(\b(Dr|Mr|Mrs|Ms|Prof|St|vs?|approx|No|Fig|Inc|Ltd|Jr|Sr|e\.g|i\.e)|(^|[\s(])\p{Lu})\.\s*$/u.test(out.at(-1)!)) out[out.length - 1] += segment;
+    else out.push(segment);
+  return out.map((s) => s.trim());
+}
 const MAX_QUOTE_TOKENS = 120;
+const MAX_BESIDE_TOKENS = 70;
 
 function unitsOf(doc: Doc, index: number): Unit[] {
   const units: Unit[] = [];
@@ -165,7 +234,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
   for (const slice of doc.slices) {
     if (slice.chrome) continue;
     const headings = termsOf([...slice.path, slice.title].join(" "));
-    const add = (text: string, extra: { columns?: string; start?: number; end?: number; lead?: string } = {}) => {
+    const add = (text: string, extra: { columns?: string; start?: number; end?: number; lead?: string; before?: string; after?: string } = {}) => {
       const { lead, ...rest } = extra;
       if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
       let quote = text;
@@ -201,7 +270,12 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       }
       if (i === 0 && line === slice.path.at(-1)) return; // the heading itself
       const text = line.replace(/^- /, "");
-      for (const { segment } of segmenter.segment(text)) add(segment.trim(), { lead });
+      const sentences = sentencesOf(text);
+      const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !givesOrders(sentences[n]) ? sentences[n] : undefined);
+      sentences.forEach((sentence, n) => {
+        const [before, after] = [beside(n - 1), beside(n + 1)];
+        add(sentence, { lead, ...(before ? { before } : {}), ...(after ? { after } : {}) });
+      });
       // "Limits:" gives the list items below it their meaning.
       if (/:\s*$/.test(line)) lead = line;
       else if (!line.startsWith("- ")) lead = "";
@@ -224,6 +298,10 @@ function similar(a: Set<string>, b: Set<string>): number {
   return shared / (a.size + b.size - shared || 1);
 }
 const isNumber = (t: string) => /^\d+$/.test(t);
+/** Words so general that a passage without them can still be about the same thing. */
+export const LOOSE = new Set(normal(words("type kind name called known people person thing part way example main new first many used use using make made take took place get give gave become became happen include included work different important large small major number amount time year day long high low old great good common general said say considered believed support allow offer provide require available possible apply give have need want set exception exceptions limit rule rules")));
+/** "They can make 20 requests" is about whatever came just before. */
+export const REFERS_BACK = /^(it|they|this|these|those|he|she|his|her|their|its|such)\b/i;
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
 
 const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
@@ -246,6 +324,8 @@ function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): b
 }
 /** For the local embedding model, where unrelated text already scores around 0.5. */
 const SAME_MEANING = 0.66;
+/** Unconfirmed passages shown for each question. */
+const NEAR = 3;
 
 export interface RankOptions {
   query: string;
@@ -321,6 +401,14 @@ export class Pool {
         }),
       );
       const total = [...idf.values()].reduce((a, b) => a + b, 0) || 1;
+      const version = versionIn(question.text);
+      // "What is the limit, and which keys are the exception?" asks two things. A passage may answer either.
+      const parts = question.text
+        .split(/,?\s+and\s+(?=(?:which|what|who|whose|how|when|where|why|is|are|does|do|can)\b)/i)
+        .map((p) => new Set(questionTerms(p, "")))
+        .filter((p) => p.size);
+      // Where each question word turns up, so a passage that lacks one can be compared with the rest of its page.
+      const elsewhere = new Map(terms.map((t) => [t, new Set(this.units.filter((u) => u.terms.has(t)).map((u) => u.doc))]));
       const scored = this.units.map((unit) => {
         const doc = this.docs[unit.doc]!;
         const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
@@ -334,8 +422,12 @@ export class Pool {
         const titled = terms.filter((t) => !own.includes(t) && !unit.context.has(t) && unit.title.has(t));
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         const about = termsOf(`${doc.title} ${doc.url} ${said}`);
+        // The page speaks of "contractors" in another line, so a line without them is about someone else.
+        const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && elsewhere.get(t)!.has(unit.doc));
+        const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
+        const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
         const allowed =
-          answered && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
+          answered && !otherVersion && (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
@@ -347,7 +439,7 @@ export class Pool {
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
         const denied = unit.columns !== undefined && !isNegated(question.text) && deniedCell(unit, terms);
         const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1) * (denied ? 0.5 : 1);
-        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, cosine, score: 0 };
+        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, weight: weight / total, cosine, score: 0 };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
       const [bestLexical, bestCosine] = [top((s) => s.lexical), top((s) => s.cosine)];
@@ -408,9 +500,10 @@ export class Pool {
         : [];
 
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
+      // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const near = ranked
-        .slice(0, first ? 1 : 2)
-        .filter((s) => !s.strong && (s.covers || s.cosine >= 0.6) && !qualifiers.includes(s.unit))
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+        .slice(0, NEAR)
         .map((s) => s.unit);
       questions.set(question.id, { candidates, qualifiers, near });
 
