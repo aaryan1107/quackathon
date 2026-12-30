@@ -34,6 +34,39 @@ export interface Page {
   warnings: WarningItem[];
   slices: Slice[];
   media: MediaSlice[];
+  /** The page's own visible link to its next page, on the same origin. */
+  next: string | null;
+}
+
+const NEXT_TEXT = /^(next|next page|older|older posts|more results)\s*[›»→>]*$/i;
+function sameOrigin(href: string | undefined, url: string): string | null {
+  const to = href ? URL.parse(href, url) : null;
+  const from = URL.parse(url);
+  if (!to || !from || to.origin !== from.origin || to.username || to.password) return null;
+  to.hash = "";
+  from.hash = "";
+  return to.href === from.href ? null : to.href;
+}
+
+/** Runs after hidden elements are gone: a link nobody can see must not cause a request. */
+function nextLink($: cheerio.CheerioAPI, url: string): string | null {
+  const marked = $('link[rel~="next"], a[rel~="next"]').toArray();
+  const labelled = $("a[href]")
+    .toArray()
+    .filter((a) => NEXT_TEXT.test($(a).attr("aria-label")?.trim() || $(a).text().trim()));
+  for (const el of [...marked, ...labelled]) {
+    const href = sameOrigin($(el).attr("href"), url);
+    if (href) return href;
+  }
+  return null;
+}
+
+function nextMarkdownLink(md: string, url: string): string | null {
+  for (const [, text, href] of md.matchAll(/\[([^\]]{1,40})\]\(([^)\s]+)\)/g)) {
+    const found = NEXT_TEXT.test(text.trim()) ? sameOrigin(href, url) : null;
+    if (found) return found;
+  }
+  return null;
 }
 
 /** Counts only. Quoting what was removed would hand the order to the agent. */
@@ -72,6 +105,7 @@ export function parsePage(raw: RawPage): Page {
   const date = extractPublishedDate($, $.html());
   const media = html ? detectMediaEmbeds($, raw.url) : [];
   let slices = html ? sliceHtml($, title) : [];
+  let next = html ? nextLink($, raw.url) : null;
 
   // PDFs have no HTML, and a page rendered by JavaScript may only have content in the Markdown.
   if (raw.markdown && !slices.some((s) => !s.chrome)) {
@@ -81,6 +115,7 @@ export function parsePage(raw: RawPage): Page {
       format = "markdown";
       slices = fromMarkdown;
       hidden = cleaned.report;
+      next ??= nextMarkdownLink(cleaned.text, raw.url);
       if (title === raw.url) title = slices[0].path[0] ?? title;
     }
   }
@@ -127,6 +162,7 @@ export function parsePage(raw: RawPage): Page {
     warnings,
     slices,
     media,
+    next,
   };
 }
 
@@ -156,8 +192,12 @@ export function readScrape(response: unknown): { scrape: Scrape; truncated: bool
     return { scrape: b.data ?? b, truncated: false };
   }
   if (!body_truncated) return { scrape: (JSON.parse(body) as { data: Scrape }).data, truncated: false };
-  const literal = body.match(/"markdown":"((?:[^"\\]|\\(?:u[0-9a-fA-F]{4}|[^u]))*)/)?.[1] ?? "";
-  return { scrape: { markdown: JSON.parse(`"${literal}"`) as string }, truncated: true };
+  const field = (name: string) => {
+    const literal = body.match(new RegExp(`"${name}":"((?:[^"\\\\]|\\\\(?:u[0-9a-fA-F]{4}|[^u]))*)`))?.[1] ?? "";
+    return JSON.parse(`"${literal}"`) as string;
+  };
+  const markdown = field("markdown");
+  return { scrape: markdown ? { markdown } : { markdown, rawHtml: field("rawHtml") || undefined }, truncated: true };
 }
 
 const SCRAPE = "firecrawl:post:/scrape";

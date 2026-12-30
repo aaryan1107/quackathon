@@ -17,7 +17,7 @@ import {
 import { cachedCall } from "./cache.js";
 import { loadPage } from "./pages.js";
 import { extractProduckBody } from "./produck.js";
-import { backingSentences, relevance } from "./rank.js";
+import { backingSentences, isNegated, relevance } from "./rank.js";
 import { countTokens, type SliceKind } from "./slices.js";
 
 export type AgentRole = "general" | "engineering" | "sales" | "security";
@@ -74,7 +74,8 @@ export interface OpenResult {
   content: string;
   /** Sentences copied verbatim from content that match the query. Empty when none does. */
   backing: string[];
-  provenance: { verified: boolean; backingSentences: string[] };
+  /** verified means the words occur verbatim. A negated match is quoted but never verified. */
+  provenance: { verified: boolean; negated: boolean; backingSentences: string[] };
   structuredTable?: { headers: string[]; rows: string[][] };
   videoMeta?: {
     mediaUrl: string;
@@ -110,7 +111,7 @@ const SPAM_DOMAIN_PATTERNS = [
   /medium\.com\/@.*best-/i,
 ];
 
-function computeTrustAndReason(
+export function computeTrustAndReason(
   url: string,
   title: string,
   role: AgentRole,
@@ -176,7 +177,7 @@ function freshnessToStartDate(freshness: Freshness): string | undefined {
 }
 
 /** One page, however each engine writes its address. */
-function pageKey(url: string): string {
+export function pageKey(url: string): string {
   try {
     const u = new URL(url);
     if (u.hostname === "search.gleif.org") return u.href;
@@ -194,6 +195,8 @@ export interface FindSource {
   networkMs: number;
   results: number;
   error?: string;
+  /** Routes the Produck catalogue offered, before the allow-list was applied. */
+  offered?: string[];
 }
 
 export interface FindResponse {
@@ -220,6 +223,8 @@ export async function find(params: {
   role?: AgentRole;
   freshness?: Freshness;
   discover?: boolean;
+  /** Which web searches to run. Both by default. */
+  engines?: Array<"exa" | "tavily">;
 }): Promise<FindResponse> {
   const started = Date.now();
   if (
@@ -244,7 +249,7 @@ export async function find(params: {
         route: "tavily:post:/search",
         body: { query, max_results: 6, ...(freshness !== "any" ? { time_range: freshness } : {}) },
       },
-    ];
+    ].filter((c) => !params.engines || params.engines.includes(c.engine as "exa")) as typeof calls;
   const sources: FindSource[] = [];
   const extra = params.discover && freshness === "any" ? await discover(role, params.query, sources) : undefined;
   if (extra) calls.push(extra);
@@ -291,7 +296,9 @@ export async function find(params: {
     });
   });
   if (settled.every((s) => s.status === "rejected"))
-    throw new Error(`Both search providers failed: ${sources.map((s) => s.error).join("; ")}`);
+    throw new Error(`Search failed: ${sources.map((s) => s.error).join("; ")}`, {
+      cause: (settled[0] as PromiseRejectedResult).reason,
+    });
 
   // The engines' order leads. Trust scales it, so it settles near-ties and sinks spam without
   // lifting an irrelevant page off the bottom.
@@ -321,7 +328,7 @@ export async function find(params: {
   return { query: params.query, role, freshness, latencyMs: Date.now() - started, sources, results };
 }
 
-function normalize(input: string) {
+export function normalize(input: string) {
   const u = URL.parse(input);
   if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password)
     throw Object.assign(Error("Expected HTTP(S) URL"), { status: 400 });
@@ -444,7 +451,7 @@ function tableData(text: string) {
     );
   if (rows.length) return { headers: rows[0], rows: rows.slice(1) };
 }
-async function transcript(item: InspectOutlineItem) {
+export async function transcript(item: Pick<InspectOutlineItem, "mediaUrl" | "mediaKind">) {
   const url = normalize(item.mediaUrl!);
   const videoMeta: NonNullable<OpenResult["videoMeta"]> = { mediaUrl: url, mediaKind: item.mediaKind! };
   const raw = await cachedCall("supadata:get:/transcript", { query: { url } }).catch(() => null);
@@ -546,6 +553,7 @@ export async function open({
     : item.kind === "video" && payload.warnings.length
       ? []
       : backingSentences(payload.content, [page.title, ...item.path, item.title], query);
+  const negated = !isNegated(query) && backing.some(isNegated);
   return {
     path: item.path,
     backing,
@@ -557,6 +565,6 @@ export async function open({
     sliceTokens,
     fullPageTokens,
     savingsPct: fullPageTokens === null ? null : Math.round(100 * (1 - sliceTokens / Math.max(1, fullPageTokens))),
-    provenance: { verified: !!backing.length, backingSentences: backing },
+    provenance: { verified: !!backing.length && !negated, negated, backingSentences: backing },
   };
 }

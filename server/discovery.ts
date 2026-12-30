@@ -32,6 +32,7 @@ export async function discover(role: AgentRole, text: string, trace: FindSource[
     const { candidates } = found.response as {
       candidates: { routeId: string; auth_status: string; card?: { requiredParams?: { name: string }[] } }[];
     };
+    step.offered = candidates.map((c) => c.routeId).slice(0, 10);
     const candidate = candidates.find((c) => c.routeId === route);
     if (
       !candidate ||
