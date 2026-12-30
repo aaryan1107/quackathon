@@ -553,3 +553,43 @@ test("inputs: search results are leads, structured rows and PDF pages are citabl
   assert(quotes(map, 1)[0].includes("12 dollars"));
   assert(!JSON.stringify(map).includes("999"));
 });
+
+test("routing: required inputs are checked where the route takes them", async () => {
+  let cards = 0;
+  const ask = async (card: Record<string, unknown>) => {
+    network((route) => {
+      if (route === "produck:search") return { candidates: [{ routeId: "osv:post:/v1/query", auth_status: "public", card }] };
+      if (route === "osv:post:/v1/query") return { status: 200, body: { vulns: [{ id: "GHSA-1", summary: "Open redirect in demo", details: "Fixed in 2.0.1." }] } };
+      return { status: 200, body: { results: [] } };
+    });
+    const map = await research({ query: "Known vulnerabilities in npm:demo@1.2.3", project: `card-${++cards}` });
+    
+    return { called: calls.includes("osv:post:/v1/query"), map };
+  };
+  const body = (required: string[]) => ({ requiredParams: [], requestBody: { type: "object", required } });
+  assert((await ask(body(["package"]))).called, "a required body field we send");
+  assert((await ask({ requiredParams: [{ name: "version", in: "body" }] })).called, "a body field listed as a parameter");
+  assert(!(await ask(body(["package", "commit"]))).called, "a required body field we cannot fill");
+  assert(!(await ask({ requiredParams: [{ name: "version", in: "query" }] })).called, "a body value does not satisfy a query parameter");
+  assert(!(await ask({ requiredParams: [{ name: "id", in: "path" }] })).called, "a path parameter we cannot fill");
+});
+
+test("budget: a slow provider cannot hold the task past its deadline, and its paid result is kept", async () => {
+  const url = "https://slow.example.org/plans";
+  network(async (route) => {
+    if (route === DIRECT) throw new CallError("site", "failed", "down", 503);
+    await new Promise((r) => setTimeout(r, 900));
+    return { status: 200, body: { data: { markdown: "# Plans\n\nThe export limit is 40 files per day.", metadata: {} } } };
+  });
+  const ask = { query: "What is the export limit?", inputs: [{ url }] };
+  const started = Date.now();
+  const map = await research({ ...ask, budget: { deadlineMs: 300 } });
+  assert(Date.now() - started < 800, "returned at the deadline, not when the provider answered");
+  assert(gap(map, "deadline"));
+  assert.equal(map.usage.outboundAttempts, 2);
+  await new Promise((r) => setTimeout(r, 900));
+  const before = calls.filter((c) => c.startsWith("firecrawl")).length;
+  const next = await research({ continuation: map.continuation, budget: { deadlineMs: 5000 } });
+  assert.match(quotes(next)[0], /40 files per day/);
+  assert.equal(calls.filter((c) => c.startsWith("firecrawl")).length, before, "the late result was reused, not bought again");
+});
