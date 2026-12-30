@@ -88,7 +88,7 @@ async function run(route: string, payload: ProduckPayload, file: string): Promis
   const mode = cacheMode();
   if (mode !== "refresh") {
     const hit = await readEntry(file);
-    if (hit?.ok) return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
+    if (hit?.ok && (mode==="replay" || !(hit.response as any)?.body?.jobId)) return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
     if (mode === "replay") {
       throw new Error(hit ? `${route} failed when recorded: ${hit.error}` : `${route} is not in the cache (replay mode makes no live calls)`);
     }

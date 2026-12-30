@@ -37,7 +37,9 @@ export async function callProduck<T = unknown>(
     throw new Error(`Produck ${routeId} failed (${res.status})`);
   }
 
-  return (await res.json()) as T;
+  const text=await res.text();
+  if(text.includes(key))throw Error("Rejected credential echo");
+  return JSON.parse(text) as T;
 }
 
 export async function checkProduckHealth(): Promise<{ ok: boolean; servicesCount?: number; error?: string }> {

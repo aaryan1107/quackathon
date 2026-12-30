@@ -15,7 +15,7 @@ test("open across processes, exact digest, no fallback, no hidden evidence", asy
     },
   }));
   const page = await inspect({ url, query: "API limits" });
-  assert.equal(page.outline[0].title, "Limits");
+  assert.equal(page.outline[0].title, "First › Limits");
   assert(!JSON.stringify(page).includes("PRIVATE"));
   const slice_id = page.outline[0].slice_id;
   const result = JSON.parse(

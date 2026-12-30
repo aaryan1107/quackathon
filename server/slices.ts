@@ -41,6 +41,7 @@ export function parse(url: string, html: string, status = 200) {
   if (wall) warnings.push(wall);
   const media = detectMediaEmbeds($, url);
   const slices: Slice[] = [];
+  const headings: string[] = [];
   let heading = "Overview",
     parts: string[] = [];
   function flush() {
@@ -62,7 +63,9 @@ export function parse(url: string, html: string, status = 200) {
       name = node.name;
     if (/^h[1-6]$/.test(name)) {
       flush();
-      heading = n.text().trim() || "Untitled";
+      headings.length = Number(name[1]) - 1;
+      headings.push(n.text().trim() || "Untitled");
+      heading = headings.filter(Boolean).join(" › ");
     }
     if (name === "table") {
       flush();
@@ -83,12 +86,13 @@ export function parse(url: string, html: string, status = 200) {
         .toArray()
         .map((e) => $(e).attr("data-value") || $(e).attr("alt") || $(e).text());
       const body = [content, ...values].join("\n").trim() || n.text().trim();
-      if (!values.length)
+      if (!n.find("svg text,[data-value],td,th").length)
         warnings.push({
           code: "chart",
           severity: "low",
           message: "Figure present, no structured data extracted.",
         });
+      else warnings.push({ code: "chart", severity: "low", message: "Figure with DOM values available." });
       if (body) slices.push(slice("section", content || heading, body));
       return;
     }

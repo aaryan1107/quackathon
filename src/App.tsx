@@ -36,13 +36,25 @@ const PRESETS = [
   },
   {
     label: "Video / Reel URL Direct",
-    directUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    directUrl: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
     query: "what is the video about",
   },
 ];
 
 export default function App() {
-  const [health, setHealth] = useState<{ ok: boolean; servicesCount?: number; error?: string } | null>(null);
+  const [health, setHealth] = useState<{ ok: boolean; mode?:string; servicesCount?: number; error?: string } | null>(null);
+  const [report,setReport]=useState("");
+  async function benchmark(){
+    setReport("Running…");
+    try{
+      const res=await fetch("/api/benchmark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error);
+      const {cold,replay}=data;
+      const failed=Object.keys(replay.checks).filter(k=>!replay.checks[k]);
+      setReport(`Local cold ${cold.pass}/${cold.total} · ${cold.wallMs} ms. Disk replay ${replay.pass}/${replay.total} · ${replay.wallMs} ms. Synthetic reference ${replay.referenceTokens.join(" / ")} tokens. ${failed.length?"Failed — "+failed.join(", "):""} ${data.scope}`);
+    }catch(e){setReport(e instanceof Error?e.message:"Benchmark failed");}
+  }
   const [query, setQuery] = useState("GitHub REST API rate limits");
   const [role, setRole] = useState<AgentRole>("engineering");
   const [freshness, setFreshness] = useState<Freshness>("any");
@@ -144,7 +156,7 @@ export default function App() {
             {health?.ok ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Produck Connected ({health.servicesCount} services)
+                {health.mode==="replay"?"Disk replay · offline":`Produck Connected (${health.servicesCount} services)`}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-amber-300">
@@ -160,6 +172,7 @@ export default function App() {
         {/* Search & Direct URL Bar */}
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
+            <button disabled={report==="Running…"} onClick={benchmark} className="rounded-lg bg-emerald-300 px-3 py-2 text-xs font-medium text-zinc-950">Run local benchmark</button>
             {PRESETS.map((p) => (
               <button
                 key={p.label}
@@ -183,6 +196,7 @@ export default function App() {
             ))}
           </div>
 
+          {report&&<p role="status" className="text-xs text-zinc-300">{report}</p>}
           <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
             <input
               value={query}
@@ -248,7 +262,7 @@ export default function App() {
         </section>
 
         {/* 3-Column Results Pipeline */}
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Column 1: FIND */}
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -449,8 +463,8 @@ export default function App() {
                     </table>
                   </div>
                 ) : (
-                  <div className="max-h-[420px] overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-200 whitespace-pre-wrap">
-                    {openData.content}
+                  <div className="max-h-[420px] overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
+                    {openData.provenance.backingSentences.length ? openData.content.split(openData.provenance.backingSentences[0]).map((part,i)=><span key={i}>{i>0&&<mark className="bg-emerald-300">{openData.provenance.backingSentences[0]}</mark>}{part}</span>):openData.content}
                   </div>
                 )}
               </div>

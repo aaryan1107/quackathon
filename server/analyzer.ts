@@ -188,4 +188,3 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
 
   return embeds.slice(0, 8);
 }
-

@@ -1,3 +1,4 @@
+import { replacements } from "./versions.js";
 import { cachedCall, cacheDir } from "./cache.js";
 import { parse, hash, type Slice } from "./slices.js";
 import { sanitizeMarkdown } from "./sanitize.js";
@@ -145,11 +146,7 @@ function freshnessToStartDate(freshness: Freshness): string | undefined {
   return now.toISOString();
 }
 
-export async function find(params: {
-  query: string;
-  role?: AgentRole;
-  freshness?: Freshness;
-}): Promise<{
+export async function find(params: { query: string; role?: AgentRole; freshness?: Freshness }): Promise<{
   query: string;
   role: AgentRole;
   freshness: Freshness;
@@ -233,7 +230,16 @@ export async function find(params: {
     throw new Error(`Both search providers failed: ${exaRes.reason}`);
   }
 
-  const rank = new Map(merged.map((item, i) => [item, i]));
+  const positions = { exa: 0, tavily: 0 };
+  const rank = new Map(
+    merged.map((item) => {
+      if (replacements[item.url]) {
+        item.whyItFits += " · superseded by " + replacements[item.url];
+        item.trustScore = Math.max(0, item.trustScore - 0.5);
+      }
+      return [item, positions[item.sourceEngine]++];
+    }),
+  );
   merged.sort((a, b) => b.trustScore - a.trustScore + 0.04 * (rank.get(a)! - rank.get(b)!));
 
   return {
@@ -320,6 +326,12 @@ async function fetchPage(url: string) {
   }
   if (typeof html !== "string" && ![401, 403].includes(status)) throw Error("No page content");
   const page = parse(url, html || "", status);
+  if (replacements[url])
+    page.warnings.push({
+      code: "stale_content",
+      severity: "medium",
+      message: "Superseded by " + replacements[url],
+    });
   if (data.truncated)
     page.warnings.push({
       code: "limited_source",
@@ -430,7 +442,13 @@ async function transcript(item: InspectOutlineItem) {
   const fallback = await cachedCall("firecrawl:post:/scrape", {
     body: { url, formats: ["markdown"], onlyMainContent: true },
   });
-  const page = scrapeBody(fallback.response);
+  const envelope = fallback.response as { body_truncated?: boolean; body?: unknown };
+  // For truncated video metadata, expose only a complete first heading.
+  const heading =
+    envelope.body_truncated && typeof envelope.body === "string"
+      ? envelope.body.match(/^\{"data":\{"markdown":"# ([^"\\]{1,200})\\n/)?.[1]
+      : null;
+  const page = heading ? { markdown: heading } : scrapeBody(fallback.response);
   const content = sanitizeMarkdown(page?.data?.markdown ?? page?.markdown ?? "")
     .text.trim()
     .slice(0, 4000);

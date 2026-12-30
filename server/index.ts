@@ -1,10 +1,17 @@
 import express from "express";
-import cors from "cors";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFile } from "node:fs/promises";
+import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
 import { find, inspect, open, AgentRole, Freshness } from "./engine.js";
 
 const app = express();
-app.use(cors());
+app.use((req, res, next) => {
+  if (req.method === "POST" && !req.is("application/json"))
+    return res.status(415).json({ error: "JSON required" });
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", async (_req, res) => {
@@ -33,12 +40,10 @@ app.post("/api/find", async (req, res) => {
     res.json(result);
   } catch (err) {
     const e = err as { status?: number; available?: string[] };
-    res
-      .status(e.status ?? 502)
-      .json({
-        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
-        available: e.available,
-      });
+    res.status(e.status ?? 502).json({
+      error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+      available: e.available,
+    });
   }
 });
 
@@ -58,12 +63,10 @@ app.post("/api/inspect", async (req, res) => {
     res.json(result);
   } catch (err) {
     const e = err as { status?: number; available?: string[] };
-    res
-      .status(e.status ?? 502)
-      .json({
-        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
-        available: e.available,
-      });
+    res.status(e.status ?? 502).json({
+      error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+      available: e.available,
+    });
   }
 });
 
@@ -87,16 +90,41 @@ app.post("/api/open", async (req, res) => {
     res.json(result);
   } catch (err) {
     const e = err as { status?: number; available?: string[] };
-    res
-      .status(e.status ?? 502)
-      .json({
-        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
-        available: e.available,
-      });
+    res.status(e.status ?? 502).json({
+      error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+      available: e.available,
+    });
+  }
+});
+
+app.post("/api/watch", async (req, res) => {
+  const { before, after } = req.body ?? {};
+  if (typeof before !== "string" || typeof after !== "string")
+    return res.status(400).json({ error: "Two URLs required" });
+  try {
+    res.json({ changes: await watch(before, after) });
+  } catch {
+    res.status(422).json({ error: "Could not compare snapshots" });
+  }
+});
+
+let running: Promise<unknown> | undefined;
+app.post("/api/benchmark", async (_req, res) => {
+  try {
+    running ??= promisify(execFile)(process.execPath, ["--import", "tsx", "bench/run.ts"], {
+      timeout: 60000,
+      env: { QUACK_BENCH_UI: "1", PATH: process.env.PATH, QUACK_CACHE_DIR: process.env.QUACK_CACHE_DIR },
+    }).finally(() => {
+      running = undefined;
+    });
+    await running;
+    res.json(JSON.parse(await readFile(".cache/results.json", "utf8")));
+  } catch {
+    res.status(500).json({ error: "Benchmark failed. Run npm run bench for details." });
   }
 });
 
 const PORT = Number(process.env.PORT || 3001);
-app.listen(PORT, () => {
+app.listen(PORT, "127.0.0.1", () => {
   console.log(`QuackLens API listening on http://localhost:${PORT}`);
 });

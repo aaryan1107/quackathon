@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:3001",
+        target: process.env.QUACK_API_ORIGIN || "http://127.0.0.1:3001",
         changeOrigin: true,
       },
     },
