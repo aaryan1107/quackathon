@@ -10,9 +10,23 @@ node --test bench/evaluation/test/*.test.mjs
 node bench/evaluation/run.mjs --responses bench/evaluation/responses/sample-good.json --case c01-handoff-sample
 node bench/evaluation/run.mjs --responses bench/evaluation/responses/sample-fabricated.json --case c01-handoff-sample
 
-# A local server.
+# A local server. Add --local-model to let it rank with its local embedding model.
 node bench/evaluation/run.mjs --url http://127.0.0.1:3001/api/research --out scorecard.md --save responses.json
+node bench/evaluation/run.mjs --set near-miss --url http://127.0.0.1:3001/api/research
+
+# Provider failures, page chains, deadlines and saved pages, using the engine's stub server.
+node bench/evaluation/failures.mjs
+
+# The proposed left-out check. Saved responses only, until its request format is agreed.
+node bench/evaluation/left-out.mjs --responses bench/evaluation/responses/left-out-good.json
 ```
+
+| Set | Contents | Folder |
+| --- | --- | --- |
+| core | 20 questions covering all nine problems | `fixtures/` |
+| near-miss | 12 pages, each with one question it answers and one it almost answers | `fixtures/near-miss/` |
+| failures | 9 scenarios with stubbed providers and pages. Calls are counted from the stub server's log | `fixtures/failures/` |
+| left-out | 12 draft answers: 5 miss an exception, 2 hide a conflict, 2 state something unsupported, 3 are complete | `fixtures/left-out/` |
 
 The runner refuses any address that is not on this machine. Each request is tried once. Exit codes: 0 all passed, 1 something failed, 2 could not run.
 
@@ -22,8 +36,8 @@ All pages, companies and numbers are made up.
 
 - `fixtures/requests.json` holds what is sent: `{id, steps: [{project, query, questions, inputs, budget, freshness?}]}`. The case id is not sent. `$A` becomes a new project name on every run. Only the last step is scored, but every step must succeed with zero outbound calls.
 - `fixtures/keys.json` holds the answers and is never sent. `answer` is a list of facts, each with one or more accepted passages (`url` and `spans`). `answer: null` means the sources do not contain the answer.
-- `fixtures/pending.json` lists scenarios that need fault injection or live calls. They are never counted as passes.
-- `fixtures/FREEZE.json` holds the revision and file hashes. The runner stops if a fixture has changed. To correct a key, record a new revision and the reason. Do not change a key to match an engine's output.
+- `fixtures/pending.json` lists scenarios that need live calls. They are never counted as passes.
+- Each set has its own `FREEZE.json` with a revision and file hashes. The runner stops if a fixture has changed. To correct a key, record a new revision and the reason. Do not change a key to match an engine's output.
 
 ## Scoring
 
@@ -40,6 +54,16 @@ All pages, companies and numbers are made up.
 | Attempt | The request times out, fails or returns an unexpected shape |
 
 The status label is checked for each case and shown separately. First passage, top five, citations and abstentions have their own rows.
+
+## Left-out check
+
+Cases are `{id, question, pages: [{url, title, content}], draft}`. Keys hold the exact sentence that must come back, or the unsupported claim. A fact counts as caught when the returned quote is on the right page word for word, contains that sentence and is at most 400 characters. Any warning on a complete draft fails the case. Extra warnings on incomplete drafts are counted but do not fail it.
+
+The scorer accepts the proposed response, plus three optional fields that it would help to add:
+
+- `claim` on a gap: the exact words from the draft. Without it, an empty quote does not say what is unsupported.
+- `sources: [{id, url}]`: so `source: "s1"` can be checked without the earlier response.
+- `status`: `checked` or `not_checked`, so an empty list is not mistaken for a clean draft. The scorer does not read this yet.
 
 ## Limits
 

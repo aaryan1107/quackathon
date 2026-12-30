@@ -1,25 +1,5 @@
 [
   {
-    "scenario": "One provider reports its quota is used up. No second call goes to it, and another route recovers",
-    "kind": "controlled failure",
-    "needs": "A server started with stub providers, so attempts can be counted from outside"
-  },
-  {
-    "scenario": "Shared Produck outage. Independent recovery or an honest gap",
-    "kind": "controlled failure",
-    "needs": "Stub direct reads. The simulated outage alone would still allow real network calls"
-  },
-  {
-    "scenario": "A repeated cursor stops the page chain and leaves a gap",
-    "kind": "controlled failure",
-    "needs": "Stub pages with a nonzero call budget"
-  },
-  {
-    "scenario": "A new session in the same project reuses a fresh public snapshot, then notices a change",
-    "kind": "controlled failure",
-    "needs": "A public snapshot in a project without a live read"
-  },
-  {
     "scenario": "Page two of a real pricing table is followed within budget",
     "kind": "live only",
     "needs": "Approval for network calls"
