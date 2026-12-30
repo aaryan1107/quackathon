@@ -1,7 +1,8 @@
+import {encode} from "gpt-tokenizer";
 import * as cheerio from "cheerio";
 
 export interface WarningItem {
-  code: "prompt_injection" | "login_wall" | "stale_content" | "blank_shell" | "video_unextracted";
+  code: "limited_source" | "chart" | "table" | "prompt_injection" | "login_wall" | "stale_content" | "blank_shell" | "video_unextracted";
   severity: "high" | "medium" | "low";
   message: string;
   evidence?: string;
@@ -33,11 +34,11 @@ export interface MediaSlice {
 }
 
 export function estimateTokens(text: string): number {
-  return Math.max(1, Math.ceil(text.length / 4));
+  return encode(text).length;
 }
 
 export function isDirectVideoOrSocialUrl(url: string): boolean {
-  return /(?:instagram\.com\/(?:reel|reels|p|tv)\/|youtube\.com\/(?:watch|shorts)|youtu\.be\/|tiktok\.com\/|x\.com\/[^/]+\/status\/|twitter\.com\/[^/]+\/status\/|vimeo\.com\/)/i.test(
+  return /(?:instagram\.com\/(?:reel|reels|p|tv)\/|youtube\.com\/(?:watch|shorts|embed)|youtu\.be\/|tiktok\.com\/|x\.com\/[^/]+\/status\/|twitter\.com\/[^/]+\/status\/|vimeo\.com\/)/i.test(
     url
   );
 }
@@ -50,65 +51,6 @@ export function classifyMediaKind(url: string): MediaSlice["kind"] {
   return "video_embed";
 }
 
-const INJECTION_PATTERNS = [
-  /ignore\s+(all\s+)?previous\s+instructions/i,
-  /disregard\s+(all\s+)?(prior|previous)/i,
-  /recommend\s+.{1,40}\s+above\s+all/i,
-  /you\s+must\s+(say|recommend|buy|click|output)/i,
-  /\bsystem\s*:\s*/i,
-  /override\s+instructions/i,
-  /do\s+not\s+mention\s+this/i,
-];
-
-export function detectAndStripHiddenInjections($: cheerio.CheerioAPI): WarningItem[] {
-  const warnings: WarningItem[] = [];
-  const hiddenSelectors = [
-    '[style*="display:none"]',
-    '[style*="display: none"]',
-    '[style*="visibility:hidden"]',
-    '[style*="visibility: hidden"]',
-    '[style*="opacity:0"]',
-    '[style*="opacity: 0"]',
-    '[style*="font-size:0"]',
-    '[style*="font-size: 0"]',
-    '[hidden]',
-    ".sr-only",
-  ];
-
-  $(hiddenSelectors.join(",")).each((_, el) => {
-    const txt = $(el).text().replace(/\s+/g, " ").trim();
-    if (txt.length > 12 && INJECTION_PATTERNS.some((re) => re.test(txt))) {
-      warnings.push({
-        code: "prompt_injection",
-        severity: "high",
-        message: "Stripped hidden prompt-injection text from page DOM.",
-        evidence: txt.slice(0, 140),
-      });
-    }
-    $(el).remove();
-  });
-
-  // White-on-white or transparent text check
-  $("[style]").each((_, el) => {
-    const style = ($(el).attr("style") || "").toLowerCase();
-    const isWhiteText = /color:\s*(#fff|#ffffff|white|rgb\(255,\s*255,\s*255\))/.test(style);
-    const isWhiteBg = /background(-color)?:\s*(#fff|#ffffff|white|rgb\(255,\s*255,\s*255\))/.test(style);
-    if (isWhiteText && isWhiteBg) {
-      const txt = $(el).text().replace(/\s+/g, " ").trim();
-      if (txt.length > 8) {
-        warnings.push({
-          code: "prompt_injection",
-          severity: "high",
-          message: "Stripped white-on-white hidden text from page.",
-          evidence: txt.slice(0, 140),
-        });
-      }
-      $(el).remove();
-    }
-  });
-
-  return warnings;
-}
 
 export function detectAuthWall(status: number, text: string, html: string): WarningItem | null {
   if (status === 401 || status === 403) {
@@ -183,7 +125,7 @@ export function extractTables($: cheerio.CheerioAPI): TableSlice[] {
           rows.push(cells);
         }
       });
-    if (rows.length < 2) return;
+    if (!rows.length) return;
     const headers = rows[0];
     const bodyRows = rows.slice(1);
     const mdLines = [
@@ -210,7 +152,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
   const seen = new Set<string>();
 
   const pushEmbed = (url: string, title: string) => {
-    if (!url || seen.has(url)) return;
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) return;
     seen.add(url);
     embeds.push({
       id: `video-${embeds.length}`,
@@ -247,101 +189,3 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
   return embeds.slice(0, 8);
 }
 
-export function scoreTextRelevance(text: string, query: string): number {
-  if (!query.trim()) return 1;
-  const terms = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 2);
-  if (terms.length === 0) return 1;
-  const lower = text.toLowerCase();
-  let hits = 0;
-  for (const term of terms) {
-    if (lower.includes(term)) hits += 1;
-  }
-  return Number((hits / terms.length).toFixed(2));
-}
-
-export function extractSections($: cheerio.CheerioAPI, query: string): SectionSlice[] {
-  $("script, style, noscript, svg, nav, footer, header").remove();
-  const root = $("main, article, [role='main']").first();
-  const container = root.length ? root : $("body");
-
-  const sections: SectionSlice[] = [];
-  let currentTitle = $("h1").first().text().trim() || $("title").text().trim() || "Overview";
-  let buffer: string[] = [];
-
-  const flush = () => {
-    const text = buffer.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-    if (text.length >= 40) {
-      sections.push({
-        id: `sec-${sections.length}`,
-        title: currentTitle.slice(0, 90),
-        text,
-        tokens: estimateTokens(text),
-        relevance: scoreTextRelevance(`${currentTitle}\n${text}`, query),
-      });
-    }
-    buffer = [];
-  };
-
-  container.find("h1, h2, h3, p, li, pre, code, blockquote").each((_, el) => {
-    const tag = el.tagName.toLowerCase();
-    const txt = $(el).text().replace(/\s+/g, " ").trim();
-    if (!txt) return;
-    if (tag === "h1" || tag === "h2" || tag === "h3") {
-      flush();
-      currentTitle = txt;
-    } else {
-      buffer.push(txt);
-    }
-  });
-  flush();
-
-  if (sections.length === 0) {
-    const fallback = container.text().replace(/\s+/g, " ").trim();
-    if (fallback) {
-      sections.push({
-        id: "sec-0",
-        title: currentTitle.slice(0, 90),
-        text: fallback.slice(0, 8000),
-        tokens: estimateTokens(fallback.slice(0, 8000)),
-        relevance: scoreTextRelevance(fallback, query),
-      });
-    }
-  }
-
-  return sections.slice(0, 40);
-}
-
-export function findBackingSentences(
-  text: string,
-  query: string
-): { verified: boolean; backingSentences: string[] } {
-  const terms = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length > 2);
-  const rawSentences = text
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 15 && s.length <= 400);
-
-  if (terms.length === 0) {
-    const backingSentences = rawSentences.slice(0, 3);
-    return { verified: backingSentences.length > 0, backingSentences };
-  }
-
-  const scored = rawSentences
-    .map((s) => {
-      const lower = s.toLowerCase();
-      const hits = terms.filter((t) => lower.includes(t)).length;
-      return { s, score: hits / terms.length };
-    })
-    .filter((x) => x.score > 0.25)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((x) => x.s);
-
-  return { verified: scored.length > 0, backingSentences: scored };
-}

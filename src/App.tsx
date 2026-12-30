@@ -13,67 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 
-type AgentRole = "general" | "engineering" | "sales" | "security";
-type Freshness = "any" | "day" | "week" | "month" | "year";
-
-interface FindResult {
-  url: string;
-  title: string;
-  date: string | null;
-  trustScore: number;
-  whyItFits: string;
-  sourceEngine: "exa" | "tavily";
-  hasVideoHint: boolean;
-}
-
-interface WarningItem {
-  code: string;
-  severity: "high" | "medium" | "low";
-  message: string;
-  evidence?: string;
-}
-
-interface InspectOutlineItem {
-  slice_id: string;
-  kind: "section" | "table" | "video";
-  title: string;
-  tokens: number;
-  relevance: number;
-  mediaUrl?: string;
-  mediaKind?: string;
-}
-
-interface InspectResult {
-  url: string;
-  title: string;
-  date: string | null;
-  fetchMode: string;
-  latencyMs: number;
-  fullPageTokens: number;
-  blocked: boolean;
-  warnings: WarningItem[];
-  outline: InspectOutlineItem[];
-}
-
-interface OpenResult {
-  url: string;
-  slice_id: string;
-  kind: "section" | "table" | "video";
-  title: string;
-  content: string;
-  structuredTable?: { headers: string[]; rows: string[][] };
-  videoMeta?: {
-    mediaUrl: string;
-    mediaKind: string;
-    language?: string;
-    segments?: Array<{ text: string; offsetMs?: number; durationMs?: number }>;
-  };
-  fullPageTokens: number;
-  sliceTokens: number;
-  savingsPct: number;
-  provenance: { verified: boolean; backingSentences: string[] };
-  warnings: WarningItem[];
-}
+import type {AgentRole,Freshness,InspectResult,OpenResult,find} from "../server/engine";
 
 const PRESETS = [
   {
@@ -108,7 +48,7 @@ export default function App() {
   const [freshness, setFreshness] = useState<Freshness>("any");
   const [directUrl, setDirectUrl] = useState("");
 
-  const [findData, setFindData] = useState<{ latencyMs: number; results: FindResult[] } | null>(null);
+  const [findData, setFindData] = useState<Awaited<ReturnType<typeof find>> | null>(null);
   const [inspectData, setInspectData] = useState<InspectResult | null>(null);
   const [openData, setOpenData] = useState<OpenResult | null>(null);
 
@@ -148,6 +88,7 @@ export default function App() {
   async function runInspect(url: string, q = query) {
     setError(null);
     setLoadingInspect(true);
+    setInspectData(null);
     setOpenData(null);
     try {
       const res = await fetch("/api/inspect", {
@@ -168,6 +109,7 @@ export default function App() {
   async function runOpen(url: string, slice_id: string, q = query) {
     setError(null);
     setLoadingOpen(true);
+    setOpenData(null);
     try {
       const res = await fetch("/api/open", {
         method: "POST",
@@ -315,7 +257,7 @@ export default function App() {
               </h2>
               {findData && (
                 <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms
+                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms · {findData.trace.map(t=>t.route+" "+t.state).join(" · ")}
                 </span>
               )}
             </div>
@@ -391,7 +333,6 @@ export default function App() {
                           <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                           {w.message}
                         </div>
-                        {w.evidence && <div className="mt-1 font-mono text-[10px] opacity-80">{w.evidence}</div>}
                       </div>
                     ))}
                   </div>
@@ -415,7 +356,7 @@ export default function App() {
                         <div className="min-w-0">
                           <div className="truncate text-xs font-medium text-zinc-100">{item.title}</div>
                           <div className="text-[10px] text-zinc-500 font-mono">
-                            {item.slice_id} · rel {item.relevance}
+                            {item.slice_id.slice(0,16)}… · rel {item.relevance}
                           </div>
                         </div>
                       </div>
@@ -459,7 +400,7 @@ export default function App() {
                 >
                   <div className="font-medium mb-1">
                     {openData.provenance.verified
-                      ? "Exact Backing Sentences (Verified)"
+                      ? "Verbatim query matches"
                       : "No exact sentence in this slice backs the query"}
                   </div>
                   {openData.provenance.backingSentences.map((s, idx) => (
@@ -470,6 +411,7 @@ export default function App() {
                 </div>
 
                 {/* Video Meta */}
+                {openData.warnings.map((w,i)=><p key={i} className="text-xs text-amber-300">{w.message}</p>)}
                 {openData.videoMeta && (
                   <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-2.5 text-xs text-purple-200">
                     <div className="font-medium">
