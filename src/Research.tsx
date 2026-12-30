@@ -149,7 +149,7 @@ export function Research() {
           </div>
         </details>
 
-        <div className="sticky bottom-0 -mx-4 -mb-4 border-t border-line bg-panel p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+        <div className="sticky bottom-0 lg:-bottom-6 -mx-4 -mb-4 border-t border-line bg-panel p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
           <button className="btn-main w-full" disabled={busy}>
             {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
             {busy ? "Researching" : "Research"}
