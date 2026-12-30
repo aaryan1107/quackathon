@@ -271,7 +271,7 @@ export default function App() {
               </h2>
               {findData && (
                 <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms · {findData.trace.map(t=>t.route+" "+t.state).join(" · ")}
+                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms · {findData.sources.map(t=>t.route.split(":")[0]+" "+(!t.ok?"failed":t.cached?"cached":"live")).join(" · ")}
                 </span>
               )}
             </div>
@@ -295,7 +295,7 @@ export default function App() {
                   </div>
                   <div className="truncate text-[11px] text-zinc-500">{r.url}</div>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] text-zinc-400">
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.sourceEngine}</span>
+                    <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.engines.join(" + ")}</span>
                     {r.date && <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.date}</span>}
                     {r.hasVideoHint && (
                       <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-purple-300">video</span>
@@ -315,7 +315,7 @@ export default function App() {
               </h2>
               {inspectData && (
                 <span className="text-[11px] text-zinc-400">
-                  {inspectData.fetchMode} · {inspectData.latencyMs}ms · ~{inspectData.fullPageTokens.toLocaleString()} tok
+                  {inspectData.sources.join(" → ")||"direct media"} · {inspectData.latencyMs}ms · {inspectData.fullPageTokens.toLocaleString()} tok
                 </span>
               )}
             </div>
@@ -368,14 +368,14 @@ export default function App() {
                           <FileText className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                         )}
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-medium text-zinc-100">{item.title}</div>
+                          <div className="truncate text-xs font-medium text-zinc-100">{[...item.path,item.title].join(" › ")}</div>
                           <div className="text-[10px] text-zinc-500 font-mono">
                             {item.slice_id.slice(0,16)}… · rel {item.relevance}
                           </div>
                         </div>
                       </div>
                       <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-300">
-                        ~{item.tokens}t
+                        {item.tokens===null?"on demand":item.tokens+"t"}
                       </span>
                     </button>
                   ))}
@@ -392,7 +392,7 @@ export default function App() {
               </h2>
               {openData && (
                 <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
-                  <Layers className="h-3 w-3" /> -{openData.savingsPct}% tokens ({openData.sliceTokens} / {openData.fullPageTokens})
+                  <Layers className="h-3 w-3" /> {openData.savingsPct===null?openData.sliceTokens+" tokens":`-${openData.savingsPct}% tokens (${openData.sliceTokens} / ${openData.fullPageTokens})`}
                 </span>
               )}
             </div>

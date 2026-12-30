@@ -1,6 +1,7 @@
 // Every Produck response goes through here and lands on disk, keyed by route + payload.
 // live:    use the cache, call Produck only on a miss
-// refresh: ignore what is cached, call Produck, overwrite the entry (the cold run)
+// refresh: ignore what is cached, call Produck, overwrite the entry (the cold run). Once per request per
+//          process, so inspect() then open() on one page is still one call
 // replay:  cache only. A miss is an error, so a replay can never spend a credit.
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -62,12 +63,29 @@ export function upstreamError(response: unknown): string | null {
 
 let liveCalls = 0;
 export const liveCallCount = () => liveCalls;
+const refreshed = new Set<string>();
 const inFlight = new Map<string, Promise<CachedCall>>();
 
+/** A plain GET, recorded like any other call. It does not go through Produck and costs no credits. */
+export const DIRECT = "http:get";
+
+async function fetchDirect(url: string): Promise<unknown> {
+  const target=new URL(url);
+  if(target.protocol!=="https:"||target.port||!["expressjs.com","docs.github.com","developers.cloudflare.com","en.wikipedia.org","danluu.com","brandur.org"].includes(target.hostname)) throw Error("Direct fallback unavailable for this host");
+  const res = await fetch(url, {
+    redirect:"error",
+    headers: { "User-Agent": "QuackLens/1.0", Accept: "text/html,application/xhtml+xml" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!/html/.test(res.headers.get("content-type") ?? "")) throw new Error("not an HTML page");
+  return { status: res.status, body: { html: await res.text() } };
+}
+
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
-let transport: Transport = callProduck;
+const network: Transport = (route, payload) => (route === DIRECT ? fetchDirect(String(payload.query?.url)) : callProduck(route, payload));
+let transport = network;
 /** Tests swap the network out here. */
-export const setTransport = (t: Transport | null) => void (transport = t ?? callProduck);
+export const setTransport = (t: Transport | null) => void (transport = t ?? network);
 
 async function readEntry(file: string): Promise<Entry | null> {
   try {
@@ -86,7 +104,7 @@ async function writeEntry(file: string, entry: Entry): Promise<void> {
 
 async function run(route: string, payload: ProduckPayload, file: string): Promise<CachedCall> {
   const mode = cacheMode();
-  if (mode !== "refresh") {
+  if (mode !== "refresh" || refreshed.has(file)) {
     const hit = await readEntry(file);
     if (hit?.ok && (mode==="replay" || !(hit.response as any)?.body?.jobId)) return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
     if (mode === "replay") {
@@ -94,10 +112,13 @@ async function run(route: string, payload: ProduckPayload, file: string): Promis
     }
   }
 
-  const cap = Number(process.env.QUACK_MAX_LIVE_CALLS || 0);
-  if (cap && liveCalls >= cap) throw new Error(`live call cap of ${cap} reached; ${route} not called`);
-  liveCalls += 1;
+  if (route !== DIRECT) {
+    const cap = Number(process.env.QUACK_MAX_LIVE_CALLS || 0);
+    if (cap && liveCalls >= cap) throw new Error(`live call cap of ${cap} reached; ${route} not called`);
+    liveCalls += 1;
+  }
 
+  refreshed.add(file);
   const started = Date.now();
   const entry: Entry = { route, payload, fetchedAt: new Date().toISOString(), latencyMs: 0, ok: false };
   try {

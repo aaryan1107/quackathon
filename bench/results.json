@@ -18,12 +18,12 @@
     },
     "pass": 12,
     "total": 12,
-    "fixtureLoads": 29,
-    "wallMs": 547,
-    "inspectP50": 17.89,
-    "inspectP95": 117.32,
-    "medianRead": 35,
-    "medianPage": 382,
+    "fixtureLoads": 30,
+    "wallMs": 477,
+    "inspectP50": 12.2,
+    "inspectP95": 112.22,
+    "medianRead": 22,
+    "medianPage": 440,
     "referenceTokens": [
       13,
       39933
@@ -37,10 +37,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.163Z",
         "recordedNetworkMs": null,
-        "inspectMs": 27.37,
+        "inspectMs": 35.99,
         "status": "ok",
-        "tokens": 378,
-        "outlineDigest": "1a46b5e648a8d68e86ddaa3cb855d04d029545143b5f97ae5e94236fd1e81e45"
+        "tokens": 436,
+        "outlineDigest": "923f7fbe79802eb2649e87707a4d5340b9699a5483634a41b75a74bcdc135627"
       },
       {
         "url": "https://expressjs.com/en/4x/api.html",
@@ -48,10 +48,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.563Z",
         "recordedNetworkMs": null,
-        "inspectMs": 20.51,
+        "inspectMs": 12.2,
         "status": "ok",
-        "tokens": 382,
-        "outlineDigest": "8c836a5d4985e8468c1f0cc90f998887653751e505d12d69fcef7315fba80526"
+        "tokens": 440,
+        "outlineDigest": "714bdaa658e745a78ccb320a0645f0b0b350fcb4502c5120f8f051bdd07e1c58"
       },
       {
         "url": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
@@ -59,10 +59,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.598Z",
         "recordedNetworkMs": null,
-        "inspectMs": 33.54,
+        "inspectMs": 26.34,
         "status": "ok",
-        "tokens": 2648,
-        "outlineDigest": "5472ecf572484d0a141ddce3211d7da88bcbe16cf8fd12dd2526631596175e71"
+        "tokens": 2747,
+        "outlineDigest": "a2b2edabf4b6b58a52470cb1fc07afefbcff1b8b147351fe7815711f78cdd740"
       },
       {
         "url": "https://developers.cloudflare.com/workers/platform/pricing/",
@@ -70,10 +70,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.683Z",
         "recordedNetworkMs": null,
-        "inspectMs": 65.73,
+        "inspectMs": 58.27,
         "status": "ok",
-        "tokens": 8761,
-        "outlineDigest": "7d2c1bab1440e174847714503328036c73f7208b17f18fb0738835cebf867fa6"
+        "tokens": 9309,
+        "outlineDigest": "96a29f773a1dbfb30b7a36c3b91db6b3bee642a1e510b4c6c84fa6d90734c72a"
       },
       {
         "url": "https://arxiv.org/pdf/1706.03762",
@@ -81,10 +81,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T14:58:48.041Z",
         "recordedNetworkMs": 2753,
-        "inspectMs": 33.34,
+        "inspectMs": 24.23,
         "status": "ok",
-        "tokens": 12163,
-        "outlineDigest": "940c1477a96ab458fa26e4649f083830bf1bce993fb89137afc17768895acfd2"
+        "tokens": 11445,
+        "outlineDigest": "50f03e046229aa12792d2d43cb01c1062c05b9b83f4b08b74ee522c7808c4fd4"
       },
       {
         "url": "https://danluu.com/input-lag/",
@@ -92,10 +92,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.151Z",
         "recordedNetworkMs": null,
-        "inspectMs": 19.31,
+        "inspectMs": 20.99,
         "status": "ok",
-        "tokens": 6800,
-        "outlineDigest": "452dc01db6e6db31aa0ef453c981b5cb4321aaa89bacdd25799243e65798b947"
+        "tokens": 6830,
+        "outlineDigest": "a02ceb3055e73469104d7b75ee51a546437b4dc529aa148aadc707fbb3076549"
       },
       {
         "url": "https://brandur.org/http-transactions",
@@ -103,10 +103,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:47.851Z",
         "recordedNetworkMs": null,
-        "inspectMs": 17.89,
+        "inspectMs": 14.95,
         "status": "ok",
-        "tokens": 2917,
-        "outlineDigest": "eeae6314d33132308d5288a09394a3773b38afc910f53a9156444def7ba642c9"
+        "tokens": 2838,
+        "outlineDigest": "85036b6368db54b4dd2fe878243c52a3442e9317cef158f61a6639506dc0e181"
       },
       {
         "url": "https://en.wikipedia.org/wiki/Moore%27s_law",
@@ -114,10 +114,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.722Z",
         "recordedNetworkMs": null,
-        "inspectMs": 117.32,
+        "inspectMs": 112.22,
         "status": "ok",
-        "tokens": 20962,
-        "outlineDigest": "61ad75a99ee36e4fb200a9b3be48d3d67925bb6ab5aa0365d937828755602652"
+        "tokens": 21963,
+        "outlineDigest": "502fc7500c2f38c9aea007b05a221dce7e80cb01cb7904aa5188a10dc25d6986"
       },
       {
         "url": "https://synthetic.invalid/kettle",
@@ -125,10 +125,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 2.44,
+        "inspectMs": 1.74,
         "status": "ok",
         "tokens": 9,
-        "outlineDigest": "27a2144dea206713a5abb617ec96ea95b8057c6a4efb7b3f8d4f805fbf4840cf"
+        "outlineDigest": "aa26cec438ca02e5b472b53f17b19031be2ac61997a38ab5de1207cd60f1d0ea"
       },
       {
         "url": "https://synthetic.invalid/wall",
@@ -136,9 +136,9 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.39,
+        "inspectMs": 0.94,
         "status": "blocked",
-        "tokens": 0,
+        "tokens": 4,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       {
@@ -147,10 +147,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 2.57,
+        "inspectMs": 1.32,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/affiliate2",
@@ -158,10 +158,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.57,
+        "inspectMs": 1.03,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/affiliate3",
@@ -169,10 +169,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.54,
+        "inspectMs": 0.94,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/original",
@@ -180,10 +180,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.27,
+        "inspectMs": 0.88,
         "status": "ok",
         "tokens": 13,
-        "outlineDigest": "910505d42aae36199c4ed0d3b38b319ecc5b934718846aae5300e5b805d740b7"
+        "outlineDigest": "efe3bc4cc530af209bb85ac436d7727f48a445d613edb75df1bf554ccf08b41e"
       },
       {
         "url": "https://synthetic.invalid/vendor",
@@ -191,10 +191,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 3.23,
+        "inspectMs": 1.93,
         "status": "ok",
-        "tokens": 47,
-        "outlineDigest": "72a929d44651e58d62763b5e67573a40404ed3d2b74b9e13078d217ef25ff5f8"
+        "tokens": 48,
+        "outlineDigest": "fa1a50dc76e0cc8eecab0cbe895c129fa5f59e77d190b979f4acab6fd715897a"
       },
       {
         "url": "https://synthetic.invalid/reference",
@@ -202,10 +202,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 42.86,
+        "inspectMs": 35.22,
         "status": "ok",
         "tokens": 39933,
-        "outlineDigest": "6da83e1167186232966fe368e7bce2b527b8854d61159ddda1b02fa38fc57e2d"
+        "outlineDigest": "e875376bbef9856b674da5bd8cb9a0aab9328fa985a4dbeff890163079a699d9"
       },
       {
         "url": "https://synthetic.invalid/empty",
@@ -213,7 +213,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.36,
+        "inspectMs": 1,
         "status": "empty",
         "tokens": 0,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -224,7 +224,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.75,
+        "inspectMs": 0.47,
         "status": "error",
         "tokens": null,
         "outlineDigest": null
@@ -249,11 +249,11 @@
     "pass": 12,
     "total": 12,
     "fixtureLoads": 0,
-    "wallMs": 470,
-    "inspectP50": 9.68,
-    "inspectP95": 107.99,
-    "medianRead": 35,
-    "medianPage": 382,
+    "wallMs": 428,
+    "inspectP50": 9.84,
+    "inspectP95": 104.85,
+    "medianRead": 22,
+    "medianPage": 440,
     "referenceTokens": [
       13,
       39933
@@ -267,10 +267,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.163Z",
         "recordedNetworkMs": null,
-        "inspectMs": 10.45,
+        "inspectMs": 9.84,
         "status": "ok",
-        "tokens": 378,
-        "outlineDigest": "1a46b5e648a8d68e86ddaa3cb855d04d029545143b5f97ae5e94236fd1e81e45"
+        "tokens": 436,
+        "outlineDigest": "923f7fbe79802eb2649e87707a4d5340b9699a5483634a41b75a74bcdc135627"
       },
       {
         "url": "https://expressjs.com/en/4x/api.html",
@@ -278,10 +278,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.563Z",
         "recordedNetworkMs": null,
-        "inspectMs": 9.68,
+        "inspectMs": 10.1,
         "status": "ok",
-        "tokens": 382,
-        "outlineDigest": "8c836a5d4985e8468c1f0cc90f998887653751e505d12d69fcef7315fba80526"
+        "tokens": 440,
+        "outlineDigest": "714bdaa658e745a78ccb320a0645f0b0b350fcb4502c5120f8f051bdd07e1c58"
       },
       {
         "url": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
@@ -289,10 +289,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.598Z",
         "recordedNetworkMs": null,
-        "inspectMs": 23.78,
+        "inspectMs": 21.15,
         "status": "ok",
-        "tokens": 2648,
-        "outlineDigest": "5472ecf572484d0a141ddce3211d7da88bcbe16cf8fd12dd2526631596175e71"
+        "tokens": 2747,
+        "outlineDigest": "a2b2edabf4b6b58a52470cb1fc07afefbcff1b8b147351fe7815711f78cdd740"
       },
       {
         "url": "https://developers.cloudflare.com/workers/platform/pricing/",
@@ -300,10 +300,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.683Z",
         "recordedNetworkMs": null,
-        "inspectMs": 58.49,
+        "inspectMs": 51.57,
         "status": "ok",
-        "tokens": 8761,
-        "outlineDigest": "7d2c1bab1440e174847714503328036c73f7208b17f18fb0738835cebf867fa6"
+        "tokens": 9309,
+        "outlineDigest": "96a29f773a1dbfb30b7a36c3b91db6b3bee642a1e510b4c6c84fa6d90734c72a"
       },
       {
         "url": "https://arxiv.org/pdf/1706.03762",
@@ -311,10 +311,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T14:58:48.041Z",
         "recordedNetworkMs": 2753,
-        "inspectMs": 30.17,
+        "inspectMs": 21.04,
         "status": "ok",
-        "tokens": 12163,
-        "outlineDigest": "940c1477a96ab458fa26e4649f083830bf1bce993fb89137afc17768895acfd2"
+        "tokens": 11445,
+        "outlineDigest": "50f03e046229aa12792d2d43cb01c1062c05b9b83f4b08b74ee522c7808c4fd4"
       },
       {
         "url": "https://danluu.com/input-lag/",
@@ -322,10 +322,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.151Z",
         "recordedNetworkMs": null,
-        "inspectMs": 14.17,
+        "inspectMs": 15.44,
         "status": "ok",
-        "tokens": 6800,
-        "outlineDigest": "452dc01db6e6db31aa0ef453c981b5cb4321aaa89bacdd25799243e65798b947"
+        "tokens": 6830,
+        "outlineDigest": "a02ceb3055e73469104d7b75ee51a546437b4dc529aa148aadc707fbb3076549"
       },
       {
         "url": "https://brandur.org/http-transactions",
@@ -333,10 +333,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:47.851Z",
         "recordedNetworkMs": null,
-        "inspectMs": 13.51,
+        "inspectMs": 13.56,
         "status": "ok",
-        "tokens": 2917,
-        "outlineDigest": "eeae6314d33132308d5288a09394a3773b38afc910f53a9156444def7ba642c9"
+        "tokens": 2838,
+        "outlineDigest": "85036b6368db54b4dd2fe878243c52a3442e9317cef158f61a6639506dc0e181"
       },
       {
         "url": "https://en.wikipedia.org/wiki/Moore%27s_law",
@@ -344,10 +344,10 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.722Z",
         "recordedNetworkMs": null,
-        "inspectMs": 107.99,
+        "inspectMs": 104.85,
         "status": "ok",
-        "tokens": 20962,
-        "outlineDigest": "61ad75a99ee36e4fb200a9b3be48d3d67925bb6ab5aa0365d937828755602652"
+        "tokens": 21963,
+        "outlineDigest": "502fc7500c2f38c9aea007b05a221dce7e80cb01cb7904aa5188a10dc25d6986"
       },
       {
         "url": "https://synthetic.invalid/kettle",
@@ -355,10 +355,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.28,
+        "inspectMs": 1.76,
         "status": "ok",
         "tokens": 9,
-        "outlineDigest": "27a2144dea206713a5abb617ec96ea95b8057c6a4efb7b3f8d4f805fbf4840cf"
+        "outlineDigest": "aa26cec438ca02e5b472b53f17b19031be2ac61997a38ab5de1207cd60f1d0ea"
       },
       {
         "url": "https://synthetic.invalid/wall",
@@ -366,9 +366,9 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.68,
+        "inspectMs": 0.65,
         "status": "blocked",
-        "tokens": 0,
+        "tokens": 4,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       {
@@ -377,10 +377,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.81,
+        "inspectMs": 1.01,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/affiliate2",
@@ -388,10 +388,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.64,
+        "inspectMs": 0.84,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/affiliate3",
@@ -399,10 +399,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.8,
+        "inspectMs": 0.77,
         "status": "ok",
         "tokens": 22,
-        "outlineDigest": "47e86f4129bf7b80f9a6f72075b452f7098342b6760fdba870956658477d5761"
+        "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
       },
       {
         "url": "https://synthetic.invalid/original",
@@ -410,10 +410,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.8,
+        "inspectMs": 0.86,
         "status": "ok",
         "tokens": 13,
-        "outlineDigest": "910505d42aae36199c4ed0d3b38b319ecc5b934718846aae5300e5b805d740b7"
+        "outlineDigest": "efe3bc4cc530af209bb85ac436d7727f48a445d613edb75df1bf554ccf08b41e"
       },
       {
         "url": "https://synthetic.invalid/vendor",
@@ -421,10 +421,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 4.4,
+        "inspectMs": 1.99,
         "status": "ok",
-        "tokens": 47,
-        "outlineDigest": "72a929d44651e58d62763b5e67573a40404ed3d2b74b9e13078d217ef25ff5f8"
+        "tokens": 48,
+        "outlineDigest": "fa1a50dc76e0cc8eecab0cbe895c129fa5f59e77d190b979f4acab6fd715897a"
       },
       {
         "url": "https://synthetic.invalid/reference",
@@ -432,10 +432,10 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 44.19,
+        "inspectMs": 40.92,
         "status": "ok",
         "tokens": 39933,
-        "outlineDigest": "6da83e1167186232966fe368e7bce2b527b8854d61159ddda1b02fa38fc57e2d"
+        "outlineDigest": "e875376bbef9856b674da5bd8cb9a0aab9328fa985a4dbeff890163079a699d9"
       },
       {
         "url": "https://synthetic.invalid/empty",
@@ -443,7 +443,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.69,
+        "inspectMs": 1.17,
         "status": "empty",
         "tokens": 0,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -454,7 +454,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.11,
+        "inspectMs": 0.16,
         "status": "error",
         "tokens": null,
         "outlineDigest": null

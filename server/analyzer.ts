@@ -1,28 +1,19 @@
-import {encode} from "gpt-tokenizer";
+import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 
 export interface WarningItem {
-  code: "limited_source" | "chart" | "table" | "prompt_injection" | "login_wall" | "stale_content" | "blank_shell" | "video_unextracted";
+  code:
+    | "chart" | "table" | "limited_source" | "stale_content"
+    | "prompt_injection"
+    | "hidden_text"
+    | "login_wall"
+    | "blank_shell"
+    | "http_error"
+    | "empty_page"
+    | "partial_page"
+    | "video_unextracted";
   severity: "high" | "medium" | "low";
   message: string;
-  evidence?: string;
-}
-
-export interface TableSlice {
-  id: string;
-  title: string;
-  headers: string[];
-  rows: string[][];
-  markdown: string;
-  tokens: number;
-}
-
-export interface SectionSlice {
-  id: string;
-  title: string;
-  text: string;
-  tokens: number;
-  relevance: number;
 }
 
 export interface MediaSlice {
@@ -30,12 +21,9 @@ export interface MediaSlice {
   kind: "instagram_reel" | "youtube" | "tiktok" | "video_embed" | "twitter_video";
   url: string;
   title: string;
-  estimatedTokens: number;
 }
 
-export function estimateTokens(text: string): number {
-  return encode(text).length;
-}
+export const mediaId = (url: string) => `video-${createHash("sha256").update(url).digest("hex").slice(0, 12)}`;
 
 export function isDirectVideoOrSocialUrl(url: string): boolean {
   return /(?:instagram\.com\/(?:reel|reels|p|tv)\/|youtube\.com\/(?:watch|shorts|embed)|youtu\.be\/|tiktok\.com\/|x\.com\/[^/]+\/status\/|twitter\.com\/[^/]+\/status\/|vimeo\.com\/)/i.test(
@@ -50,7 +38,6 @@ export function classifyMediaKind(url: string): MediaSlice["kind"] {
   if (/x\.com|twitter\.com/i.test(url)) return "twitter_video";
   return "video_embed";
 }
-
 
 export function detectAuthWall(status: number, text: string, html: string): WarningItem | null {
   if (status === 401 || status === 403) {
@@ -75,14 +62,13 @@ export function detectAuthWall(status: number, text: string, html: string): Warn
       code: "login_wall",
       severity: "high",
       message: `Page is gated behind a login wall ("${matched}"), not an empty page.`,
-      evidence: matched,
     };
   }
   if (text.trim().length < 80 && /<div[^>]+id=["'](?:root|app|__next)["']/i.test(html)) {
     return {
       code: "blank_shell",
       severity: "medium",
-      message: "Fast HTTP fetch received an empty JS shell; browser or scraper fallback needed.",
+      message: "The page is an empty JavaScript shell; its content never rendered.",
     };
   }
   return null;
@@ -108,58 +94,18 @@ export function extractPublishedDate($: cheerio.CheerioAPI, html: string): strin
   return jsonLdMatch ? jsonLdMatch[1] : null;
 }
 
-export function extractTables($: cheerio.CheerioAPI): TableSlice[] {
-  const tables: TableSlice[] = [];
-  $("table").each((idx, tableEl) => {
-    const rows: string[][] = [];
-    $(tableEl)
-      .find("tr")
-      .each((_, tr) => {
-        const cells: string[] = [];
-        $(tr)
-          .find("th, td")
-          .each((__, cell) => {
-            cells.push($(cell).text().replace(/\s+/g, " ").trim());
-          });
-        if (cells.some((c) => c.length > 0)) {
-          rows.push(cells);
-        }
-      });
-    if (!rows.length) return;
-    const headers = rows[0];
-    const bodyRows = rows.slice(1);
-    const mdLines = [
-      `| ${headers.join(" | ")} |`,
-      `| ${headers.map(() => "---").join(" | ")} |`,
-      ...bodyRows.map((r) => `| ${headers.map((_, i) => r[i] ?? "").join(" | ")} |`),
-    ];
-    const markdown = mdLines.join("\n");
-    const caption = $(tableEl).find("caption").text().trim() || `Table ${idx + 1} (${headers.join(", ")})`;
-    tables.push({
-      id: `table-${idx}`,
-      title: caption.slice(0, 80),
-      headers,
-      rows: bodyRows,
-      markdown,
-      tokens: estimateTokens(markdown),
-    });
-  });
-  return tables;
-}
-
 export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): MediaSlice[] {
   const embeds: MediaSlice[] = [];
   const seen = new Set<string>();
 
   const pushEmbed = (url: string, title: string) => {
-    if (!/^https?:\/\//i.test(url) || seen.has(url)) return;
+    if (!url || seen.has(url)) return;
     seen.add(url);
     embeds.push({
-      id: `video-${embeds.length}`,
+      id: mediaId(url),
       kind: classifyMediaKind(url),
       url,
       title: title || `Embedded video (${classifyMediaKind(url)})`,
-      estimatedTokens: 250,
     });
   };
 

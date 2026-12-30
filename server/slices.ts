@@ -1,122 +1,308 @@
-import type { AnyNode } from "domhandler";
-import * as cheerio from "cheerio";
+// Cuts a sanitised page into slices an agent can address.
+// Sections are bounded by headings, tables and figures stay whole, and a slice id is a hash of the
+// slice's own text: the same text gives the same id in any process, and changed text gives a new one.
 import { createHash } from "node:crypto";
-import { sanitizeHtml } from "./sanitize.js";
-export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-import {
-  estimateTokens,
-  extractTables,
-  detectAuthWall,
-  extractPublishedDate,
-  detectMediaEmbeds,
-  type WarningItem,
-  type MediaSlice,
-} from "./analyzer.js";
+import * as cheerio from "cheerio";
+import type { AnyNode, Element } from "domhandler";
+import { countTokens as count } from "gpt-tokenizer";
+
+export const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
+export type SliceKind = "section" | "table" | "figure";
 
 export interface Slice {
-  slice_id: string;
+  id: string;
+  kind: SliceKind;
   title: string;
-  content: string;
+  /** Headings above this slice, outermost first. */
+  path: string[];
+  text: string;
   tokens: number;
-  kind: "section" | "table" | "video";
-  structuredTable?: { headers: string[]; rows: string[][] };
-  videoMeta?: { mediaUrl: string; mediaKind: MediaSlice["kind"]; segments: { text: string; offsetMs: number }[] };
-}
-export function slice(kind: Slice["kind"], title: string, content: string): Slice {
-  return { kind, title, content, tokens: estimateTokens(content), slice_id: "slice-" + hash(content) };
+  /** Site furniture: nav, or a header, footer or aside outside the article. Kept and addressable, but ranked last. */
+  chrome: boolean;
 }
 
-export function parse(url: string, html: string, status = 200) {
-  const $ = cheerio.load(html);
-  const removed = sanitizeHtml($).total;
-  const title = $("title").first().text().trim() || url;
-  const warnings: WarningItem[] = [];
-  if (removed)
-    warnings.push({
-      code: "prompt_injection",
-      severity: "medium",
-      message: removed + " hidden blocks/comments removed. Intent unknown.",
-    });
-  const wall = detectAuthWall(status, $("body").text().trim(), $.html());
-  if (wall) warnings.push(wall);
-  const media = detectMediaEmbeds($, url);
-  const slices: Slice[] = [];
-  const headings: string[] = [];
-  let heading = "Overview",
-    parts: string[] = [];
-  function flush() {
-    const text = parts
-      .join("")
-      .replace(/[ \t]+/g, " ")
-      .replace(/ *\n+ */g, "\n")
-      .trim();
-    if (text) slices.push(slice("section", heading, text));
-    parts = [];
+/** A page may contain the literal text "<|endoftext|>"; it is counted as text, not rejected. */
+export const countTokens = (text: string) => count(text, { disallowedSpecial: new Set<string>() });
+
+const PREFIX: Record<SliceKind, string> = { section: "sec", table: "table", figure: "fig" };
+export const sliceId = (kind: SliceKind, text: string) =>
+  `${PREFIX[kind]}-${createHash("sha256").update(text).digest("hex").slice(0, 12)}`;
+
+/** A section longer than this is split between paragraphs, so a page without headings still slices. */
+const MAX_SECTION_TOKENS = 800;
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+class Builder {
+  readonly slices: Slice[] = [];
+  private readonly seen = new Set<string>();
+  private stack: Array<{ level: number; text: string; used: boolean }> = [];
+  private lines: string[] = [];
+  private chrome = false;
+
+  constructor(private readonly pageTitle: string) {}
+
+  line(text: string) {
+    if (text.trim()) this.lines.push(text);
   }
-  function visit(node: AnyNode) {
+
+  heading(level: number, text: string) {
+    this.flush();
+    if (!text) return;
+    this.popTo(level);
+    this.stack.push({ level, text, used: false });
+  }
+
+  whole(kind: "table" | "figure", title: string, text: string) {
+    this.flush();
+    this.emit(kind, title || this.current(), text);
+  }
+
+  /** Navigation and footers get their own heading scope so they never leak into the article's path. */
+  inChrome(walk: () => void) {
+    if (this.chrome) return walk();
+    this.flush();
+    const outer = this.stack;
+    this.stack = [];
+    this.chrome = true;
+    walk();
+    this.flush();
+    this.popTo(0);
+    this.stack = outer;
+    this.chrome = false;
+  }
+
+  finish(): Slice[] {
+    this.flush();
+    this.popTo(0);
+    return this.slices;
+  }
+
+  private current() {
+    return this.stack.at(-1)?.text ?? (this.chrome ? "Navigation" : this.pageTitle);
+  }
+
+  /** Close headings at this level or deeper. One with nothing under it is itself the content. */
+  private popTo(level: number) {
+    while (this.stack.length && this.stack.at(-1)!.level >= level) {
+      const top = this.stack.at(-1)!;
+      if (!top.used) this.emit("section", top.text, top.text);
+      this.stack.pop();
+    }
+  }
+
+  private flush() {
+    if (!this.lines.length) return;
+    const heading = this.stack.at(-1)?.text;
+    const parts: string[][] = [[]];
+    let size = 0;
+    for (const line of this.lines) {
+      const tokens = countTokens(line);
+      if (size && size + tokens > MAX_SECTION_TOKENS) {
+        parts.push([]);
+        size = 0;
+      }
+      parts.at(-1)!.push(line);
+      size += tokens;
+    }
+    this.lines = [];
+    parts.forEach((part, i) => {
+      const body = part.join("\n");
+      const title = parts.length > 1 ? `${this.current()} (part ${i + 1} of ${parts.length})` : this.current();
+      this.emit("section", title, i === 0 && heading ? `${heading}\n${body}` : body);
+    });
+  }
+
+  private emit(kind: SliceKind, title: string, text: string) {
+    for (const h of this.stack) h.used = true;
+    const id = sliceId(kind, text);
+    if (this.seen.has(id)) return; // identical text is one slice
+    this.seen.add(id);
+    this.slices.push({
+      id,
+      kind,
+      title: title.slice(0, 120),
+      path: this.stack.map((h) => h.text),
+      text,
+      tokens: countTokens(text),
+      chrome: this.chrome,
+    });
+  }
+}
+
+const SKIP = new Set(["script", "style", "noscript", "template", "head", "svg", "iframe", "select", "textarea", "canvas"]);
+const INLINE = new Set([
+  "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "img", "ins",
+  "kbd", "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "tt", "u", "var", "wbr",
+]);
+
+const tag = (node: AnyNode) => (node.type === "tag" ? (node as Element).name : "");
+
+/** Rows with colspan and rowspan filled in, so every value stays under its own header. */
+function grid($: cheerio.CheerioAPI, table: Element): { cells: string[][]; headerRows: number } {
+  const cells: string[][] = [];
+  let headerRows = 0;
+  let inHeader = true;
+  $(table)
+    .find("tr")
+    .each((r, tr) => {
+      const row = (cells[r] ??= []);
+      const own = $(tr).children("th, td").toArray();
+      if (inHeader && own.length && own.every((c) => c.name === "th")) headerRows = r + 1;
+      else if (own.length) inHeader = false;
+      let c = 0;
+      for (const cell of own) {
+        while (row[c] !== undefined) c++;
+        const copy = $(cell).clone();
+        copy.find("script, style").remove();
+        copy.find("br, p, li, div").before(" ");
+        const text = squash(copy.text()).replace(/\|/g, "\\|");
+        const span = (name: string) => Math.min(Math.max(Number($(cell).attr(name)) || 1, 1), 100);
+        const [wide, tall] = [span("colspan"), span("rowspan")];
+        for (let dr = 0; dr < tall; dr++) for (let dc = 0; dc < wide; dc++) (cells[r + dr] ??= [])[c + dc] = text;
+        c += wide;
+      }
+    });
+  return { cells: Array.from(cells, (row) => Array.from(row ?? [], (v) => v ?? "")), headerRows };
+}
+
+function tableMarkdown($: cheerio.CheerioAPI, table: Element): string | null {
+  if ($(table).find("table").length) return null; // layout
+  const { cells, headerRows } = grid($, table);
+  const width = Math.max(0, ...cells.map((r) => r.length));
+  if (cells.length < 2 || width < 2) return null;
+  const headCount = Math.min(headerRows || 1, cells.length - 1);
+  const head = Array.from({ length: width }, (_, c) =>
+    [...new Set(cells.slice(0, headCount).map((r) => r[c] ?? "").filter(Boolean))].join(" / ")
+  );
+  const row = (values: string[]) => `| ${Array.from({ length: width }, (_, c) => values[c] ?? "").join(" | ")} |`;
+  const body = cells.slice(headCount).filter((r) => r.some(Boolean));
+  if (!body.length) return null;
+  return [row(head), row(head.map(() => "---")), ...body.map(row)].join("\n");
+}
+
+/** Expects a document that has already been through sanitizeHtml. */
+export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
+  const out = new Builder(pageTitle);
+  let inline = "";
+  const endLine = (prefix = "") => {
+    const text = squash(inline);
+    inline = "";
+    if (text) out.line(prefix + text);
+  };
+
+  const walk = (node: AnyNode, inArticle: boolean, prefix: string): void => {
     if (node.type === "text") {
-      parts.push(node.data);
+      inline += (node as unknown as { data: string }).data;
       return;
     }
-    if (node.type !== "tag") return;
-    const n = $(node),
-      name = node.name;
+    const name = tag(node);
+    if (node.type !== "root" && !name) return;
+    if (SKIP.has(name)) return;
+    const el = node as Element;
+    const children = (article = inArticle, p = prefix) => {
+      for (const child of el.children) walk(child, article, p);
+    };
+
+    if (name === "br") return endLine(prefix);
+    if (INLINE.has(name)) return children();
+
+    endLine(prefix);
     if (/^h[1-6]$/.test(name)) {
-      flush();
-      headings.length = Number(name[1]) - 1;
-      headings.push(n.text().trim() || "Untitled");
-      heading = headings.filter(Boolean).join(" › ");
+      out.heading(Number(name[1]), squash($(el).text()).replace(/\s*[#¶§]$/, ""));
+      return;
+    }
+    if (name === "pre") {
+      out.line($(el).text().replace(/\s+$/, ""));
+      return;
     }
     if (name === "table") {
-      flush();
-      const t = extractTables(cheerio.load($.html(node)))[0];
-      const caption = n.find("caption").text().trim();
-      if (t)
-        slices.push({
-          ...slice("table", caption || heading, [caption, t.markdown].filter(Boolean).join("\n")),
-          structuredTable: { headers: t.headers, rows: t.rows },
-        });
+      const markdown = tableMarkdown($, el);
+      if (markdown) {
+        const caption =
+          squash($(el).children("caption").text()) || squash($(el).closest("figure").find("figcaption").first().text());
+        out.whole("table", caption, caption ? `${caption}\n${markdown}` : markdown);
+        return;
+      }
+    }
+    if (name === "figure" && !$(el).find("table, pre").length && $(el).find("img, svg, video, canvas").length) {
+      const caption = squash($(el).find("figcaption").first().text());
+      const alt = $(el).find("img[alt]").toArray().map((i) => squash($(i).attr("alt") ?? "")).filter((a) => a && a !== caption);
+      const labels = $(el).find("svg text,[data-value]").toArray().map((t) => squash($(t).attr("data-value")??$(t).text())).filter(Boolean);
+      const lines = [caption, ...alt.map((a) => `Image: ${a}`), labels.length ? `Chart labels: ${labels.join("; ")}` : ""];
+      const text = lines.filter(Boolean).join("\n");
+      if (text) out.whole("figure", caption || alt[0] || "", text);
       return;
     }
-    if (name === "figure") {
-      flush();
-      const content = n.find("figcaption").text().trim();
-      const values = n
-        .find("svg text, [data-value], img[alt], td, th")
-        .toArray()
-        .map((e) => $(e).attr("data-value") || $(e).attr("alt") || $(e).text());
-      const body = [content, ...values].join("\n").trim() || n.text().trim();
-      if (!n.find("svg text,[data-value],td,th").length)
-        warnings.push({
-          code: "chart",
-          severity: "low",
-          message: "Figure present, no structured data extracted.",
-        });
-      else warnings.push({ code: "chart", severity: "low", message: "Figure with DOM values available." });
-      if (body) slices.push(slice("section", content || heading, body));
-      return;
-    }
-    const block = /^(div|p|li|br|section|article|pre|h[1-6]|blockquote|hr|dt|dd)$/.test(name);
-    if (block) parts.push("\n");
-    n.contents().each((_, child) => visit(child));
-    if (block) parts.push("\n");
-  }
-  if (wall?.code !== "login_wall") {
-    $("body")
-      .contents()
-      .each((_, child) => visit(child));
-    flush();
-  }
-  if (!wall && !slices.length && !media.length)
-    warnings.push({ code: "blank_shell", severity: "medium", message: "No readable content" });
-  return {
-    url,
-    title,
-    date: extractPublishedDate($, $.html()),
-    warnings,
-    removed,
-    blocked: wall?.code === "login_wall",
-    slices,
-    media: wall?.code === "login_wall" ? [] : media,
+
+    const role = el.attribs?.role;
+    const article = inArticle || name === "main" || name === "article" || role === "main";
+    const chrome =
+      name === "nav" || role === "navigation" || role === "contentinfo" ||
+      (["header", "footer", "aside"].includes(name) && !article);
+    const inner = () => {
+      children(article, name === "li" ? "- " : prefix);
+      endLine(name === "li" ? "- " : prefix);
+    };
+    if (chrome) out.inChrome(inner);
+    else inner();
   };
+
+  const body = $("body")[0] ?? $.root()[0];
+  walk(body as AnyNode, false, "");
+  endLine();
+  return out.finish();
+}
+
+const plain = (md: string) =>
+  md
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__/g, "")
+    .replace(/\\([\\`*_{}[\]()#+.!-])/g, "$1")
+    .trim();
+
+/** For sources that only arrive as Markdown, which in practice means PDFs. */
+export function sliceMarkdown(md: string, pageTitle: string): Slice[] {
+  const out = new Builder(pageTitle);
+  const lines = md.split(/\r?\n/);
+  // PDFs wrap a sentence over many lines; it has to be one line again to be quoted whole.
+  let paragraph: string[] = [];
+  const endParagraph = () => {
+    out.line(plain(paragraph.join(" ")));
+    paragraph = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(```|~~~)/.test(line)) {
+      endParagraph();
+      const fence = line.trim().slice(0, 3);
+      const code: string[] = [];
+      while (++i < lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i]);
+      out.line(code.join("\n"));
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+    if (heading) {
+      endParagraph();
+      out.heading(heading[1].length, plain(heading[2]));
+      continue;
+    }
+    if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(lines[i + 1] ?? "")) {
+      endParagraph();
+      const rows: string[] = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(plain(lines[i++]));
+      i--;
+      out.whole("table", "", rows.join("\n"));
+      continue;
+    }
+    if (!line.trim() || /^\s*([*_-]\s*){3,}$/.test(line)) {
+      endParagraph();
+      continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s/.test(line)) endParagraph();
+    paragraph.push(line.trim());
+  }
+  endParagraph();
+  return out.finish();
 }

@@ -126,3 +126,13 @@ Branch: `claude/slice-engine`. Spec: the slice-engine brief Aaryan pastes with t
 **Suggested real pages (8, plus 10 planted files = 18), none fetched yet:** Express 5x and 4x API pages (version pair, long page), GitHub REST rate limits, Cloudflare Workers pricing, a two-column arXiv PDF, danluu.com/input-lag, a brandur.org post, Wikipedia on Moore's law (figures).
 
 **Keep separate in the write-up:** the bench's cold vs cache replay measures cached retrieval. Produck's "reuse lift" is an agent doing the same task cold and then replaying a saved workflow. The bench number does not count as that.
+
+### [2026-12-30 20:36 IST] — Claude Code
+Branch: `claude/project-thread-3rfef9`, cut from `claude/slice-engine`. Steps 1 to 3 of the list above are done, and all eight listed problems are fixed.
+
+- **Completed:** `server/slices.ts` (heading-bounded slices, whole tables and figures, id = sha256 of the slice text), `server/pages.ts` (fetch and parse), `server/rank.ts` (BM25 per page, verbatim backing sentences), `inspect`, `open` and `find` rewritten, `src/App.tsx` adapted.
+- **Checks Run:** `npm test` (23 pass, including ids compared across two processes), `npx tsc --noEmit`, `npm run build`, the eight suggested pages, and find, inspect and open in the browser.
+- **Produck cuts every provider response at 50,000 characters**, in `/call` and in `/execute`. Seven of the eight pages hit it, which loses the raw HTML. `loadPage` still calls Firecrawl first, then reads a cut-off page straight from the site (`http:get`, cached, no credits). If the site refuses, the outline carries a `partial_page` warning. The arXiv PDF is one of those.
+- **API changes:** `provenance` is now `backing: string[]`, `structuredTable` is gone (tables are Markdown in `content`), video slices have `tokens: null`. A failed transcript is an error; the scraped page shell no longer stands in for one.
+- **Known Issues:** Ranking is by words only: "Workers paid plan requests included per month" puts the Workflows table above the Workers one. Express 5x and 4x API pages are now short index pages (about 430 tokens), so they no longer serve as the long page or a useful version pair. The brandur.org URL tried was a 404. `freshness` searches use today's date, so a replay after midnight UTC misses the cache.
+- **Overlap:** Codex is on `codex/quacklens-compat` with its own `server/slices.ts` and the benchmark. The two engines need to become one before the bench numbers are quoted.

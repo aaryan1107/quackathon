@@ -58,7 +58,7 @@ setTransport(async (route, payload) => {
           title: key === "original" ? "Latency measurements" : "Top 10 tools",
         }))
       : ["pricing", "security", "api"].map((k) => ({
-          url: fixtureUrl("vendor") + "#" + k,
+          url: fixtureUrl("vendor") + "?topic=" + k,
           title: "Northwind " + k,
         }));
   return { body: { results } };

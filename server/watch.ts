@@ -4,7 +4,7 @@ import { inspect, open } from "./engine.js";
 // doesn't report a change to every following section.
 export async function watch(before: string, after: string) {
   async function snapshot(url: string) {
-    const page = await inspect({ url });
+    const page = await inspect({ url, all: true });
     if (page.status !== "ok") throw Error("Cannot compare unavailable pages");
     const entries = new Map<string, { slice_id: string; content: string }>();
     const counts = new Map<string, number>();
