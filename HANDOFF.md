@@ -1,5 +1,7 @@
 # QuackLens · Final build handoff
 
+> **Status, 30 December 2026.** The research endpoint, MCP server, workbench, draft check and evaluation are built. Tirth's Claude finished the engine work after Aaryan's usage ran out. Results are in [bench/real](bench/real/README.md) and what remains is in [docs/SUBMISSION.md](docs/SUBMISSION.md). The plan below is kept for its contract and history.
+
 **Approved 30 December 2026.** The product name is QuackLens. Evidence Map is the compact JSON result. Earlier ProofSearch and Sourcepath discussions are background. The active design and assignments here supersede earlier plans.
 
 [Shared Notion coordination](https://app.notion.com/p/44614ca4c1a681b3bc7ad784e6b90eba) · [Design and nine acceptance cases](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Benchmark setup](bench/README.md) · [Pull requests](https://github.com/aaryan1107/quackathon/pulls)

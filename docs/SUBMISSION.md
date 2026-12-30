@@ -1,0 +1,52 @@
+# QuackLens: submission text and demo
+
+## In one line
+
+QuackLens reads the pages so an agent does not have to. It returns the exact sentences for each question, and says what it could not confirm.
+
+## The problem
+
+Agents paste whole pages into their context. In 40 of our own past sessions, 36% of successful scrapes were too large to read directly, and most failed calls were a provider running out of quota. When a page only mentions a topic, an agent can mistake that for an answer.
+
+## What it does
+
+1. **One request for several questions.** `research` takes links, pasted text, transcripts or a search, within a limit on calls and tokens.
+2. **Exact quotes in two groups.** `candidates` state the kind of fact asked for. `near` passages are related but unconfirmed. Each comes with the sentences beside it.
+3. **Open questions stay open.** Each gap says why, and whether the page was read to the end.
+4. **It keeps working.** If a provider runs out, it uses another route. Saved pages are reused inside a project.
+5. **It checks the answer (experimental).** `check_answer` flags details no page gives and shows limits the draft skipped.
+
+It works over MCP, HTTP and a local workbench.
+
+## Evidence
+
+On 14 real Wikipedia articles with 112 human-written questions, Sonnet 5.6 answered 98 to 99 correctly from QuackLens and 98 to 101 from the whole article, using **73% fewer source tokens**. It invented answers to fewer of the unanswerable questions: 5, against 8 to 10. [Method and limits](../bench/real/README.md)
+
+Nine failure tests pass, with calls counted from outside: used-up quota, shared outage, page two, page loops, slow pages, continuations and saved pages.
+
+## What not to claim
+
+- Not first or only. Gap tracking, exact quotes, compression and provider fallback all exist elsewhere.
+- Not more accurate than reading the whole page.
+- Not cheaper on short pages.
+- The answer check is not reliable alone. On 18 unseen drafts it surfaced 10 of 13 omissions and raised 1 false alarm on 5 good answers.
+
+## Demo, 165 seconds
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0–20 | A long article going into an agent, with its token count | "This page costs 5,500 tokens before the agent has answered anything." |
+| 20–60 | A live question in Claude Code through QuackLens, then the trace | "One request. It finds a route through Produck, reads the page and returns the sentences." |
+| 60–85 | The workbench, "Two pasted sources, offline", the monthly limit question | "The page mentions exports but gives no monthly limit. It says so." |
+| 85–115 | Type "The Team plan includes CSV export, up to 40 files per month." and select Check answer | "No page says 40 files. And we forgot that exports are off during the trial." |
+| 115–140 | "One long GitHub page", with "Simulate a Produck outage" on under More settings. Run it twice | "Produck is switched off here, as a labelled simulation. It reads the page directly, and the second time it needs no call at all." |
+| 140–165 | The results table | "Nearly the same answers as the whole page, with 73% fewer source tokens." |
+
+Record the live part early. It needs a Produck key and may use credits.
+
+## Before submitting
+
+- [ ] Confirm the deadline. Sources disagree: 31 December 7:30 PM IST is our target, and the deck says 1 January 8 PM IST.
+- [ ] Make the repository public, after checking that nothing private is in its history.
+- [ ] Record the video, under three minutes.
+- [ ] Have a person check a few answer keys in `bench/evaluation/fixtures/`.

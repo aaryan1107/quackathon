@@ -1,0 +1,242 @@
+[
+ {
+  "url": "https://keys.northline.example/docs/api-keys",
+  "content": "# Requesting a production API key\n\n## What the request includes\nA production API key lets a service call the Northline billing API outside the sandbox. The request form asks for the application name, the owning team mailbox, and a short description of the traffic pattern. Sandbox keys are issued automatically after the form is saved. Production keys stay pending until the request is marked approved in the developer portal.\n\n## How access is scoped\nEach key is bound to one environment and one set of read or write scopes chosen on the form. A key created for invoices cannot list payouts unless the payout scope is added and the request is approved again. Keys expire twelve months after approval, and the portal shows the expiry date on the key detail page. Rotating a key creates a second secret that overlaps the old one for 72 hours.\n\n## What to do after approval\nAfter the status changes to approved, copy the secret from the portal once and store it in your team secret manager. The portal will not show the full secret again. If a secret leaks, revoke the key from the same detail page and submit a new production request. Revoked keys stop working within five minutes.",
+  "miss": {
+   "question": "Who is permitted to mark a production API key request as approved?",
+   "why": "The page says a production request is marked approved in the developer portal, but it never names a person, role, or team with that permission. The owning team mailbox is only a field on the form."
+  },
+  "hit": {
+   "question": "How long after approval does a production API key keep working?",
+   "sentence": "Keys expire twelve months after approval, and the portal shows the expiry date on the key detail page."
+  }
+ },
+ {
+  "url": "https://hr.northwind.example/policies/parental-leave-notice",
+  "content": "# Parental leave notice\n\n## Telling the company\nEmployees who plan to take parental leave send a notice through the Workday leave task before the leave starts. The notice must name the expected first day away from work and whether the leave will be continuous or intermittent. A manager receives the notice in Workday and records an acknowledgement there. The acknowledgement confirms that the team has seen the dates, and it does not change the length of leave the policy allows.\n\n## Pay while you are away\nNorthwind pays the first six weeks of parental leave at the employee's regular base rate. After those six weeks, the employee may use accrued vacation until the vacation balance reaches zero. State disability payments, where a state program applies, are described on the benefits site and are separate from the six weeks of company pay.\n\n## Coming back\nThe employee writes the planned return date on the same Workday task before leave begins. If the return date changes, the employee updates that task at least ten days before the new return date. The manager confirms the updated date in Workday.",
+  "miss": {
+   "question": "In which city are parental leave notices reviewed?",
+   "why": "The page describes the Workday task and the manager acknowledgement, but it never gives a city, building, or address for the review."
+  },
+  "hit": {
+   "question": "For how many weeks at the start of parental leave does Northwind pay base salary?",
+   "sentence": "Northwind pays the first six weeks of parental leave at the employee's regular base rate."
+  }
+ },
+ {
+  "url": "https://ride.harborferry.example/cedar-dock",
+  "content": "# Getting to the island ferry\n\n## Tickets\nThe Cedar Dock ferry carries foot passengers and bicycles between the city terminal and Vesper Island. A one-way foot ticket costs 18 dollars and a bicycle add-on costs 6 dollars. Tickets are sold at the terminal window and in the Harbor Ride app until boarding closes. Children under five ride free when they sit on an adult's lap.\n\n## What to bring\nEach passenger may bring one carry bag that fits under the bench seat. Strollers fold and count as the carry bag. Pets travel only in a closed carrier that stays on the floor. The crew collects tickets at the gangway before passengers step onto the boat.\n\n## If you miss the boat\nA missed departure is not refunded, but the ticket can be moved to a later sailing on the same calendar day at the terminal window. The window staff stamps the ticket and writes the new sailing on the back. Passengers who miss the last sailing of the day buy a new ticket for the next morning.",
+  "miss": {
+   "question": "What time does the first Cedar Dock ferry leave the city terminal?",
+   "why": "The page discusses departures, the last sailing, and the next morning, but it never states a clock time for any sailing."
+  },
+  "hit": {
+   "question": "What does a walker pay for a one-way trip on this ferry?",
+   "sentence": "A one-way foot ticket costs 18 dollars and a bicycle add-on costs 6 dollars."
+  }
+ },
+ {
+  "url": "https://admin.harborclinic.example/visits/late-arrival",
+  "content": "# Late arrival rules for scheduled visits\n\n## Checking in\nPatients with a booked visit check in at the front desk of the Harbor Clinic with a photo ID and the appointment barcode from the reminder message. The front desk marks the patient as arrived and sends the chart to the assigned nurse. If the patient reaches the desk more than 15 minutes after the booked time, the visit is recorded as a late arrival.\n\n## What happens to a late visit\nA late arrival is moved to the end of that clinician's schedule for the same day when an opening remains. If no opening remains, the front desk cancels the visit and the patient books a new time through the patient portal or by phone. The cancellation is stored on the visit record with the reason code LATE.\n\n## Fees\nThe clinic does not charge a fee for the first late arrival in a calendar year. A second late arrival in the same year adds a 25 dollar administrative fee to the visit account. The fee is waived when the patient was late because the clinic's own earlier visit ran over.",
+  "miss": {
+   "question": "Why did Harbor Clinic choose 15 minutes as the late-arrival cutoff?",
+   "why": "The page states that arriving more than 15 minutes after the booked time is recorded as late, but it never explains why that cutoff was selected."
+  },
+  "hit": {
+   "question": "What fee is added after a second late arrival in the same calendar year?",
+   "sentence": "A second late arrival in the same year adds a 25 dollar administrative fee to the visit account."
+  }
+ },
+ {
+  "url": "https://help.brightlinehome.example/floor-models",
+  "content": "# Floor model clearance at Brightline Home\n\n## Which items qualify\nBrightline Home marks a sofa or table as a floor model when that exact piece has been on the showroom floor. The tag on the item shows the original price and a floor-model sticker. Floor models are sold one piece at a time, and the warehouse will not order a matching second piece. Delivery is available inside the city, and the store also offers a customer pickup dock behind the building.\n\n## Condition notes\nA floor model may have light fabric wear or a small finish mark, and those notes are written on the tag. The sales desk photographs the marks before the sale and attaches the photos to the receipt. Returns are accepted within three days if the item is unused after purchase and the photos still match the piece. After three days the sale is final.\n\n## Pickup\nCustomers who choose pickup receive a text when the dock can load the piece. The dock holds a sold floor model for two days after that text. Bring the receipt and a photo ID that matches the name on the receipt.",
+  "miss": {
+   "question": "How much does Brightline Home charge to deliver a floor-model sofa inside the city?",
+   "why": "The page says delivery is available inside the city, but it never states a delivery price. The original price is mentioned only as something printed on the tag."
+  },
+  "hit": {
+   "question": "How long will the dock keep a sold floor model after sending the pickup text?",
+   "sentence": "The dock holds a sold floor model for two days after that text."
+  }
+ },
+ {
+  "url": "https://lanternparade.example/volunteer-briefing",
+  "content": "# Volunteer briefing for the Lantern Parade\n\n## Roles on the route\nThe Lantern Parade uses marshals in yellow vests at each intersection along River Street. Marshals keep the walking group on the right side of the street and hold side traffic while a section passes. A lead marshal walks at the front with a radio, and a sweep marshal walks at the back to keep stragglers with the group. Radios are picked up at the volunteer tent in Mill Park at 4 p.m.\n\n## What volunteers wear and carry\nVolunteers wear closed shoes and the yellow vest issued at the tent. The tent also hands out a printed map and a water bottle. Personal bags stay in the labeled bins under the tent, and the bins are locked when the parade steps off. The parade steps off from Mill Park at 5:30 p.m. and ends at the bandstand on Pier Avenue.\n\n## After the route\nMarshals return radios and vests to the tent at the bandstand. The lead marshal collects the maps and notes any intersection where a streetlight was out. Volunteers who finish the route may take the water bottle home.",
+  "miss": {
+   "question": "How many marshals does the Lantern Parade station at each intersection?",
+   "why": "The page says marshals in yellow vests stand at each intersection on River Street, but it never gives a number per intersection."
+  },
+  "hit": {
+   "question": "Where do volunteers collect a radio before the parade?",
+   "sentence": "Radios are picked up at the volunteer tent in Mill Park at 4 p.m."
+  }
+ },
+ {
+  "url": "https://news.kelsomarine.example/reef-survey",
+  "content": "# Reef survey finds fewer young corals\n\n## What the team counted\nResearchers from the Kelso Marine Lab counted young corals on twenty reef plots off the coast of Nara Atoll. Each plot was a square measuring ten meters on a side, marked with steel pins. Divers recorded every coral colony smaller than five centimeters and noted the genus. The counts were lower than the counts from the same pins in the previous survey.\n\n## How the comparison was made\nThe lab used the same pin locations and the same size cutoff in both surveys. Two divers counted each plot, and a third diver resolved cases where the two counts differed. The paper reports the mean number of young colonies per plot and the spread across the twenty plots. The authors attribute the drop to unusually warm water over the reef.\n\n## What the lab will publish next\nThe full data table will appear with the paper in the journal Reef Letters. The lab is keeping the steel pins in place so a later crew can repeat the count. A map of the plots is included in the supplement.",
+  "miss": {
+   "question": "How long did the unusually warm water last over the Nara Atoll reef?",
+   "why": "The authors blame unusually warm water for the drop, but the page never gives a duration for that warm period."
+  },
+  "hit": {
+   "question": "What do the authors blame for the decline in young corals?",
+   "sentence": "The authors attribute the drop to unusually warm water over the reef."
+  }
+ },
+ {
+  "url": "https://streets.oakcity.example/block-parties",
+  "content": "# Block party street closure\n\n## Applying\nResidents of a single block may ask the city to close their street for a neighborhood gathering. The application goes to the Street Use office and must include a sketch of the block, the hours of the closure, and the name of a person who will be on the block during the event. The office reviews the sketch for fire access and for conflicts with buses. A complete application is decided within ten business days.\n\n## Fees and signs\nThe application fee is 40 dollars, paid when the packet is submitted. If the closure is approved, the applicant picks up barricades from the city yard on Oak Street the morning of the event and returns them by noon the next day. The city does not deliver barricades. Music must end by 9 p.m., and the street must be open to cars by 10 p.m.\n\n## Neighbors\nThe applicant gives each household on the block a written notice at least seven days before the event. The notice states the date, the hours, and a phone number for the person on the block. The Street Use office does not send that notice.",
+  "miss": {
+   "question": "Which form number does a resident use to request a block party street closure?",
+   "why": "The page describes what the application packet contains and where it goes, but it never names a form number or form title."
+  },
+  "hit": {
+   "question": "What is the charge to submit a block party street-closure packet?",
+   "sentence": "The application fee is 40 dollars, paid when the packet is submitted."
+  }
+ },
+ {
+  "url": "https://help.harborsavings.example/accounts/interest",
+  "content": "# Interest on Harbor Savings accounts\n\n## Everyday account\nThe Everyday savings account earns interest on the full balance once the balance is at least 100 dollars. Interest is compounded monthly and credited on the last business day of the month. There is no monthly fee when the customer receives electronic statements. Paper statements cost 3 dollars a month.\n\n## Plus account\nThe Plus savings account requires a minimum balance of 5,000 dollars. Balances in a Plus account earn 4.10 percent annual percentage yield. If the balance falls below 5,000 dollars on any day, the account earns no interest for that month and the minimum-balance fee is 15 dollars. Customers may move money from Plus to Everyday in the app without a transfer fee.\n\n## Opening either account\nOpen an account in a branch with a photo ID, or in the app with a video check of that ID. The account number is shown in the app as soon as the identity check finishes. Joint accounts need both people present in a branch.",
+  "miss": {
+   "question": "What annual percentage yield does the Everyday savings account pay?",
+   "why": "The 4.10 percent annual percentage yield is stated only for the Plus account. The Everyday section explains when interest is credited but never gives a rate."
+  },
+  "hit": {
+   "question": "What is the monthly charge for printed statements on an Everyday savings account?",
+   "sentence": "Paper statements cost 3 dollars a month."
+  }
+ },
+ {
+  "url": "https://manuals.holmtools.example/ht-200/blade",
+  "content": "# Replacing the blade on the Holm trimmer\n\n## Models covered\nThis guide covers the Holm HT-200 hedge trimmer. The HT-200 uses a 50 centimeter double-sided blade held by four bolts. The blade guard snaps over the cutting edge and must be on whenever the trimmer is stored or carried. A separate guide covers the HT-400, which has a longer bar.\n\n## Removing the old blade\nUnplug the trimmer or remove the battery before you touch the bolts. The four bolts take a 4 millimeter hex key, turned counterclockwise. Lift the blade straight off the two alignment pins. Do not pry against the gear housing. The HT-400 blade is held by six bolts and does not fit the HT-200 pins.\n\n## Fitting the new blade\nSet the new HT-200 blade on the alignment pins with the stamp facing out. Thread the four bolts by hand, then tighten them in a cross pattern until they are snug. The guard goes on last and clicks at both ends. Run the trimmer for ten seconds away from your body to confirm the blade sits flat.",
+  "miss": {
+   "question": "How long is the cutting bar on the Holm HT-400?",
+   "why": "The 50 centimeter length belongs to the HT-200. The page says the HT-400 has a longer bar but never states that bar's length."
+  },
+  "hit": {
+   "question": "What size hex key loosens the blade bolts on the HT-200?",
+   "sentence": "The four bolts take a 4 millimeter hex key, turned counterclockwise."
+  }
+ },
+ {
+  "url": "https://docs.fleetbase.example/admin/backups",
+  "content": "# Backup windows in Fleetbase\n\n## Version 4.2\nFleetbase 4.2 runs the nightly backup at 01:15 local server time. The job copies the primary database and the attachment store to the backup bucket named in the server config. A failed job retries twice, fifteen minutes apart, and then sends mail to the address in the admin alert setting. The admin page shows the last successful backup time.\n\n## Version 5\nFleetbase 5 keeps the same bucket and the same retry pattern. Operators change the start time in the backup schedule screen instead of editing a config file. Version 5 also writes a checksum file next to each backup object. Restores are started from the backup history table and require an operator role.\n\n## Restoring\nPick a backup row, type the database name, and confirm. The restore replaces the current primary database and does not merge with it. Attachments are restored only when the checkbox for the attachment store is selected. A restore of a database larger than 100 gigabytes shows a warning before it begins.",
+  "miss": {
+   "question": "At what time of night does Fleetbase 5 start its backup?",
+   "why": "The clock time 01:15 is given only for Fleetbase 4.2. Version 5 says operators can change the start time, but it never states the time version 5 uses."
+  },
+  "hit": {
+   "question": "How many retries does a failed backup get before alert mail goes out?",
+   "sentence": "A failed job retries twice, fifteen minutes apart, and then sends mail to the address in the admin alert setting."
+  }
+ },
+ {
+  "url": "https://benefits.larkemploy.example/tuition-help",
+  "content": "# Tuition help for courses\n\n## Full-time employees\nA full-time employee may request tuition help for a course that relates to the current job. The company pays a full-time employee up to 2,000 dollars per calendar year after that employee passes the course. The employee submits the grade report and the paid invoice in the benefits portal within 60 days of the grade posting. Managers approve the request in the portal before the course starts.\n\n## Interns\nInterns may enroll in one approved course during the internship if the manager agrees in writing. The course must sit outside scheduled work hours. A completion note goes in the internship file at the end of the term. The intern's manager records that approval on the internship plan before the first class.\n\n## Taxes\nTuition help above the tax-free limit set by federal rules is treated as wages. Payroll adds that amount on the paycheck for the month when the reimbursement is paid. The benefits portal shows the year-to-date total of tuition help next to the request.",
+  "miss": {
+   "question": "How many dollars of tuition help can an intern receive in a calendar year?",
+   "why": "The 2,000 dollar yearly cap is stated only for a full-time employee. The intern section describes approval and a completion note, but it never states a dollar amount."
+  },
+  "hit": {
+   "question": "How long after a grade is posted does a full-time employee have to turn in the invoice?",
+   "sentence": "The employee submits the grade report and the paid invoice in the benefits portal within 60 days of the grade posting."
+  }
+ },
+ {
+  "url": "https://help.northlinerail.example/refunds",
+  "content": "# Rail pass refunds on the North Line\n\n## North Line tickets\nA North Line day pass can be refunded at a staffed station before the first train is scanned. The refund is 22 dollars, which is the full price of that pass, and it is paid back to the original card. After the first scan, the pass is used and the station will not refund it. A lost pass is replaced at a staffed station when the buyer shows the purchase email.\n\n## East Line tickets\nThe East Line sells its own day pass for travel east of Marrow Junction. East Line refunds are handled by the East Line desk, not by North Line windows. The East Line desk asks for the purchase email and the pass number. North Line staff cannot see East Line payment records.\n\n## Groups\nA group booking of ten or more North Line day passes may be refunded as a set by the group desk. The group desk needs the booking code and three business days before the travel date. Individual passes inside a group booking cannot be refunded one at a time at a station window.",
+  "miss": {
+   "question": "How much money is returned on an unused East Line day pass?",
+   "why": "The 22 dollar refund is stated only for a North Line day pass. The East Line section names the desk and the documents it asks for, but it never states a refund amount."
+  },
+  "hit": {
+   "question": "Where can a traveler get money back on a North Line day pass that has not been scanned?",
+   "sentence": "A North Line day pass can be refunded at a staffed station before the first train is scanned."
+  }
+ },
+ {
+  "url": "https://help.fieldandco.example/orders/changes",
+  "content": "# Online order changes at Field and Co.\n\n## Canceling before it ships\nYou can cancel an online order from the order page until the status changes to shipped. Open the order, choose Cancel order, and confirm. The full charge goes back to the original payment method. A cancellation requested after the status is shipped is declined, and the parcel continues to the address on the order.\n\n## Changing the address\nIf the order is still packing, the order page offers Change address. The new address must be in the same country. The warehouse prints the new label before the carrier pickup. Once the status is shipped, the carrier may be able to hold the parcel at a local depot, and that request is made on the carrier's site with the tracking number.\n\n## After delivery\nA delivered item can be sent back under the return policy within 30 days. Start the return from the same order page and print the label. The refund for a return is issued after the warehouse scans the parcel. Keep the tracking number until the refund appears.",
+  "miss": {
+   "question": "How do I exchange a delivered item for a different size?",
+   "why": "The page explains how to cancel an unshipped order, change an address, and return a delivered item for a refund. It never describes an exchange."
+  },
+  "hit": {
+   "question": "Until what order status can a customer still call off an online purchase?",
+   "sentence": "You can cancel an online order from the order page until the status changes to shipped."
+  }
+ },
+ {
+  "url": "https://events.redbarnmeadow.example/summer-series",
+  "content": "# Summer concert series at Red Barn\n\n## Last summer\nLast summer the Red Barn series ran on six Friday nights in July and August. Each concert admitted 400 people, and all six nights sold out. The stage sat at the east end of the meadow, and food trucks parked along the fence. Tickets were 15 dollars at the gate.\n\n## This summer's plan\nThis summer the series returns to the same meadow on Friday nights. The city has approved the event permit for the meadow. Food trucks will again park along the fence, and the stage will stay at the east end. Tickets will be sold at the gate and on the Red Barn website two weeks before the first Friday.\n\n## Seating and rules\nBlankets are allowed on the grass in front of the stage. Chairs must stay behind the rope line so the sightline stays clear. Glass bottles are not allowed through the gate. The gate opens one hour before the music starts.",
+  "miss": {
+   "question": "How many people will be admitted to each Red Barn concert this summer?",
+   "why": "The figure of 400 people is the admission for each concert last summer. This summer's plan names the meadow, the permit, and ticket sales, but it never states a capacity."
+  },
+  "hit": {
+   "question": "Where will the food trucks park during this summer's concerts?",
+   "sentence": "Food trucks will again park along the fence, and the stage will stay at the east end."
+  }
+ },
+ {
+  "url": "https://admin.mapleclinic.example/referrals",
+  "content": "# Referral letters from the clinic\n\n## Asking for a letter\nA patient who needs a referral letter sends a message in the patient portal and names the specialist. The clinic prepares the letter from the record and sends it to the specialist's office. The portal message should include the specialist's name and the reason for the visit in the patient's own words. Staff reply in the portal when the letter has been sent.\n\n## What the letter contains\nThe letter lists current medications, allergies, and the relevant diagnoses. It does not include psychotherapy notes. Lab results from the past year are attached when they relate to the referral. The patient can read the letter in the portal after it is sent.\n\n## Updates\nIf the specialist asks for more records, the clinic responds promptly and adds the records to the same referral. The patient does not need to send a second portal message for that follow-up. A new referral to a different specialist needs a new portal message.",
+  "miss": {
+   "question": "How many days does the clinic take to send extra records when a specialist asks for them?",
+   "why": "The only timing word is promptly, and that phrase gives no number of days. No other sentence states a turnaround time."
+  },
+  "hit": {
+   "question": "Where does the clinic send the finished referral letter?",
+   "sentence": "The clinic prepares the letter from the record and sends it to the specialist's office."
+  }
+ },
+ {
+  "url": "https://news.pinionlabs.example/battery-coating",
+  "content": "# New battery coating in lab tests\n\n## The coating\nA group at Pinion Labs tested a ceramic coating on lithium battery electrodes. The coating is applied as a thin spray and then baked onto the electrode. In the test cells, coated electrodes stayed intact through more charge cycles than uncoated electrodes from the same batch. The cells used a standard liquid electrolyte and a graphite opposite electrode.\n\n## How the test was run\nEach cell was charged and discharged at room temperature on the same cycler program. The team stopped a cell when it could no longer deliver 80 percent of its starting capacity. They tested thirty coated cells and thirty uncoated cells. The paper includes a plot of capacity against cycle number for both groups.\n\n## Safety notes in the paper\nThe coating did not stop a cell from heating when it was deliberately shorted. The authors say the coating is a lab result and is not in a product you can buy. They plan a follow-up with a larger cell format. The short test used a direct connection across the terminals for five seconds.",
+  "miss": {
+   "question": "How many more charge cycles did the coated electrodes last than the uncoated ones?",
+   "why": "The page says coated electrodes lasted through more charge cycles than uncoated ones from the same batch, but it never gives the size of that difference."
+  },
+  "hit": {
+   "question": "How many coated cells were included in the test?",
+   "sentence": "They tested thirty coated cells and thirty uncoated cells."
+  }
+ },
+ {
+  "url": "https://manuals.arlopump.example/sump/cover",
+  "content": "# Tightening the cover on the Arlo pump\n\n## Tools\nThe service cover on the Arlo sump pump is held by six screws. Use a Phillips screwdriver and keep the rubber gasket with the cover. The screws for this cover are tightened to 2.5 newton meters. Do not use a power driver, because it can strip the plastic bosses. The drain plug on the bottom of the housing is tightened by hand until the O-ring seats.\n\n## Opening the cover\nUnplug the pump and close the inlet valve before you loosen anything. Dry the cover so water does not enter the motor cavity. Lift the cover straight up, and do not twist it against the float rod. The float rod stays in the housing while the cover is off.\n\n## Closing up\nSet the gasket in its groove and lower the cover onto the two guide posts. Install all six screws before you tighten any of them fully. Plug the pump in only after the inlet valve is open and the housing has water in it. A dry test can overheat the motor.",
+  "miss": {
+   "question": "How many newton meters of torque should the drain plug be tightened to?",
+   "why": "The torque of 2.5 newton meters is given only for the service-cover screws. The drain plug is described as tightened by hand until the O-ring seats, with no torque number."
+  },
+  "hit": {
+   "question": "How many screws hold the service cover on the Arlo sump pump?",
+   "sentence": "The service cover on the Arlo sump pump is held by six screws."
+  }
+ },
+ {
+  "url": "https://library.civiccenter.example/meeting-rooms",
+  "content": "# Library meeting room bookings\n\n## Weekday rooms\nThe civic center library lends meeting rooms to local groups at no charge. On Monday through Friday the rooms may be booked from 9 a.m. to 8 p.m. A group may book one room for up to four hours in a single day. The booking is made in the library catalog with a library card in good standing. Food is limited to packaged snacks, and drinks must have lids.\n\n## Saturday\nOn Saturday the same rooms are available, and a staff member opens the door for the group. Set-up time counts toward the four-hour limit. The group removes trash and wipes the tables before leaving. A staff member checks the room after the booking. Groups bring their own markers, and the library does not supply a projector on Saturday.\n\n## Cancellations\nCancel a booking in the catalog. If the group does not arrive within 30 minutes of the start time, the room is released. Repeated no-shows can lead to a block on new bookings. The library states that decision in a letter to the cardholder.",
+  "miss": {
+   "question": "What time in the evening do Saturday meeting room bookings end?",
+   "why": "The hours 9 a.m. to 8 p.m. are stated only for Monday through Friday. The Saturday section says the rooms are available but never gives opening or closing times."
+  },
+  "hit": {
+   "question": "What is the longest booking one group may make for a single day?",
+   "sentence": "A group may book one room for up to four hours in a single day."
+  }
+ },
+ {
+  "url": "https://help.ledgerbank.example/card-disputes",
+  "content": "# Disputed card charges\n\n## Filing the dispute\nIf a posted charge is not yours, open the transaction in the app and choose Dispute charge. Describe what is wrong in a few sentences and submit. The bank places a provisional credit for the disputed amount while it reviews the claim. Keep any receipt or message that supports your description.\n\n## Lost or stolen cards\nIf the card itself is missing, call the card desk at 1-800-555-0144 at any hour. The desk closes the card and sends a replacement to the address on the account. A dispute about a charge is not filed on that phone line. Replacement cards arrive by mail. The new card uses the same account number, and the old card stops working as soon as the desk closes it.\n\n## Timing of the review\nThe review uses the description you submitted and records from the merchant. You can add documents in the app until the review is finished. When the review ends, the app shows whether the provisional credit remains or is reversed. The monthly statement lists the dispute as its own line.",
+  "miss": {
+   "question": "What phone number do I call to file a dispute about a posted charge?",
+   "why": "The only telephone number is the card desk line for a missing card, and the page says a charge dispute is not filed on that line. No dispute phone number is given."
+  },
+  "hit": {
+   "question": "Where is a replacement mailed after the card desk closes a missing card?",
+   "sentence": "The desk closes the card and sends a replacement to the address on the account."
+  }
+ }
+]

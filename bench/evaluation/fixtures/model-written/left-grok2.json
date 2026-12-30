@@ -1,0 +1,261 @@
+[
+ {
+  "kind": "exception",
+  "question": "If I return a standard adult book after the due date, will Harbor Public Library charge a late fee?",
+  "pages": [
+   {
+    "url": "https://harborlibrary.example/borrow/adult-books",
+    "title": "Borrowing Rules at Harbor Public Library",
+    "content": "# Borrowing Rules at Harbor Public Library\n\n## Due dates and returns\n\nMost adult books circulate for three weeks, and you may bring them back after the stamped date. Staff check the item in at any service desk during open hours. Returning a standard adult book after the due date does not by itself create a late fee. The no-fee rule stops applying once a title has been overdue for more than fourteen days. Holds stay at the pickup desk for seven days before they return to the shelf.\n\n## Cards and the building\n\nA resident card is free when you show a photo ID and a local address. The main branch opens at 9 a.m. and closes at 8 p.m. on weekdays. The courtyard reading garden closes in heavy rain even if the building remains open. Volunteers reshelve picture books each Tuesday morning."
+   }
+  ],
+  "draft": "For a standard adult book, bringing it back after the due date does not lead to a late fee.",
+  "expected": "The no-fee rule stops applying once a title has been overdue for more than fourteen days."
+ },
+ {
+  "kind": "gap",
+  "question": "When is the Glasshouse Garden closed, and what time does it open on other days?",
+  "pages": [
+   {
+    "url": "https://glasshousegarden.example/visit/hours",
+    "title": "Visiting the Glasshouse Garden",
+    "content": "# Visiting the Glasshouse Garden\n\n## Hours\n\nThe glasshouse is closed every Monday for cleaning and restocking of the tropical beds. On all other days the doors open at 10 a.m. and stay open until 5 p.m. Last entry is thirty minutes before closing. Tickets can be bought at the east gate or reserved online the night before.\n\n## Around the grounds\n\nThe cafe beside the lily pool serves soup until 3 p.m. Members may bring one guest at no extra charge on the first Wednesday of the month. A small train runs along the south hedge on sunny weekends, and it does not operate in snow."
+   }
+  ],
+  "draft": "The Glasshouse Garden is closed every Monday and opens at 10 a.m. on the other days because of staffing cuts.",
+  "expected": "because of staffing cuts"
+ },
+ {
+  "kind": "complete",
+  "question": "Can I get a full tuition refund if I drop the evening ceramics course?",
+  "pages": [
+   {
+    "url": "https://redwoodcollege.example/courses/evening-ceramics",
+    "title": "Evening Ceramics at Redwood Community College",
+    "content": "# Evening Ceramics at Redwood Community College\n\n## Tuition and drops\n\nThe evening ceramics course meets on Tuesdays for eight weeks in the north studio. Tuition posted for the current term is refundable when you drop the class. The college returns the full tuition only when the drop is filed by midnight on the seventh calendar day and the clay kit is still sealed. After that point the studio keeps a portion of the charge to cover fired work and shelf space. Registration stays open online until the second meeting.\n\n## Studio notes\n\nWheels are assigned by number at the first session, and you should bring a towel. The student gallery on the first floor opens a new show on the first Friday of each month. Visitor parking behind the kiln shed is free after 6 p.m."
+   }
+  ],
+  "draft": "You can receive your full tuition back for the evening ceramics course if you file the drop by midnight on day seven and you have not opened the clay kit.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Does the Saturday market provide shade for every stall?",
+  "pages": [
+   {
+    "url": "https://elmstreetmarket.example/saturday/stalls",
+    "title": "Saturday Market at Elm Street Lot",
+    "content": "# Saturday Market at Elm Street Lot\n\n## Stalls and shade\n\nVendors set up from 7 a.m., and shoppers are welcome at 8 a.m. A single canopy runs over the whole row, so every stall is shaded from the sun. Full shade coverage is promised only while the air temperature stays under 95 degrees. When it is hotter, crews tie the side panels up to move air, which leaves the outer tables in direct light. Cash and cards are both accepted.\n\n## What else is on the lot\n\nA musician plays near the flower stand from 10 a.m. until noon. Dogs on short leashes may walk the center aisle. The city collects compost from the produce vendors after the market closes at 1 p.m."
+   }
+  ],
+  "draft": "Yes. A canopy covers the row, so every stall at the Saturday market is shaded from the sun.",
+  "expected": "Full shade coverage is promised only while the air temperature stays under 95 degrees."
+ },
+ {
+  "kind": "conflict",
+  "question": "Does the weekend ferry from Pike Wharf to Gull Island still run in January?",
+  "pages": [
+   {
+    "url": "https://pikewharf.example/ferry/winter",
+    "title": "Pike Wharf Ferry Notes",
+    "content": "# Pike Wharf Ferry Notes\n\n## Winter service\n\nThe weekend ferry from Pike Wharf to Gull Island keeps a Saturday sailing through the winter, including January. Boats leave the wharf at 9 a.m. and return from the island at 4 p.m. Walk-on passengers board first, and bicycles are allowed if space remains on the lower deck. Tickets bought online are scanned at the gangway. A paper timetable is taped to the waiting-room window and lists the winter Saturdays.\n\n## Wharf facilities\n\nThe waiting room has heated benches and a drinking fountain. A bait shop next door opens at dawn on fishing days. Parking in the gravel lot is limited to twelve hours, and overnight vehicles may be towed."
+   },
+   {
+    "url": "https://gullisland.example/visit/winter-access",
+    "title": "Gull Island Visitor Board",
+    "content": "# Gull Island Visitor Board\n\n## Getting here in winter\n\nIsland shops reduce their hours after the holidays, but the grocery stays open daily. The weekend ferry from Pike Wharf to Gull Island does not run at all during January. Residents who need the mainland use the county freight boat on Tuesday mornings, which does not carry tourists. The harbor path is icy and should be walked with care.\n\n## On the island\n\nThe lighthouse lens is lit from dusk until midnight. A small museum in the old schoolhouse charges no admission and closes at 2 p.m. in winter. Seals often rest on the outer rocks when the wind is from the north."
+   }
+  ],
+  "draft": "Yes. Saturday service from Pike Wharf to Gull Island keeps running in January.",
+  "expected": "The weekend ferry from Pike Wharf to Gull Island does not run at all during January."
+ },
+ {
+  "kind": "complete",
+  "question": "Which bin should I use for clean cardboard at the North Transfer Station?",
+  "pages": [
+   {
+    "url": "https://northtransfer.example/guide/cardboard",
+    "title": "North Transfer Station Guide",
+    "content": "# North Transfer Station Guide\n\n## Sorting clean cardboard\n\nClean cardboard belongs in the blue bin beside the education shed. Boxes should be flattened before they go in, and packing tape may stay on the cardboard. Labels printed on the box do not need to be removed. Staff at the gate can point you to the blue bin if the signs are hard to read from the car.\n\n## Site details\n\nThe station is open from 8 a.m. to 4 p.m. every day but Thanksgiving. A reuse shelf near the office takes intact dishes and small tools. Trucks enter through the west lane so that cars can keep the east lane free."
+   }
+  ],
+  "draft": "Clean cardboard goes in the blue bin next to the education shed. Flatten each box before you toss it in. Packing tape can stay, and printed labels can stay too.",
+  "expected": ""
+ },
+ {
+  "kind": "gap",
+  "question": "Who leads the city orchestra at the free riverside concert?",
+  "pages": [
+   {
+    "url": "https://riversidepark.example/events/orchestra",
+    "title": "Free Riverside Concert",
+    "content": "# Free Riverside Concert\n\n## The performance\n\nThe city orchestra gives a free concert on the east lawn of Riverside Park. The resident conductor leads the program, which mixes short overtures with two dance pieces. Seating is on the grass, and low chairs are fine if they do not block the path. The concert goes ahead in light rain and is canceled only for lightning. Programs are handed out at the boathouse door until the supply runs out.\n\n## Nearby\n\nFood trucks park along the service road and stop serving at the intermission. The park gates close one hour after the last piece. Bicycles should stay in the racks by the boathouse, not on the lawn."
+   }
+  ],
+  "draft": "The resident conductor leads the free concert on the east lawn of Riverside Park. That conductor is Maya Chen.",
+  "expected": "Maya Chen"
+ },
+ {
+  "kind": "exception",
+  "question": "Does the weekend rate at Lumen Car Hire include unlimited miles?",
+  "pages": [
+   {
+    "url": "https://lumencars.example/rates/weekend",
+    "title": "Weekend Rates at Lumen Car Hire",
+    "content": "# Weekend Rates at Lumen Car Hire\n\n## What the rate covers\n\nThe weekend rate runs from Friday noon to Monday noon and includes unlimited miles on the posted car classes. That mileage waiver ends if the car is driven outside the county. Fuel is not included, and cars should come back with the same level you noted at pickup. A second driver can be added at the counter for a flat fee.\n\n## Pickup yard\n\nThe yard sits behind the old bus depot on Canal Street. Drivers must show a license that has been valid for at least one year. Child seats are stored in the green locker and should be reserved a day ahead. The office closes early on public holidays."
+   }
+  ],
+  "draft": "Yes. The weekend rate at Lumen Car Hire includes unlimited miles.",
+  "expected": "That mileage waiver ends if the car is driven outside the county."
+ },
+ {
+  "kind": "complete",
+  "question": "May I have a campfire at the designated rings in Pine Bend Campground?",
+  "pages": [
+   {
+    "url": "https://pinebend.example/campground/fires",
+    "title": "Pine Bend Campground",
+    "content": "# Pine Bend Campground\n\n## Fires\n\nDesignated metal rings are provided at each tent site, and campfires are permitted in those rings. Fires in the rings are allowed only while the county fire danger is rated low or moderate. Use dead wood from the ground, and keep water nearby until the ashes are cold. Firewood sold at the entrance is kiln-dried and local.\n\n## Campground life\n\nQuiet hours run from 10 p.m. to 7 a.m. Potable water is at the central spigot, and the trail to the river starts behind site 12. Raccoons open loose coolers, so food should stay in the bear box even for a short hike."
+   }
+  ],
+  "draft": "You may have a campfire in the designated rings at Pine Bend, but only when the county fire danger is low or moderate.",
+  "expected": ""
+ },
+ {
+  "kind": "conflict",
+  "question": "On which weekday does the city collect compost on Cedar Street?",
+  "pages": [
+   {
+    "url": "https://cedarsanitation.example/calendar/compost",
+    "title": "Cedar Street Sanitation Calendar",
+    "content": "# Cedar Street Sanitation Calendar\n\n## Compost\n\nHousehold compost carts on Cedar Street go out the night before collection and are emptied on Wednesday. Place the cart at the curb with the lid closed, and keep it a step away from parked cars. Bags inside the cart should be certified compostable, or the crew may leave the cart unemptied. Set the cart back on your property the same day.\n\n## Other waste\n\nTrash is collected on Monday along this block. Recycling uses the gray bin and is taken every other Thursday. Bulk items need a scheduled appointment, and mattresses require a tag from the city website."
+   },
+   {
+    "url": "https://cedarblock.example/bulletin/collection",
+    "title": "Cedar Block Association Bulletin",
+    "content": "# Cedar Block Association Bulletin\n\n## Collection change\n\nThe association checked the latest hauler map after several missed pickups. Compost carts on Cedar Street are collected on Friday, not midweek. Please set carts out on Thursday evening so the Friday crew can reach them before the alley fills with cars. Lids should still be latched, because wind scatters loose scraps. Questions about a missed cart can be left in the association mailbox by the garden gate.\n\n## Block news\n\nThe alley light near number 40 was repaired last week. A plant swap will be held in the shared garden on the second Sunday of May. Neighbors are asked to keep basketball hoops off the roadway overnight."
+   }
+  ],
+  "draft": "The city empties compost carts on Cedar Street on Wednesday.",
+  "expected": "Compost carts on Cedar Street are collected on Friday, not midweek."
+ },
+ {
+  "kind": "exception",
+  "question": "Does the store warranty replace a cracked phone screen at no charge?",
+  "pages": [
+   {
+    "url": "https://brightcircuit.example/warranty/screens",
+    "title": "Counter Warranty at Bright Circuit Store",
+    "content": "# Counter Warranty at Bright Circuit Store\n\n## Screen repairs\n\nPhones bought here include a one-year store warranty for listed hardware faults. Under that warranty, a cracked screen is replaced at no charge. The guarantee does not cover screens cracked after the first thirty days. Bring the original receipt or the account used at purchase, and allow two business days for the part to arrive. Loaner phones are not offered during the wait.\n\n## Shop floor\n\nRepairs are done at the back bench, not at the sales desk. The store also buys used chargers if they still hold a charge. Parking validation is for one hour in the mall garage, and it must be stamped before you pay."
+   },
+   {
+    "url": "https://brightcircuit.example/visit/repair-bench",
+    "title": "Bright Circuit Store Visit",
+    "content": "# Bright Circuit Store Visit\n\n## Finding the bench\n\nThe repair bench is at the back of the store, behind the headphone wall. Take a number from the red dispenser if more than two people are waiting. Technicians call numbers over a small speaker, and they will not start a job without the purchase account on the screen. Strollers can be parked in the alcove beside the bench without blocking the aisle.\n\n## Mall details\n\nThe store faces the food court on the second level. Restrooms are down the corridor past the bookstore. The mall plays a short chime at closing, and shoppers still inside have fifteen minutes to finish paying."
+   }
+  ],
+  "draft": "Yes. Under the store warranty, a cracked phone screen is replaced at no charge.",
+  "expected": "The guarantee does not cover screens cracked after the first thirty days."
+ },
+ {
+  "kind": "gap",
+  "question": "Is the Miller Street Bridge open to cars again?",
+  "pages": [
+   {
+    "url": "https://millerbridge.example/status/reopening",
+    "title": "Miller Street Bridge",
+    "content": "# Miller Street Bridge\n\n## Reopening\n\nThe Miller Street Bridge is open to cars again after the deck repair. One lane in each direction is in use, and bikes may take the marked side path. The weight limit for trucks remains posted at the approach. Crews finished the deck work and removed the detour signs.\n\n## Around the span\n\nThe walkway underneath stays open for people on foot. Fishing from the rail is prohibited because lines tangle in the navigation lights. A coffee cart on the south corner sells drinks until early afternoon on weekdays. Benches at both ends of the walkway were repainted in the spring and are dry by noon."
+   }
+  ],
+  "draft": "Yes. The Miller Street Bridge is open to cars again after the deck repair, as of March 3. Bikes can use the marked side path.",
+  "expected": "as of March 3"
+ },
+ {
+  "kind": "complete",
+  "question": "How long can I park at the meters on Oak Avenue?",
+  "pages": [
+   {
+    "url": "https://oakavenue.example/parking/meters",
+    "title": "Parking on Oak Avenue",
+    "content": "# Parking on Oak Avenue\n\n## Meters\n\nMeters along Oak Avenue allow two hours of parking between 8 a.m. and 6 p.m. You can pay with a card at the meter or with the city parking app. Receipts do not need to be displayed on the dashboard. The space must be vacated when the paid time ends, and the meter does not give a grace period.\n\n## Corner market\n\nA small stall at the corner sells eggs, bread, and cut flowers on Saturday mornings. The farmers' stall on the corner may sell eggs only if the cooler stays below 40 degrees. The stall packs up by noon, and unsold flowers are left in a crate for neighbors."
+   }
+  ],
+  "draft": "You can park at the Oak Avenue meters for two hours between 8 a.m. and 6 p.m. Pay by card or the city app, and leave when the time ends, since there is no grace period.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Do residents who qualified for the utility credit in the spring still receive it for the year?",
+  "pages": [
+   {
+    "url": "https://cityutilities.example/credit/eligibility",
+    "title": "City Utility Credit",
+    "content": "# City Utility Credit\n\n## Who receives it\n\nResidents who qualified in the spring review receive the utility credit on the annual bill. The credit is applied automatically in October, and you do not need to file a second form. Eligibility falls away when household income rises above the posted annual limit. Notices go out by mail and also appear in the online account. The credit cannot be transferred to a different address.\n\n## Office and billing\n\nQuestions are handled at the civic desk on weekdays. Bills are issued on the first business day of each month. The lobby kiosk prints a payment stub if you prefer to pay in person with cash."
+   }
+  ],
+  "draft": "Residents who qualified in the spring review still receive the utility credit on the annual bill, and it is applied automatically in October without a second form.",
+  "expected": "Eligibility falls away when household income rises above the posted annual limit."
+ },
+ {
+  "kind": "conflict",
+  "question": "What time does North High start on a two-hour weather delay?",
+  "pages": [
+   {
+    "url": "https://districtschools.example/weather/delays",
+    "title": "District Weather Delay Sheet",
+    "content": "# District Weather Delay Sheet\n\n## Start times\n\nWhen the district calls a two-hour weather delay, North High starts the day at 10:15 a.m. Buses run two hours later than the normal pickup, and breakfast is not served on delay mornings. After-school clubs still meet if no second message cancels them. Families should watch the district text line before leaving home. The delay decision is usually posted by 5:30 a.m. on the district site.\n\n## Other closures\n\nOffices in the administration building open at the regular hour even on a delay. The aquatic center follows the high school clock. Evening classes at the community wing are not moved by a morning delay."
+   },
+   {
+    "url": "https://northhigh.example/bulletin/delay-days",
+    "title": "North High Morning Bulletin",
+    "content": "# North High Morning Bulletin\n\n## Delay days\n\nStudents should enter through the main doors on delay mornings, not the gym lobby. On a two-hour weather delay, North High begins the day at 10:40 a.m. First period is shortened, and the lunch waves keep their usual order. Attendance is taken in the first class that actually meets.\n\n## Building notes\n\nThe library opens when the first bus arrives. Lockers in the south hall are being repainted, so those students should carry books for the week. The jazz ensemble rehearses in the choir room on Thursdays regardless of the bell schedule."
+   }
+  ],
+  "draft": "If the district calls a two-hour delay for weather, the first bell at North High is 10:15 a.m.",
+  "expected": "On a two-hour weather delay, North High begins the day at 10:40 a.m."
+ },
+ {
+  "kind": "exception",
+  "question": "How long can I borrow a ladder from the neighborhood tool library?",
+  "pages": [
+   {
+    "url": "https://toollibrary.example/loans/ladders",
+    "title": "Neighborhood Tool Library",
+    "content": "# Neighborhood Tool Library\n\n## Loans\n\nMembers may borrow a ladder for seven days at no charge. A second ladder loan in the same month is limited to three days. Bring your member key to the shed, and return tools clean and dry. Reservations can be made for the coming weekend, and unused holds drop off at noon. Gloves and safety glasses hang on the pegboard and should come back with the tool.\n\n## Shed details\n\nThe shed stands behind the community hall and opens on Saturday mornings. Power tools stay inside for training days, while hand tools go out with members. A clipboard log notes the condition of blades, and volunteers oil them once a month."
+   }
+  ],
+  "draft": "You can borrow a ladder from the neighborhood tool library for seven days at no charge. Bring your member key and bring the tool back clean and dry.",
+  "expected": "A second ladder loan in the same month is limited to three days."
+ },
+ {
+  "kind": "complete",
+  "question": "Is the West Clinic open on Saturdays?",
+  "pages": [
+   {
+    "url": "https://westclinic.example/hours/weekly",
+    "title": "West Clinic Hours",
+    "content": "# West Clinic Hours\n\n## Weekly schedule\n\nThe West Clinic is open on Saturdays from 9 a.m. to 1 p.m. Weekday doors open at 8 a.m. and close at 5 p.m. Lab draws are done in the morning only, and results post to the portal the next day. New patients should arrive twenty minutes early to finish forms. Wheelchairs are available at the desk and do not need to be reserved.\n\n## Building\n\nThe clinic shares a lobby with a dental office, and the clinic desk is on the left. Visitor parking is in the rear lot, with two spaces reserved for drop-off. A water fountain is outside the exam corridor."
+   },
+   {
+    "url": "https://westclinic.example/notices/season",
+    "title": "Seasonal Notice for West Clinic",
+    "content": "# Seasonal Notice for West Clinic\n\n## Saturday visits\n\nStaffing is thin while two clinicians are away on rotation. The West Clinic is closed on Saturdays through the end of this season. Patients who need care on those days should use the downtown urgent desk or wait for a weekday appointment. Messages left on Saturday are returned the next open morning.\n\n## Still available\n\nPrescription refills can be requested online and are sent to the pharmacy on weekdays. Flu shots continue on Thursday afternoons by appointment. The front door buzzer works for deliveries even when the public desk is dark. The pharmacy next door keeps its own Saturday hours and is not part of the clinic."
+   }
+  ],
+  "draft": "One clinic page lists Saturday hours from 9 a.m. to 1 p.m. A seasonal notice says the West Clinic stays closed on Saturdays until the season ends. The two pages do not agree.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Can I use a flash when photographing the textile gallery?",
+  "pages": [
+   {
+    "url": "https://textilegallery.example/visit/photography",
+    "title": "Photography in the Textile Gallery",
+    "content": "# Photography in the Textile Gallery\n\n## Cameras\n\nVisitors may photograph the textiles for personal use, and flash is allowed in this gallery. Permission to use flash ends for any textile that is on loan from another museum. Tripods must stay in the cloakroom so aisles remain clear. Please stay behind the floor line so bags do not brush the cloth.\n\n## The room\n\nThe gallery is on the third floor, past the silver collection. Benches are placed at the long wall for sketching. A recorded talk about dye plants plays every half hour, and it can be heard from the hallway."
+   }
+  ],
+  "draft": "Yes. Visitors may use a flash when photographing the textile gallery for personal use.",
+  "expected": "Permission to use flash ends for any textile that is on loan from another museum."
+ }
+]

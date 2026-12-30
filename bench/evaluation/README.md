@@ -17,7 +17,8 @@ node bench/evaluation/run.mjs --set near-miss --url http://127.0.0.1:3001/api/re
 # Provider failures, page chains, deadlines and saved pages, using the engine's stub server.
 node bench/evaluation/failures.mjs
 
-# The proposed left-out check. Saved responses only, until its request format is agreed.
+# The draft check, against a server or saved responses.
+node bench/evaluation/left-out.mjs --url http://127.0.0.1:3001
 node bench/evaluation/left-out.mjs --responses bench/evaluation/responses/left-out-good.json
 ```
 
@@ -57,13 +58,11 @@ The status label is checked for each case and shown separately. First passage, t
 
 ## Left-out check
 
-Cases are `{id, question, pages: [{url, title, content}], draft}`. Keys hold the exact sentence that must come back, or the unsupported claim. A fact counts as caught when the returned quote is on the right page word for word, contains that sentence and is at most 400 characters. Any warning on a complete draft fails the case. Extra warnings on incomplete drafts are counted but do not fail it.
+Cases are `{id, question, pages: [{url, title, content}], draft}`. Keys hold the exact sentence that must come back, or the unsupported claim. A fact counts as caught when the returned quote is on the right page word for word, contains that sentence and is at most 400 characters. It may come back as a finding (`missing`) or as a line to reread (`reread`), and the two are counted apart. Any finding on a complete draft fails the case. Extra warnings on incomplete drafts are counted but do not fail it.
 
-The scorer accepts the proposed response, plus three optional fields that it would help to add:
+`fixtures/model-written/` holds pages and drafts written by Sonnet 5.6, Grok 4.7 and Gemini Carbon. The engine's author has now read all of them, so they are for regression only.
 
-- `claim` on a gap: the exact words from the draft. Without it, an empty quote does not say what is unsupported.
-- `sources: [{id, url}]`: so `source: "s1"` can be checked without the earlier response.
-- `status`: `checked` or `not_checked`, so an empty list is not mistaken for a clean draft. The scorer does not read this yet.
+For real articles and human-written questions, see [bench/real](../real/README.md).
 
 ## Limits
 

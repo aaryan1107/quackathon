@@ -98,3 +98,12 @@ test("the left-out command exits 0 for the good file and 1 for each bad one", as
   assert.deepEqual(codes, [0, 1, 1, 1]);
   assert.equal(await run(), 2);
 });
+
+test("a line handed back to be reread counts as returned, and is not a false warning", () => {
+  const c = left.cases[0], want = left.keys[c.id].missing[0];
+  const r = scoreLeftOut(c, left.keys[c.id], { status: 200, body: { missing: [], reread: [{ quote: want.quote, source: "s1" }], sources: [{ id: "s1", url: want.source }] } });
+  assert.deepEqual([r.pass, r.caught, r.reread], [true, 1, 1]);
+  const done = left.cases.find((x) => left.keys[x.id].kind === "complete");
+  const quote = done.pages[0].content.split("\n\n")[1];
+  assert.equal(scoreLeftOut(done, left.keys[done.id], { status: 200, body: { missing: [], reread: [{ quote }] } }).pass, true);
+});

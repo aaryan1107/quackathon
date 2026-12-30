@@ -1,0 +1,242 @@
+[
+ {
+  "url": "https://docs.veloxcache.example/guides/snapshot-backups",
+  "content": "# Automated Snapshot Backups\n\nVeloxCache clusters capture point-in-time snapshots of in-memory datasets without pausing read traffic. Backups write compressed blocks directly to your configured object storage bucket using parallel worker threads.\n\n## Storage Targets and Encryption\n\nEvery snapshot archive is encrypted using AES-256-GCM before chunks leave the primary node. Clusters running on the Enterprise plan retain daily snapshots for 90 days and replicate manifests across two availability zones. Operators must grant the cluster service account write and list permissions on the target bucket path prior to enabling the schedule. Checksum verification runs automatically after each upload completes to detect silent corruption.\n\n## Restoring a Dataset\n\nTo restore a cluster from an existing archive, stop active ingestion pipelines and trigger the recovery command from the administrative CLI. A full restore of a 100 GB dataset finishes in roughly twelve minutes on standard NVMe instances. Once the keyspace reloads, client connections resume automatically using the existing TLS certificates.",
+  "miss": {
+   "question": "How many days are daily snapshots retained on the Starter plan?",
+   "why": "The page states a 90-day snapshot retention period only for the Enterprise plan and gives no retention period for the Starter plan."
+  },
+  "hit": {
+   "question": "How long does it take to recover a 100 GB dataset on standard NVMe hardware?",
+   "sentence": "A full restore of a 100 GB dataset finishes in roughly twelve minutes on standard NVMe instances."
+  }
+ },
+ {
+  "url": "https://people.kestrelbio.example/policies/parental-leave",
+  "content": "# Parental Leave and Return Policy\n\nKestrel Biosciences supports growing families by providing paid time away from work following the birth, adoption, or foster placement of a child. Full-time salaried staff become eligible for this benefit after completing six consecutive months of active employment.\n\n## Leave Duration and Pay\n\nEligible primary caregivers receive sixteen weeks of leave at full base salary, which may be taken continuously or split into two blocks within twelve months of the qualifying event. Bonus targets and equity vesting schedules continue uninterrupted while an employee is out on approved leave. Benefit deductions for medical and dental coverage are processed through regular biweekly payroll cycles.\n\n## Scheduling Your Return\n\nEmployees should submit a leave request in the WorkHub portal at least forty-five days before their anticipated start date. During the final two weeks away, returning staff coordinate a phased two-week ramp-up schedule with their department director. Requests for temporary remote arrangements are reviewed by the Human Resources business partner assigned to the laboratory division.",
+  "miss": {
+   "question": "How many weeks of paid parental leave do part-time hourly employees receive?",
+   "why": "The policy only specifies eligibility and sixteen weeks of paid leave for full-time salaried staff, without mentioning part-time hourly employees."
+  },
+  "hit": {
+   "question": "Who reviews requests for temporary remote work when an employee returns from parental leave?",
+   "sentence": "Requests for temporary remote arrangements are reviewed by the Human Resources business partner assigned to the laboratory division."
+  }
+ },
+ {
+  "url": "https://rail.alpenexpress.example/tickets/glacier-sleeper",
+  "content": "# Glacier Sleeper Overnight Service\n\nThe Glacier Sleeper connects Zurich and Ljubljana every evening, winding through alpine valleys in refurbished panorama and couchette carriages. Passengers board at Platform 14 starting thirty minutes prior to the 21:40 departure.\n\n## Cabin Classes and Dining\n\nPrivate Deluxe compartments include two lower berths, an en-suite washroom, fresh linens, and a hot breakfast served in the dining car before arrival. Shared four-berth couchettes cost 89 EUR per passenger and include bottled water, a fleece blanket, and a morning pastry box. Bicycles and oversized alpine ski bags require a reserved rack space in Car 2, which carries a flat 15 EUR handling supplement.\n\n## Changes and Cancellations\n\nBookings modified at least seventy-two hours ahead of departure can be moved to another travel date within sixty days at no extra charge. Passengers traveling with domesticated dogs under ten kilograms must book an entire private compartment rather than an individual couchette berth.",
+  "miss": {
+   "question": "How much does a ticket for a Private Deluxe compartment cost?",
+   "why": "The page gives the 89 EUR price for shared four-berth couchettes and 15 EUR for equipment racks, but never states the price of a Private Deluxe compartment."
+  },
+  "hit": {
+   "question": "Where do passengers board the Glacier Sleeper train?",
+   "sentence": "Passengers board at Platform 14 starting thirty minutes prior to the 21:40 departure."
+  }
+ },
+ {
+  "url": "https://portal.harborviewclinic.example/patients/allergy-testing",
+  "content": "# Outpatient Skin Prick Allergy Testing\n\nHarborview Clinic conducts comprehensive environmental and food panel testing on the third floor of the West Pavilion. Appointments are scheduled weekday mornings between 7:30 AM and 11:00 AM to ensure nursing supervision throughout the observation window.\n\n## Preparing for Your Visit\n\nPatients must stop taking oral antihistamines, including cetirizine and loratadine, five full days before their scheduled panel because these medications suppress skin wheal reactions. Prescription asthma inhalers and blood pressure medications should be continued on your normal schedule. Wear a short-sleeved or loose shirt so the clinical technician can easily mark the forearm grid.\n\n## Billing and Referrals\n\nMost regional PPO plans cover diagnostic allergy panels once an annual deductible is met, though HMO members must bring a signed referral from a primary care physician. Self-pay patients settle a $240 diagnostic fee at the reception kiosk upon check-in. Written test summaries are posted to the MyChart portal within two business days.",
+  "miss": {
+   "question": "Who interprets and signs off on the final allergy test summaries?",
+   "why": "The page mentions nursing supervision, a clinical technician marking the forearm, and a primary care physician referral, but never states who interprets or signs the test summaries."
+  },
+  "hit": {
+   "question": "Why do patients need to discontinue oral antihistamines five days prior to testing?",
+   "sentence": "Patients must stop taking oral antihistamines, including cetirizine and loratadine, five full days before their scheduled panel because these medications suppress skin wheal reactions."
+  }
+ },
+ {
+  "url": "https://shop.hearthstonecookware.example/care/enameled-dutch-oven",
+  "content": "# Caring for Your Cast Iron Dutch Oven\n\nHearthstone Cookware builds heirloom kitchen vessels coated in three layers of vitrified porcelain enamel. Proper thermal habits protect the glass-like cooking surface from crazing and thermal shock over decades of daily braising.\n\n## Heat Limits and Utensils\n\nThe Heritage 6-Quart Dutch Oven is oven-safe up to 500 degrees Fahrenheit, including its brushed stainless steel lid knob. Always preheat the pot gradually over medium-low heat with a thin film of cooking oil or butter rather than heating the vessel dry on an induction booster. Wooden, silicone, and nylon spoons prevent grey metal transfer marks across the sand-colored interior.\n\n## Cleaning and Warranty\n\nAllow the pot to cool completely on a stovetop grate before submerging it in warm soapy water. Stubborn caramelized fond lifts easily after soaking for twenty minutes with two tablespoons of baking soda. Our limited lifetime warranty covers manufacturing defects in the enamel casting for the original retail purchaser when accompanied by an itemized order receipt.",
+  "miss": {
+   "question": "What is the maximum oven-safe temperature for the Bistro 4-Quart Skillet?",
+   "why": "The page specifies the 500 degrees Fahrenheit oven limit only for the Heritage 6-Quart Dutch Oven and does not mention the Bistro 4-Quart Skillet."
+  },
+  "hit": {
+   "question": "How can you remove stuck-on caramelized residue from the Dutch oven?",
+   "sentence": "Stubborn caramelized fond lifts easily after soaking for twenty minutes with two tablespoons of baking soda."
+  }
+ },
+ {
+  "url": "https://fest.cascadiafolk.example/info/camping-and-gates",
+  "content": "# Meadow Grounds and Festival Entry\n\nThe Cascadia Folk Gathering returns to Timberline Meadow from August 14 through August 16 for three days of acoustic stages, luthier workshops, and shape-note singing. All attendees exchange digital barcoded passes for cloth wristbands at the North Tollbooth upon arrival.\n\n## Wristbands and Vehicle Passes\n\nTent camping in the Birch Grove zone is included with every three-day weekend ticket at no extra fee. Visitors bringing camper vans or travel trailers under twenty-two feet must display a $75 RV parking decal on the driver-side windshield. Quiet hours run from 11:30 PM until 7:00 AM across all sleeping pastures, though acoustic jam circles continue all night around the lantern pavilion.\n\n## Food Vendors and Water\n\nTwelve regional food trucks serve wood-fired flatbreads, cold noodles, and espresso behind the Cedar Barn stage. Free chilled well water is available at four stainless refill stations, so guests are encouraged to pack reusable metal canteens. Glass bottles, campfires, and charcoal grills are prohibited throughout the county meadow.",
+  "miss": {
+   "question": "When does the North Tollbooth open on August 14 for wristband check-in?",
+   "why": "The page states the festival dates (August 14–16) and quiet hours (11:30 PM–7:00 AM), but never gives the opening time for the North Tollbooth."
+  },
+  "hit": {
+   "question": "How much is the parking decal required for camper vans?",
+   "sentence": "Visitors bringing camper vans or travel trailers under twenty-two feet must display a $75 RV parking decal on the driver-side windshield."
+  }
+ },
+ {
+  "url": "https://news.pelagicwatch.example/articles/deep-reef-kelp-survey",
+  "content": "# Autonomous Gliders Map Mesophotic Kelp Forests\n\nMarine botanists from the Pelagic Research Institute completed a six-week acoustic and optical survey along the submerged ridges off southern Tasmania. Using three torpedo-shaped autonomous gliders, the team documented dense Ecklonia kelp beds thriving sixty-five meters beneath the surface, far deeper than coastal aerial mapping previously detected.\n\n## Cold Upwelling Refuges\n\nSensors aboard the gliders logged bottom water temperatures averaging 11.4 degrees Celsius throughout late summer, shielded from surface heatwaves by seasonal deep-water upwelling. Spectral cameras mounted under each hull captured high-contrast chlorophyll fluorescence images across forty-two square kilometers of rocky reef. Tissue samples collected during companionROV dives showed healthy spore production and minimal grazing damage from purple sea urchins.\n\n## Next Survey Phase\n\nLead ecologist Dr. Hannah Lindqvist presented the bathymetrical maps on Tuesday at the Southern Ocean Symposium in Hobart. The institute plans to deploy long-term moored fluorometers along the ridge next autumn to track winter storm disturbance.",
+  "miss": {
+   "question": "How many moored fluorometers will the institute deploy along the ridge next autumn?",
+   "why": "The article mentions deploying three autonomous gliders during the completed survey, while stating plans to deploy moored fluorometers next autumn without specifying how many."
+  },
+  "hit": {
+   "question": "Where did Dr. Hannah Lindqvist present the bathymetrical maps?",
+   "sentence": "Lead ecologist Dr. Hannah Lindqvist presented the bathymetrical maps on Tuesday at the Southern Ocean Symposium in Hobart."
+  }
+ },
+ {
+  "url": "https://gov.millbrookcity.example/services/yard-waste-collection",
+  "content": "# Curbside Yard Waste and Leaf Collection\n\nThe Millbrook Department of Public Works collects organic yard trimmings every Wednesday from April through November for single-family residences and duplexes. Residents must set biodegradable kraft paper bags or city-issued green carts at the curb by 6:30 AM on collection day.\n\n## Accepted Materials and Bundling\n\nGrass clippings, garden weeds, and fallen fruit may be placed loose inside green carts up to a maximum container weight of fifty pounds. Pruned tree branches must be cut to lengths under four feet and tied with natural jute twine into bundles no wider than eighteen inches. Plastic trash bags, treated lumber, sod, and pet waste are rejected by collection crews and tagged with an orange notice.\n\n## Compost Distribution\n\nFinished mulch cured from municipal yard waste is available free of charge to city residents on Saturday mornings. Bring a shovel and rigid containers, along with a current utility bill showing a Millbrook street address, to verify residency with the gate attendant.",
+  "miss": {
+   "question": "Where do residents go on Saturday mornings to pick up free municipal mulch?",
+   "why": "The page says free mulch is available on Saturday mornings and mentions a gate attendant, but omits the street address or facility location."
+  },
+  "hit": {
+   "question": "What is the weight limit for a green yard waste cart?",
+   "sentence": "Grass clippings, garden weeds, and fallen fruit may be placed loose inside green carts up to a maximum container weight of fifty pounds."
+  }
+ },
+ {
+  "url": "https://manuals.auroratech.example/optics/rangefinder-lx400",
+  "content": "# LX-400 Laser Rangefinder User Manual\n\nThe Aurora LX-400 combines a 6x multicoated monocular with an eye-safe Class 1 infrared laser capable of measuring reflective targets out to 1,200 yards. Its magnesium chassis is sealed with nitrogen gas to prevent internal fogging during rapid altitude or temperature shifts.\n\n## Battery Installation and Display\n\nUnscrew the knurled cap on the underside of the grip and insert one CR2 3-volt lithium cell with the positive terminal facing outward. Pressing the top mode button cycles the internal OLED reticle between yards and meters while adjusting brightness across five manual steps. A flashing battery outline in the lower-left corner indicates sufficient charge remains for approximately fifty measurements.\n\n## Slope Compensation Mode\n\nSliding the external amber bezel forward engages incline compensation, displaying an angle-adjusted horizontal distance beneath the line-of-sight reading. Tournament golfers must slide the amber bezel rearward until it clicks flush to lock out slope calculations during sanctioned rounds.",
+  "miss": {
+   "question": "Why does the OLED reticle flash three dashes after pressing the fire button?",
+   "why": "The manual explains what a flashing battery outline means and how the mode button adjusts the OLED reticle, but says nothing about why three dashes would flash."
+  },
+  "hit": {
+   "question": "Which battery type powers the LX-400 rangefinder?",
+   "sentence": "Unscrew the knurled cap on the underside of the grip and insert one CR2 3-volt lithium cell with the positive terminal facing outward."
+  }
+ },
+ {
+  "url": "https://help.crestlinebank.example/transfers/international-wires",
+  "content": "# Sending International Outgoing Wires\n\nCrestline Bank enables personal and commercial checking customers to transmit outbound wires in twenty-four foreign currencies directly through the online treasury dashboard. Transfers submitted before 2:00 PM Eastern Time on banking business days are dispatched over the SWIFT network the same afternoon.\n\n## Fees and Exchange Rates\n\nOutgoing foreign currency wires incur a $35 origination fee from Crestline Bank, which is waived for Premier Relationship checking accounts maintaining a $50,000 combined balance. Intermediary correspondent banks abroad may deduct an additional clearing charge from the principal before crediting the beneficiary. Live exchange rates locked at confirmation include a markup over the interbank midpoint.\n\n## Required Beneficiary Details\n\nBefore initiating a transfer, collect the recipient's full legal name, street address, SWIFT BIC code, and either an IBAN for European destinations or a local clearing code. Dual-factor hardware token approval is mandatory for any single wire exceeding $10,000.",
+  "miss": {
+   "question": "What percentage markup does Crestline Bank add to the interbank midpoint on foreign exchange rates?",
+   "why": "The page uses a vague phrase stating that exchange rates 'include a markup over the interbank midpoint' without giving any percentage or numeric value."
+  },
+  "hit": {
+   "question": "When must an international wire be submitted to go out the same afternoon?",
+   "sentence": "Transfers submitted before 2:00 PM Eastern Time on banking business days are dispatched over the SWIFT network the same afternoon."
+  }
+ },
+ {
+  "url": "https://dev.latticegrid.example/sdk/python-migration-v4",
+  "content": "# LatticeGrid Python SDK Migration Notes\n\nThe LatticeGrid Python SDK connects distributed worker pools to central telemetry brokers over persistent gRPC streams. Before upgrading production workers, ensure all runtime containers use Python 3.10 or newer, as support for Python 3.8 and 3.9 has been dropped.\n\n## Connection Pooling Changes\n\nIn SDK v3.4, the default connection pool opened sixteen concurrent channels per process and retried transient socket timeouts up to five times with exponential backoff. SDK v4.0 introduces multiplexed single-channel framing that lowers idle memory consumption on high-core machines. Authentication tokens are now refreshed asynchronously in a background coroutine thirty seconds prior to expiration.\n\n## Custom Serializers\n\nApplications passing NumPy arrays or Arrow tables must register the binary codec extension explicitly when instantiating the client class. Legacy JSON fallback serialization remains enabled by default for dictionary payloads smaller than sixty-four kilobytes.",
+  "miss": {
+   "question": "How many times does SDK v4.0 retry transient socket timeouts by default?",
+   "why": "The page gives the default retry count of five times only for SDK v3.4 and provides no retry count for SDK v4.0."
+  },
+  "hit": {
+   "question": "When does the background coroutine refresh authentication tokens in the updated SDK?",
+   "sentence": "Authentication tokens are now refreshed asynchronously in a background coroutine thirty seconds prior to expiration."
+  }
+ },
+ {
+  "url": "https://intranet.veridianeng.example/hr/tuition-reimbursement",
+  "content": "# Continuing Education and Tuition Reimbursement\n\nVeridian Engineering encourages technical and administrative staff to pursue accredited coursework that strengthens job-related skills. Regular employees working at least thirty hours per week may apply for tuition assistance toward undergraduate certificates, master's degrees, or professional licensing exams.\n\n## Annual Caps and Covered Expenses\n\nThe company reimburses up to $7,500 per calendar year for tuition and mandatory laboratory fees at regionally accredited universities. Textbooks, campus parking permits, athletic fees, and late registration penalties are excluded from reimbursement. Courses must be completed with a final grade of B or higher, or an official Pass mark in pass-fail seminars, to qualify for payout.\n\n## Repayment Obligations\n\nItemized bursar receipts and official grade transcripts must be uploaded to the Benefits Desk within sixty days of the term ending. Employees who voluntarily resign from Veridian Engineering after receiving a tuition payout must repay the disbursed funds on a prorated schedule.",
+  "miss": {
+   "question": "How long after receiving a tuition payout must an employee stay at Veridian Engineering to avoid repaying the funds?",
+   "why": "The page mentions that employees who voluntarily resign after a payout must repay funds on a prorated schedule, but never states the required retention duration."
+  },
+  "hit": {
+   "question": "What is the maximum annual reimbursement for university tuition and lab fees?",
+   "sentence": "The company reimburses up to $7,500 per calendar year for tuition and mandatory laboratory fees at regionally accredited universities."
+  }
+ },
+ {
+  "url": "https://fly.solsticeair.example/baggage/musical-instruments",
+  "content": "# Traveling with Musical Instruments\n\nSolstice Airways welcomes musicians carrying string, brass, and woodwind instruments aboard mainline and regional jet flights. Small instruments such as violins, flutes, and ukuleles in hard-sided cases count as your primary carry-on item if their total exterior dimensions do not exceed forty-five linear inches.\n\n## Cabin Seat Purchases\n\nCellos and acoustic guitars too large for overhead bins may travel in a purchased window bulkhead seat secured with a seatbelt extender provided by cabin crew. Ticketed instrument seats earn base frequent-flyer miles when booked by calling the Special Assistance desk forty-eight hours prior to travel.\n\n## Checked Hard Cases\n\nChecked instruments on domestic flights within Canada are assessed a $60 oversized handling fee each way and must weigh under seventy-five pounds including the flight case. Loosen string tension slightly before check-in to reduce neck stress from cargo hold temperature fluctuations. Baggage liability for checked musical equipment is capped at $1,800 unless supplemental valuation is purchased at the airport counter.",
+  "miss": {
+   "question": "How much is the oversized handling fee for checking a musical instrument on flights to Europe?",
+   "why": "The $60 oversized handling fee is specified only for domestic flights within Canada, with no fee given for flights to Europe."
+  },
+  "hit": {
+   "question": "What is the maximum liability coverage for checked instruments without extra insurance?",
+   "sentence": "Baggage liability for checked musical equipment is capped at $1,800 unless supplemental valuation is purchased at the airport counter."
+  }
+ },
+ {
+  "url": "https://admin.oakridgehealth.example/records/release-of-information",
+  "content": "# Requesting Copies of Medical Records\n\nThe Health Information Management office at Oakridge Medical Center processes requests for outpatient chart notes, surgical reports, and diagnostic imaging studies. Under federal privacy rules, signed authorization forms are required before clinical records can be released to third-party attorneys, life insurers, or outside specialists.\n\n## Submission Channels and Turnaround\n\nPatients requesting their own records at no cost can download visit summaries directly from the Oakridge Patient Gateway or submit Form HIM-104 by fax to (503) 555-0192. Standard digital deliveries encrypted on password-protected PDF links are fulfilled within seven business days, which is significantly faster than paper archive retrievals from off-site storage. High-resolution DICOM radiology studies are burned onto optical discs for pickup at the Main Lobby desk.\n\n## Proxy and Minor Access\n\nParents may request immunization and clinic files for children under age fourteen without co-signature. Legal guardians of incapacitated adults must attach a court-certified guardianship decree to Form HIM-104.",
+  "miss": {
+   "question": "How many business days does it take to retrieve paper archive records from off-site storage?",
+   "why": "The page compares digital deliveries (seven business days) as 'significantly faster than paper archive retrievals' without giving a numeric timeframe for paper archive retrievals."
+  },
+  "hit": {
+   "question": "How are high-resolution DICOM radiology scans provided to patients?",
+   "sentence": "High-resolution DICOM radiology studies are burned onto optical discs for pickup at the Main Lobby desk."
+  }
+ },
+ {
+  "url": "https://store.nordictrail.example/support/boot-resole-program",
+  "content": "# Factory Boot Resole and Reconditioning\n\nNordic Trail Footwear crafts Goodyear-welted hiking and mountaineering boots built to outlast several sets of rubber lugs. When outer Vibram treads wear smooth, our cobblers in Duluth strip the old outsole, replace the granulated cork footbed filler, and stitch on a fresh midsole and lugged tread.\n\n## Turnaround and Pricing\n\nThe complete factory resole package costs $135, including return ground shipping, fresh waxed laces, and a coat of beeswax waterproofing balm. Please remove aftermarket orthotic insoles and brush off dried mud before boxing your footwear, as heavily soiled uppers incur a $20 cleaning surcharge. Workshop turnaround averages four weeks during summer and stretches longer during October hunting season.\n\n## Eligible Models\n\nOnly full-grain leather models featuring a stitched storm welt—including the Ridgeline GTX, Tamarack Crest, and Ironwood Packer—can be rebuilt at our workshop. Cemented trail runners with molded EVA foam midsoles cannot be resoled once the tread wears down.",
+  "miss": {
+   "question": "How much does Nordic Trail charge to stretch tight leather hiking boots at its workshop?",
+   "why": "The page covers a related service (factory boot resoling and reconditioning for $135 plus a $20 cleaning surcharge) but never mentions boot stretching or its price."
+  },
+  "hit": {
+   "question": "Which city is home to the cobblers who rebuild Nordic Trail boots?",
+   "sentence": "When outer Vibram treads wear smooth, our cobblers in Duluth strip the old outsole, replace the granulated cork footbed filler, and stitch on a fresh midsole and lugged tread."
+  }
+ },
+ {
+  "url": "https://symposium.quantummaterials.example/authors/poster-guidelines",
+  "content": "# Poster Session Preparation Guidelines\n\nAccepted poster presenters at the International Symposium on Quantum Materials will exhibit their findings during the Thursday evening reception in Exhibition Hall B. Each presenter is assigned a numbered felt-covered display board at least two weeks prior to the conference opening.\n\n## Board Dimensions and Mounting\n\nPosters must be printed in portrait orientation no larger than 90 centimeters wide by 120 centimeters tall so neighboring displays remain unobstructed. Velcro hook-and-loop fasteners are supplied at the hall service desk; pushpins and double-sided foam tape damage the acoustic panels and are strictly banned. Include your paper ID code in the upper-right corner in at least 36-point sans-serif type.\n\n## Setup and Student Judging\n\nAuthors may hang posters between 1:00 PM and 4:30 PM on Thursday and must dismantle all materials by 9:30 PM that night. Graduate students entered in the Best Poster Award competition must stand beside their boards from 6:00 PM to 7:30 PM while the evaluation committee circulates.",
+  "miss": {
+   "question": "Which print shops near the convention center offer same-day poster printing for presenters?",
+   "why": "The guidelines explain poster dimensions, font sizes, and hanging schedules, but do not name or mention any print shops."
+  },
+  "hit": {
+   "question": "Why are pushpins and double-sided foam tape prohibited in Exhibition Hall B?",
+   "sentence": "Velcro hook-and-loop fasteners are supplied at the hall service desk; pushpins and double-sided foam tape damage the acoustic panels and are strictly banned."
+  }
+ },
+ {
+  "url": "https://journal.aridbotany.example/news/sonoran-agave-bloom-report",
+  "content": "# Pollinator Shifts Recorded Across Sonoran Agave Stands\n\nField biologists monitoring wild Palmer's agave populations across southeastern Arizona published a ten-year phenology dataset in the April issue of Arid Ecosystem Letters. Because individual agaves flower only once at the end of a multi-decade lifespan before dying, synchronized bloom pulses serve as critical nectar corridors for migratory lesser long-nosed bats.\n\n## Flowering Density Findings\n\nDuring the 2024 summer drought, stalk density across the Chiricahua foothills averaged 18.6 flowering masts per hectare, triggering early arrival of maternity bat colonies from northern Mexico. Nighttime infrared camera traps logged peak nectar visits between midnight and 2:30 AM, whereas diurnal carpenter bees and broad-billed hummingbirds consumed residual morning nectar. Seed pod viability remained above eighty-two percent on stalks visited by nocturnal bats.\n\n## Ongoing Field Monitoring\n\nResearchers tagged four hundred juvenile rosettes along elevation transects between 1,200 and 1,700 meters this spring. Soil moisture probes installed beside each cluster transmit hourly root-zone readings via satellite telemetry to Tucson.",
+  "miss": {
+   "question": "What will the average flowering stalk density per hectare be during the 2027 summer season?",
+   "why": "The article reports a past value of 18.6 flowering masts per hectare from the 2024 summer drought and makes no forecast or figure for 2027."
+  },
+  "hit": {
+   "question": "When did infrared camera traps record the highest rate of bat visits to agave flowers?",
+   "sentence": "Nighttime infrared camera traps logged peak nectar visits between midnight and 2:30 AM, whereas diurnal carpenter bees and broad-billed hummingbirds consumed residual morning nectar."
+  }
+ },
+ {
+  "url": "https://permits.redwoodcounty.example/building/backyard-accessory-sheds",
+  "content": "# Residential Accessory Shed Regulations\n\nHomeowners in unincorporated Redwood County may erect one detached storage shed or garden workshop without a structural building permit provided the roofed footprint does not exceed 120 square feet. Structures larger than 120 square feet, or any outbuilding equipped with plumbing fixtures, require full plan review through the Community Development counter.\n\n## Setbacks and Height Limits\n\nExempt tool sheds must sit at least five feet inside rear and side parcel lines and at least ten feet away from the primary dwelling wall. Overall ridge height cannot exceed twelve feet measured from average natural grade to the highest roof peak. Placement inside recorded drainage easements or riparian creek buffers is prohibited regardless of floor area.\n\n## Electrical Subpanels\n\nAdding interior lighting or 120-volt receptacle circuits to an otherwise exempt shed still requires a standalone $95 over-the-counter electrical permit. Underground feeder conduit must be inspected in an open trench by a county electrical inspector prior to backfilling.",
+  "miss": {
+   "question": "How much is the plan review fee for a backyard shed larger than 120 square feet?",
+   "why": "The page states a $95 fee for a standalone electrical permit, while noting sheds over 120 square feet require full plan review without giving the plan review fee."
+  },
+  "hit": {
+   "question": "How far must an exempt tool shed be placed from the main house?",
+   "sentence": "Exempt tool sheds must sit at least five feet inside rear and side parcel lines and at least ten feet away from the primary dwelling wall."
+  }
+ },
+ {
+  "url": "https://support.kinetixaudio.example/manuals/turntable-kt90-setup",
+  "content": "# KT-90 Direct-Drive Turntable Setup Guide\n\nThe Kinetix KT-90 features a quartz-locked brushless motor and an S-shaped static-balanced aluminum tonearm engineered for archival vinyl playback. Place the plinth on a level, low-resonance cabinet away from floor-standing subwoofers before fitting the die-cast platter onto the center spindle.\n\n## Balancing the Tonearm\n\nLock the headshell equipped with the factory moving-magnet cartridge onto the bayonet collar and remove the clear plastic stylus guard. Rotate the rear counterweight until the unlatched tonearm floats horizontally parallel to the record mat, zero the numbered tracking dial alone, and then turn the entire counterweight assembly inward to 1.8 grams. Match the anti-skate dial beside the gimbal base to the exact same numeric setting.\n\n## Phono Preamp Switch\n\nA recessed toggle on the rear RCA panel selects between direct phono cartridge level and the internal RIAA equalizer circuit. Engage LINE mode only when connecting to powered bookshelf speakers or integrated amplifiers lacking a dedicated phono stage.",
+  "miss": {
+   "question": "How do you adjust the vertical tracking angle height ring on the KT-90 tonearm?",
+   "why": "The guide details balancing the counterweight, setting tracking force to 1.8 grams, and adjusting anti-skate, but never explains adjusting vertical tracking angle height."
+  },
+  "hit": {
+   "question": "What tracking force weight should the factory cartridge be set to?",
+   "sentence": "Rotate the rear counterweight until the unlatched tonearm floats horizontally parallel to the record mat, zero the numbered tracking dial alone, and then turn the entire counterweight assembly inward to 1.8 grams."
+  }
+ },
+ {
+  "url": "https://support.meridianwealth.example/tax/wash-sale-reporting",
+  "content": "# Understanding Wash Sale Cost Basis Adjustments\n\nFederal tax rules disallow claiming a capital loss deduction when an investor sells shares at a loss and acquires substantially identical securities within thirty calendar days before or after the trade date. Meridian Wealth automatically tracks wash sales occurring inside the same individual taxable brokerage account for identical CUSIP identifiers.\n\n## Cost Basis Carryover\n\nWhen a wash sale triggers, the disallowed loss amount is added directly to the cost basis of the newly purchased replacement shares, deferring the tax benefit until those replacement shares are eventually liquidated. The holding period of the sold lot also tacks onto the replacement lot for long-term versus short-term capital gains classification. Disallowed amounts appear in Box 1g of your consolidated Form 1099-B each February.\n\n## Cross-Account Purchases\n\nBuying identical shares inside a Traditional IRA or Roth IRA within the sixty-one-day window permanently disallows the taxable loss rather than adding basis to the retirement holding. Investors holding accounts at multiple brokerages remain responsible for reconciling cross-custodian trades on Schedule D.",
+  "miss": {
+   "question": "Which ETF pairs does Meridian Wealth recommend for tax-loss harvesting without triggering a wash sale?",
+   "why": "The help page explains how wash sales work for identical CUSIPs and Form 1099-B reporting, but does not name or recommend any ETF pairs."
+  },
+  "hit": {
+   "question": "Which box on Form 1099-B reports disallowed wash sale losses?",
+   "sentence": "Disallowed amounts appear in Box 1g of your consolidated Form 1099-B each February."
+  }
+ }
+]

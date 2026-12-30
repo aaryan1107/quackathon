@@ -12,7 +12,7 @@ export function payloads(testCase, budget = {}) {
   return testCase.steps.map((step) => ({
     ...step,
     ...(step.project?.startsWith("$") ? { project: (names[step.project] ??= `eval-${randomUUID()}`) } : {}),
-    budget: { ...step.budget, ...budget },
+    ...(step.budget ? { budget: { ...step.budget, ...budget } } : {}),
   }));
 }
 

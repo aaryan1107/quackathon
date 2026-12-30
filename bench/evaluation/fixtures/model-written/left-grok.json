@@ -1,0 +1,256 @@
+[
+ {
+  "kind": "exception",
+  "question": "How long can I keep a book I borrowed from the Cedar Hollow Public Library?",
+  "pages": [
+   {
+    "url": "https://library.cedarhollow.example/borrow",
+    "title": "Borrowing at Cedar Hollow Public Library",
+    "content": "# Borrowing at Cedar Hollow Public Library\n\n## Loan periods\nMost adult books circulate for twenty-one days. You may renew a title twice from your account or at the desk, which stretches a single checkout to nine weeks. A renewal is blocked once another cardholder has requested that same copy. Children's picture books follow the same three-week clock, and large-print copies sit on the low shelves near the newspapers.\n\n## Fines and cards\nOverdue items accrue twenty-five cents a day up to a ceiling of five dollars. New cards require a photo ID and a local address, and replacement cards cost two dollars. The library also lends museum passes that must come back within seven days, separate from the book rules."
+   }
+  ],
+  "draft": "You can keep a standard adult book from Cedar Hollow for three weeks, and renewing it twice brings the total to about nine weeks.",
+  "expected": "A renewal is blocked once another cardholder has requested that same copy."
+ },
+ {
+  "kind": "gap",
+  "question": "When did Millford switch its streetlights to LEDs, and who paid?",
+  "pages": [
+   {
+    "url": "https://millford.example/public-works/streetlights",
+    "title": "Millford Streetlight Conversion",
+    "content": "# Millford Streetlight Conversion\n\n## What changed\nIn 2019 the Millford council voted to replace the town's high-pressure sodium streetlights with LED fixtures. A state grant paid for the hardware and the labor. Crews worked ward by ward and finished the residential streets before the downtown blocks. The new lamps use less electricity and throw a cooler light on the pavement.\n\n## Around town\nThe Saturday farmers market still sets up in Courthouse Square from May through October. Vendors sell produce, bread, and cut flowers, and the market manager posts the vendor list each Thursday. Parking along the square is free until noon on market days."
+   }
+  ],
+  "draft": "Millford moved its streetlights over to LEDs in 2019 after a council vote, with a state grant paying for the hardware and labor. Brightline Electric did the installation.",
+  "expected": "Brightline Electric did the installation"
+ },
+ {
+  "kind": "complete",
+  "question": "Can I return a power tool to Harbor and Pine Hardware?",
+  "pages": [
+   {
+    "url": "https://harborpine.example/returns",
+    "title": "Returns at Harbor and Pine Hardware",
+    "content": "# Returns at Harbor and Pine Hardware\n\n## Power tools\nUnused power tools may be returned within thirty days when you bring the original receipt. Open-box tools can be returned only when the serial number is still attached. The key-cutting machine sits just inside the front door and costs a few dollars per key. Staff can also look up a receipt if you used a store account.\n\n## Other goods\nPaint that has been tinted is final sale. Ordinary hand tools follow the same thirty-day receipt rule as boxed power tools. The store matches local competitor prices on identical in-stock items when you show the ad."
+   }
+  ],
+  "draft": "You can bring an unused power tool back to Harbor and Pine within thirty days if you still have the receipt. Once the box is open, they will take it back only while the serial number remains attached.",
+  "expected": ""
+ },
+ {
+  "kind": "conflict",
+  "question": "What time does the last ferry leave Oak Pier for Gull Island on weekdays?",
+  "pages": [
+   {
+    "url": "https://oakpierferry.example/timetable",
+    "title": "Oak Pier Ferry Timetable",
+    "content": "# Oak Pier Ferry Timetable\n\n## Weekday boats\nFerries leave Oak Pier for Gull Island every ninety minutes beginning at 7:00 a.m. The last weekday boat departs at 8:15 p.m. The crossing takes about thirty-five minutes in calm weather. Bicycles ride free, and cars are not carried on this route. A small cabin below deck stays open when the wind picks up.\n\n## Tickets\nAdult round-trip tickets cost eighteen dollars at the pier booth. Children under twelve ride for half price. The booth closes fifteen minutes before the final departure. Dogs on a short leash are welcome on the open deck."
+   },
+   {
+    "url": "https://oakpierferry.example/winter-notice",
+    "title": "Gull Island Ferry Winter Notice",
+    "content": "# Gull Island Ferry Winter Notice\n\n## Off-season hours\nAfter Labor Day the Oak Pier route drops to six weekday trips. The last weekday departure from Oak Pier is 6:40 p.m. from Labor Day through mid-May. Weekend service ends earlier, with the final boat at 5:10 p.m. Holiday Mondays follow the weekend clock. Crews post the next departure on a chalkboard by the ramp.\n\n## Weather\nTrips are canceled when the harbor master posts a small-craft advisory. Refunds are issued at the booth the same day. The island clinic shuttle meets the midday boat only. Passengers should check the dock board before buying a ticket."
+   }
+  ],
+  "draft": "On weekdays the last ferry from Oak Pier over to Gull Island leaves at 8:15 in the evening.",
+  "expected": "The last weekday departure from Oak Pier is 6:40 p.m. from Labor Day through mid-May."
+ },
+ {
+  "kind": "exception",
+  "question": "Can I get an early refill of a maintenance prescription at Lark Street Pharmacy?",
+  "pages": [
+   {
+    "url": "https://larkstreetrx.example/refills",
+    "title": "Refills at Lark Street Pharmacy",
+    "content": "# Refills at Lark Street Pharmacy\n\n## Timing\nMaintenance prescriptions can be filled up to five days before the previous supply runs out. Controlled medications fall outside the early-refill window. The pharmacist can also synchronize several maintenance medicines so they all come due on the same day. Most refills are ready within a few hours of the request.\n\n## How to ask\nCall the refill line or use the pharmacy app with your prescription number. The pharmacy also compounds simple ointments when a prescriber requests them. Immunization appointments are booked separately and do not affect refill timing."
+   }
+  ],
+  "draft": "Yes. Lark Street Pharmacy will fill a maintenance prescription as many as five days before the last supply runs out.",
+  "expected": "Controlled medications fall outside the early-refill window."
+ },
+ {
+  "kind": "complete",
+  "question": "What time does Red Kettle Bakery open on Sundays?",
+  "pages": [
+   {
+    "url": "https://redkettle.example/hours",
+    "title": "Red Kettle Bakery Hours",
+    "content": "# Red Kettle Bakery Hours\n\n## Weekly schedule\nThe bakery opens at 7:00 a.m. Tuesday through Saturday and at 8:00 a.m. on Sunday. It closes at 2:00 p.m. every open day. Monday is the bake day off, and the shop stays dark. The sourdough loaves usually sell out by late morning. Day-old bread is half price after 1:00 p.m.\n\n## Orders\nCustom wedding cakes require a two-week notice and a nonrefundable deposit. Breakfast sandwiches are served until 11:00 a.m. Coffee is drip only, and the seating upstairs holds twelve people. The butter croissant remains the best seller on weekends."
+   }
+  ],
+  "draft": "On Sundays, Red Kettle Bakery opens at 8:00 in the morning.",
+  "expected": ""
+ },
+ {
+  "kind": "gap",
+  "question": "What is the Ridge Loop trail at Basalt State Park like?",
+  "pages": [
+   {
+    "url": "https://basaltstatepark.example/trails/ridge-loop",
+    "title": "Ridge Loop at Basalt State Park",
+    "content": "# Ridge Loop at Basalt State Park\n\n## The trail\nRidge Loop winds through ponderosa pine and broken basalt above the river. Rangers rate the walk moderate because of a few rocky steps. Dogs are allowed when they stay on a leash. There is a water spigot at the trailhead, and the path returns to the same lot. Shade is thin on the south-facing switchbacks in the afternoon.\n\n## Nearby\nThe park office sells paper maps for two dollars. Campfires are limited to the metal rings in the lower campground. A volunteer naturalist leads a bird walk on the first Saturday of each month. The river access below the lot is for paddlers launching kayaks."
+   }
+  ],
+  "draft": "Ridge Loop at Basalt State Park is a moderate walk through pine and basalt, and it covers 4.6 miles. Dogs can come along if they remain on a leash.",
+  "expected": "covers 4.6 miles"
+ },
+ {
+  "kind": "exception",
+  "question": "Do I need a permit to park overnight on residential streets in Bramble Ward?",
+  "pages": [
+   {
+    "url": "https://brambleward.example/parking/overnight",
+    "title": "Overnight Parking in Bramble Ward",
+    "content": "# Overnight Parking in Bramble Ward\n\n## Resident streets\nOvernight parking on residential streets is allowed when a valid Bramble Ward permit is displayed. Residents receive two permits with each household registration. A visitor pass is valid for one night only and cannot be renewed the next evening. Passes are issued at the ward office on Brook Street during weekday business hours.\n\n## Enforcement\nTickets are written after midnight by the parking patrol. The fine for a missing permit is forty-five dollars. Metered spaces downtown follow a separate pay-by-phone system and are not part of this rule. The ward newsletter is mailed on the first Monday of each month."
+   }
+  ],
+  "draft": "Yes. To park overnight on a residential street in Bramble Ward you need a resident permit or a visitor pass showing in the vehicle.",
+  "expected": "A visitor pass is valid for one night only and cannot be renewed the next evening."
+ },
+ {
+  "kind": "conflict",
+  "question": "When is the state income-tax filing deadline for Marrow County residents?",
+  "pages": [
+   {
+    "url": "https://marrowcounty.example/tax/calendar",
+    "title": "Marrow County Tax Calendar",
+    "content": "# Marrow County Tax Calendar\n\n## Income tax\nState income-tax returns for Marrow County residents are due on April 15. An extension request moves the filing date, but not the date any tax is owed. Payments can be made online, by mail, or at the county finance window. Forms are available at the library branch on Pike Street.\n\n## Property tax\nThe first property-tax installment is due in September. The second installment is due in March of the following year. Seniors may apply for a deferral through the assessor. The appeal window for assessments closes thirty days after the notice is mailed."
+   },
+   {
+    "url": "https://marrowcounty.example/tax/2026-bulletin",
+    "title": "2026 Filing Season Bulletin",
+    "content": "# 2026 Filing Season Bulletin\n\n## Changed deadline\nThe assessor posted a special notice for this year only. Marrow County moved its state income-tax deadline to April 30 for the 2026 filing season. Estimated-tax vouchers keep their usual quarterly dates. Paper returns still go to the same post office box. Volunteers cannot file business returns at the help sessions.\n\n## Help\nFree preparation hours run on Thursday evenings in March at the community center. Bring photo identification and last year's return. Appointments are preferred but walk-ins are taken until 7:00 p.m. Interpreters can be requested two days ahead."
+   }
+  ],
+  "draft": "If you live in Marrow County, the state income-tax return is due on April 15.",
+  "expected": "Marrow County moved its state income-tax deadline to April 30 for the 2026 filing season."
+ },
+ {
+  "kind": "complete",
+  "question": "Is general admission to the city museum free on the first Sunday of the month?",
+  "pages": [
+   {
+    "url": "https://citymuseum.example/visit",
+    "title": "City Museum Visit",
+    "content": "# City Museum Visit\n\n## Admission\nGeneral admission is free on the first Sunday of each month. On other days adults pay twelve dollars and students pay seven. The galleries open at 11:00 a.m. and close at 5:00 p.m. Coat check is complimentary. Audio guides rent for three dollars at the desk.\n\n## The building\nThe mineral hall was renovated last spring. Strollers are allowed in every gallery except the glass study. A cafe in the lobby serves soup and sandwiches until 3:30 p.m. Lockers are on the lower level near the restrooms."
+   },
+   {
+    "url": "https://citymuseum.example/tickets/update",
+    "title": "Museum Ticket Update",
+    "content": "# Museum Ticket Update\n\n## Policy change\nA notice dated January 2026 is posted at the ticket desk. First-Sunday free admission ended in January 2026 and tickets are now required every day. School groups should book at least two weeks ahead. The printed rack cards from last year show the old offer and should be ignored. The coat check stays inside the Elm Street entrance.\n\n## Access\nThe side door on Elm Street opens at the same time as the main lobby. Wheelchairs are available at no charge on a first-come basis. Photography without flash is allowed in the permanent galleries."
+   }
+  ],
+  "draft": "An older museum page says general admission costs nothing on the first Sunday of the month. A January 2026 notice says that free day has ended and a ticket is required every day, so the two pages disagree.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Are Brindle Elementary students expected to attend when the district calls a two-hour delay?",
+  "pages": [
+   {
+    "url": "https://brindle.example/schools/delay-plan",
+    "title": "Brindle Elementary Delay Plan",
+    "content": "# Brindle Elementary Delay Plan\n\n## Attendance\nA two-hour delay is still a full school day, and students are expected to arrive at the later bell. Half-day kindergarten classes are canceled on any morning the district announces a delay. Lunch is served on the normal schedule even when the morning is shortened. Office staff answer the main phone starting at 8:00 a.m.\n\n## Buses and care\nBus routes run two hours late and follow the same stops. The spring book fair is scheduled for the second week of April in the gym. After-school clubs meet on delay days and end at the usual time. Families can read the delay message on the district site."
+   }
+  ],
+  "draft": "Yes. When the district calls a two-hour delay, Brindle Elementary still holds a school day and students should come at the later start time.",
+  "expected": "Half-day kindergarten classes are canceled on any morning the district announces a delay."
+ },
+ {
+  "kind": "gap",
+  "question": "Why was the old iron bridge in Solano closed to cars?",
+  "pages": [
+   {
+    "url": "https://solano.example/bridges/iron-bridge",
+    "title": "The Iron Bridge in Solano",
+    "content": "# The Iron Bridge in Solano\n\n## Status\nThe old iron bridge in Solano was closed to cars in 2022. People may still walk or ride a bicycle across it. The town added taller railings and new deck boards during the closure. Drivers now use the concrete bridge a quarter mile downstream. Benches were placed at both ends for people who want to watch the water.\n\n## The riverfront\nCanoe rentals operate from the dock beside the bridge on summer weekends. Fishing from the span is prohibited. The historical society gives a short talk about the 1894 construction on holiday afternoons. Parking for the dock is in the gravel lot."
+   }
+  ],
+  "draft": "The old iron bridge in Solano has been closed to cars since 2022 and is now for walking and cycling, because of cracked piers. Drivers are sent to the concrete bridge downstream.",
+  "expected": "because of cracked piers"
+ },
+ {
+  "kind": "complete",
+  "question": "Can I bring a dog into the reading room at Westmere Library?",
+  "pages": [
+   {
+    "url": "https://westmerelibrary.example/animals",
+    "title": "Animals at Westmere Library",
+    "content": "# Animals at Westmere Library\n\n## Reading room\nPets are not allowed in the reading room. Trained service animals may accompany their handlers in every public room, including the reading room. Visitors should keep voices low, and phone calls belong in the lobby. The large windows face the oak trees on Mercer Street.\n\n## Cafe and loans\nThe lobby cafe sells soup until 2:00 p.m. Study rooms can be booked for two hours at the desk. Holds are kept on the shelf for five days before they return to circulation. Printers cost ten cents a page."
+   }
+  ],
+  "draft": "Ordinary dogs cannot come into the Westmere Library reading room. A trained service animal may enter with the person it assists, and the reading room is included.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Can I put food scraps in the city compost bins?",
+  "pages": [
+   {
+    "url": "https://compost.metro.example/green-bins",
+    "title": "City Compost Bins",
+    "content": "# City Compost Bins\n\n## What to put in\nFood scraps may go in the green compost bins at the curb. Meat, bones, and dairy do not belong in the compost bins and should go in the trash. Yard trimmings such as leaves and grass are accepted in the same cart. The recycling guide was updated in the spring newsletter.\n\n## Pickup\nGreen carts are emptied every Wednesday morning. Set the cart at the curb by 7:00 a.m. Missed pickups can be reported through the city app, and crews try to return within two days. Bulky item pickup is scheduled by calling public works."
+   }
+  ],
+  "draft": "Yes. You can put food scraps into the city's green compost bins.",
+  "expected": "Meat, bones, and dairy do not belong in the compost bins and should go in the trash."
+ },
+ {
+  "kind": "complete",
+  "question": "What time does the Northline Climbing Gym close on weekdays?",
+  "pages": [
+   {
+    "url": "https://northlinegym.example/hours",
+    "title": "Northline Climbing Gym",
+    "content": "# Northline Climbing Gym\n\n## Hours\nThe gym opens at 6:00 a.m. on weekdays. On weekdays the doors close at 10:00 p.m. Saturday hours are 8:00 a.m. to 8:00 p.m., and Sunday hours are 8:00 a.m. to 6:00 p.m. The bouldering wall was reset last month and the new problems are marked with green tape. Chalk is sold at the front desk.\n\n## Rentals and teams\nShoe rental costs four dollars a visit. Harnesses are included with a day pass. The youth team practices on Tuesday evenings in the back cave. Drop-in climbers can use the main lead wall all evening."
+   }
+  ],
+  "draft": "On weekdays, Northline Climbing Gym closes at 10:00 p.m. It opens at 6:00 a.m., and renting shoes costs four dollars.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Is the outdoor pool at Lumen Park open to the public in summer?",
+  "pages": [
+   {
+    "url": "https://lumenpark.example/pool",
+    "title": "Lumen Park Outdoor Pool",
+    "content": "# Lumen Park Outdoor Pool\n\n## Season\nThe outdoor pool is open to the public every day from Memorial Day through Labor Day. Hours are 10:00 a.m. to 7:00 p.m. Swim sessions are called off for the day if lightning is picked up within ten miles of the park. Admission is four dollars for adults and two dollars for children. Season passes are sold at the park office.\n\n## Amenities\nLockers require a quarter, which is returned when the key comes back. A shallow area is marked for small children. The snack window sells pretzels and juice. Glass bottles are turned away at the gate, and the lawn beside the fence is open for picnics."
+   }
+  ],
+  "draft": "Yes. Between Memorial Day and Labor Day the outdoor pool at Lumen Park is open to the public daily from 10 a.m. until 7 p.m.",
+  "expected": "Swim sessions are called off for the day if lightning is picked up within ten miles of the park."
+ },
+ {
+  "kind": "conflict",
+  "question": "How much is a single adult cash fare on the Redline bus?",
+  "pages": [
+   {
+    "url": "https://redline.example/fares",
+    "title": "Redline Bus Fares",
+    "content": "# Redline Bus Fares\n\n## Cash and cards\nA single adult cash fare is $2.50. Youth fares are $1.25 with a school ID. Transfers between Redline routes are free for two hours when you ask the driver for a paper slip. Exact change is appreciated because drivers carry limited bills. Service animals ride without a fare.\n\n## Passes\nA day pass costs six dollars and covers all local routes. Monthly passes are sold at the transit center on Hale Street. Bikes ride on the front rack at no extra charge. The downtown loop uses this same fare table."
+   },
+   {
+    "url": "https://redline.example/fare-change",
+    "title": "Redline Fare Change",
+    "content": "# Redline Fare Change\n\n## New prices\nThe board approved a fare adjustment at its September meeting. As of October 2026 the adult cash fare on Redline buses is $3.00. Youth cash fares rose to $1.50 at the same time. Day passes moved to seven dollars. The change was printed in the rider newsletter.\n\n## What stayed\nTransfers remain free inside a two-hour window. Monthly pass holders were not charged the higher cash fare. The Hale Street center still prints cards while you wait. Weekend routes use the same fare table. Reduced-fare cards for seniors still require an in-person photo."
+   }
+  ],
+  "draft": "An adult riding the Redline bus pays $2.50 if they use cash for a single trip.",
+  "expected": "As of October 2026 the adult cash fare on Redline buses is $3.00."
+ },
+ {
+  "kind": "exception",
+  "question": "Does the Brook Toaster come with a warranty?",
+  "pages": [
+   {
+    "url": "https://brookappliances.example/toaster/warranty",
+    "title": "Brook Toaster Warranty",
+    "content": "# Brook Toaster Warranty\n\n## Coverage\nThe Brook Toaster carries a two-year limited warranty against manufacturing defects. Damage from commercial use is outside the warranty. Keep the receipt, because the coverage period starts on the purchase date. The heating elements and the lever are both included. Registering the product online is optional.\n\n## Service\nShip the unit to the Brook service center with a short note describing the fault. Turnaround is usually ten business days. The toaster is sold in chrome and matte black. The company also sells a matching crumb tray separately."
+   }
+  ],
+  "draft": "Yes. The Brook Toaster comes with a two-year limited warranty for manufacturing defects.",
+  "expected": "Damage from commercial use is outside the warranty."
+ }
+]
