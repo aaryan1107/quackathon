@@ -262,7 +262,7 @@ export async function find(params: {
         cached: false,
         networkMs: 0,
         results: 0,
-        error: "Provider unavailable or cache miss",
+        error: /\b429\b/.test(String(outcome.reason)) ? "Provider rate limited" : "Provider unavailable or cache miss",
       });
       return;
     }
