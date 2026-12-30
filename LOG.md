@@ -12,6 +12,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | npm audit: 6 warnings to 0 | `vendor/domutils`, `package.json` |
 | 31 Dec | Agent review of PR 7, 5 confirmed bugs fixed | PR 7 |
 | 31 Dec | GitHub releases and Stack Overflow answers as sources, no key needed | `server/apis.ts` |
 | 31 Dec | Long video transcripts are kept and marked incomplete | `server/engine.ts`, `server/produck.ts` |
@@ -30,6 +31,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | Problem | How we found it | Cause | Solution |
 | --- | --- | --- | --- |
+| Six npm security warnings with no compatible fix | `npm audit` | cheerio 1.2 needs helpers that the patched domutils 4 dropped | Use the patched version with a two-line adapter that adds them back. Eight real pages parse exactly as before. Remove the adapter once cheerio supports domutils 4 |
 | Orders to the agent could hide in a name or title | Sonnet review of PR 7 | Invisible characters split the words, and author names were not checked | Ignore invisible characters when checking, and drop such names |
 | "pricing/billing" was taken for a GitHub repository | Sonnet review of PR 7 | Any two words with a slash matched | Need a word such as release, changelog or library beside it |
 | Two releases with different limits were called a conflict | Sonnet review of PR 7 | Versions were not compared | Releases of one project may differ |
@@ -69,6 +71,5 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 - **Videos over about 40 minutes** are read in part, and the result says so. Reading the rest needs a connected Supadata account.
 - **The draft check is experimental.** On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions. False alarms on 5 good answers were 0, 1, 1 and 0.
-- **Six npm audit warnings** remain in packages under the HTML parser. The patched versions do not work with cheerio 1.2. The attacks they describe need extreme nesting, which is refused before parsing, or a hostile selector, and ours are fixed.
 - **Slack data** was not used. No connection was available, and private messages would need consent.
 - No person has reviewed the code or the answer keys. Tested on Node 26.13 only.

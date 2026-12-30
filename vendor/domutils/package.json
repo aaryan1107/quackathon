@@ -1,0 +1,12 @@
+{
+  "name": "domutils",
+  "version": "4.1.2",
+  "description": "domutils 4.1.2 plus the node checks that cheerio 1.2 still imports from it. Remove once cheerio supports domutils 4.",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "dependencies": {
+    "domhandler": "^6.0.1",
+    "domutils-patched": "npm:domutils@^4.1.2"
+  }
+}
