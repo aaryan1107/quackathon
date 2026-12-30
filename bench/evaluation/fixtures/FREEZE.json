@@ -1,0 +1,9 @@
+{
+  "revision": "r1",
+  "frozenOn": "2026-12-30",
+  "note": "Frozen before the engine was run on any of these cases.",
+  "sha256": {
+    "requests.json": "da9c3f88b544ddd524e0c35b5ff085dfda69500aa1d75dcc1abaea65012212af",
+    "keys.json": "2503a70fbab211e49ac7b6460423dd412fa1f9bcb3aab0d16122ea67a003a6a1"
+  }
+}

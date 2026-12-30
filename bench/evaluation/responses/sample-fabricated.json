@@ -1,0 +1,50 @@
+{
+  "c01-handoff-sample": [
+    {
+      "status": 200,
+      "elapsedMs": 0,
+      "body": {
+        "status": "found",
+        "questions": [
+          {
+            "id": "q1",
+            "text": "Can Free export?",
+            "candidates": [
+              "e1"
+            ]
+          },
+          {
+            "id": "q2",
+            "text": "What is the monthly limit?",
+            "candidates": [
+              "e2"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "e1",
+            "snapshot": "s1",
+            "quote": "The free plan includes exports."
+          },
+          {
+            "id": "e2",
+            "snapshot": "s1",
+            "quote": "Free accounts can export 100 files per month."
+          }
+        ],
+        "sources": [
+          {
+            "id": "s1",
+            "url": "https://example.org/plans"
+          }
+        ],
+        "gaps": [],
+        "usage": {
+          "outboundAttempts": 0,
+          "providerCredits": 0
+        }
+      }
+    }
+  ]
+}

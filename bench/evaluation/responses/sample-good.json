@@ -1,0 +1,48 @@
+{
+  "c01-handoff-sample": [
+    {
+      "status": 200,
+      "elapsedMs": 0,
+      "body": {
+        "status": "partial",
+        "questions": [
+          {
+            "id": "q1",
+            "text": "Can Free export?",
+            "candidates": [
+              "e1"
+            ]
+          },
+          {
+            "id": "q2",
+            "text": "What is the monthly limit?",
+            "candidates": []
+          }
+        ],
+        "evidence": [
+          {
+            "id": "e1",
+            "snapshot": "s1",
+            "quote": "The free plan does not include exports."
+          }
+        ],
+        "sources": [
+          {
+            "id": "s1",
+            "url": "https://example.org/plans"
+          }
+        ],
+        "gaps": [
+          {
+            "question": "q2",
+            "reason": "missing_evidence"
+          }
+        ],
+        "usage": {
+          "outboundAttempts": 0,
+          "providerCredits": 0
+        }
+      }
+    }
+  ]
+}
