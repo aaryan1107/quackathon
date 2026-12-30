@@ -103,6 +103,9 @@ const slice = (text: string, title: string, extra: Partial<DocSlice> = {}): DocS
   ...extra,
 });
 
+/** Short text that opens with an error is a failed read that some tool saved, whatever its status code was. */
+const ERROR_PAGE = /^\W*(error\W+)?((4\d\d|5\d\d)\b|too many requests|rate limit exceeded|service unavailable|bad gateway|gateway time-?out|internal server error|page not found|just a moment)/i;
+const isErrorPage = (text: string) => ERROR_PAGE.test(text) && text.split(/\s+/).length < 60;
 const WALLS = new Set(["login_wall"]);
 
 function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string): Doc {
@@ -110,6 +113,7 @@ function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string): Doc {
   if (page.warnings.some((w) => WALLS.has(w.code))) throw new ReadError("access_restricted");
   if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
     throw new ReadError("empty_page");
+  if (isErrorPage(page.slices.filter((s) => !s.chrome).map((s) => s.text).join("\n"))) throw new ReadError("error_page");
   return finish({
     url: raw.url,
     title: page.title,
@@ -248,7 +252,7 @@ const isPdf = (url: string) => /\.pdf$/i.test(URL.parse(url)?.pathname ?? "");
 
 /** Failures a second route might not share. A refusal, a missing page or a spent budget is final. */
 function recoverable(err: unknown): boolean {
-  if (err instanceof ReadError) return ["empty_page", "not_text", "source_failed"].includes(err.reason);
+  if (err instanceof ReadError) return ["empty_page", "error_page", "not_text", "source_failed"].includes(err.reason);
   if (!(err instanceof CallError)) return true;
   if (err.scope === "local") return err.kind === "replay_miss";
   return !(err.scope === "site" && err.status && err.status < 500);

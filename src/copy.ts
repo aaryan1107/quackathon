@@ -24,6 +24,7 @@ export const GAP_TEXT: Record<string, string> = {
   site_rate_limited: "This site is limiting requests.",
   source_failed: "This page could not be read.",
   empty_page: "This page had no readable text.",
+  error_page: "This was an error message, not the page itself.",
   not_text: "This file is not text.",
   redirect_refused: "This page redirected somewhere that is not allowed.",
   redirect_loop: "This page kept redirecting.",
@@ -31,6 +32,11 @@ export const GAP_TEXT: Record<string, string> = {
   transcript_pending: "The transcript was not ready in time.",
   snapshot_unavailable: "That saved copy does not exist in this project.",
   unreadable_input: "This pasted text could not be read.",
+};
+
+export const READING_TEXT = {
+  complete: "Every source was read to the end.",
+  incomplete: "Not everything could be read, so the answer may still exist.",
 };
 
 export const OMITTED_TEXT: Record<string, [string, string]> = {

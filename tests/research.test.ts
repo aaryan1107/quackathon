@@ -611,3 +611,124 @@ test("9 omissions: a passage that never names the measure asked for is related, 
   ])
     assert.deepEqual(quotes(await ask(question, `# Plans\n\n${text}`)), [text]);
 });
+
+test("general causes from the first independent evaluation", async (t) => {
+  const offline = (questions: string[], inputs: unknown[], extra = {}) =>
+    research({ query: "Kestrel service", questions, inputs, budget: { maxCalls: 0 }, ...extra });
+  const none = (map: any, q = 0) => assert.deepEqual(map.questions[q].candidates, []);
+
+  await t.test("a table row answers through its column names, and a yes beats a no", async () => {
+    const map = await offline(["Which tier has single sign-on?"], [
+      md("https://k.example/tiers", "# Tiers\n\n| Tier | Single sign-on | Seats |\n| --- | --- | --- |\n| Basic | No | 5 |\n| Plus | - | 20 |\n| Max | Yes | 90 |"),
+    ]);
+    assert.match(quotes(map)[0], /Max/);
+  });
+  await t.test("asking where something is in a recording matches what is said, at its time", async () => {
+    const map = await offline(["At what point in the webinar recording is the archive button shown?"], [
+      { kind: "transcript", url: "https://k.example/webinar", content: "WEBVTT\n\n00:00:03.000 --> 00:00:08.000\nHello and welcome.\n\n00:02:10.000 --> 00:02:15.000\nChoose Archive from the row menu." },
+    ]);
+    assert.match(quotes(map)[0], /Archive/);
+    assert.equal(map.evidence[0].startSeconds, 130);
+  });
+  await t.test("how long needs a duration", async () => {
+    const advert = md("https://ads.example/", "# Kestrel deliveries\n\nHow long does a Kestrel delivery take? Kestrel delivery is quick and easy.");
+    none(await offline(["How long does a Kestrel delivery take?"], [advert]));
+    const map = await offline(["How long does a Kestrel delivery take?"], [advert, md("https://k.example/d", "# Delivery\n\nA Kestrel delivery takes two working days.")]);
+    assert.match(quotes(map)[0], /two working days/);
+  });
+  await t.test("a limit stated as a rate counts as the limit", async () => {
+    const map = await offline(["What is the rate limit on the Plus tier?"], [md("https://k.example/plus", "# Plus tier\n\nThe Plus tier allows 90 calls per second.")]);
+    assert.match(quotes(map)[0], /90 calls/);
+  });
+  await t.test("two pages that state different values disagree, whatever their headings", async () => {
+    const map = await offline(["What is the longest file name?"], [
+      md("https://a.example/", "# Files\n\nThe longest file name is 80 characters."),
+      md("https://b.example/", "# Common questions\n\nThe longest file name is 120 characters."),
+    ]);
+    assert.equal(map.conflicts?.length, 1);
+    assert.equal(map.gaps.filter((g: any) => g.reason === "date_unknown").length, 2);
+  });
+  await t.test("the unfinished end of a cut-off copy is never quoted", async () => {
+    const cut = md("https://k.example/q", "# Quotas\n\n| Tier | Jobs per day |\n| --- | --- |\n| Basic | 100 |\n| Max | 12,0", { truncated: true });
+    const alone = await offline(["How many jobs per day does Max include?"], [cut]);
+    assert(!JSON.stringify(alone.evidence).includes("12,0"));
+    const both = await offline(["How many jobs per day does Max include?"], [cut, md("https://m.example/q", "# Quotas\n\n| Tier | Jobs per day |\n| --- | --- |\n| Basic | 100 |\n| Max | 12,000 |")]);
+    assert.match(quotes(both)[0], /12,000/);
+  });
+  await t.test("a supplied page that links to an unread page leaves the search unfinished", async () => {
+    const map = await offline(["What does the Audit add-on cost?"], [
+      { kind: "html", url: "https://k.example/addons", content: page('<h1>Add-ons</h1><p>Storage costs $4.</p><a rel="next" href="/addons?page=2">Next</a>') },
+    ]);
+    none(map);
+    assert.equal(map.status, "partial");
+    assert(gap(map, "call_budget"));
+    assert.equal(map.sources[0].nextPage, 2);
+    assert.equal(map.usage.outboundAttempts, 0);
+  });
+  await t.test("a saved error page is a failed read, not a source", async () => {
+    const error = { kind: "text", url: "https://k.example/pricing", content: "503 Service Unavailable. The limit on this tier is 3 calls. Try again later." };
+    const map = await offline(["What is the call limit on this tier?"], [error]);
+    none(map);
+    assert(gap(map, "error_page"));
+    assert.equal(map.status, "blocked");
+    const real = await offline(["What does 503 Service Unavailable mean?"], [md("https://docs.example/503", `# 503 Service Unavailable\n\nThe 503 Service Unavailable status means the server cannot handle the request yet. ${"It is often used during maintenance, and clients should wait before they retry. ".repeat(8)}`)]);
+    assert(real.questions[0].candidates.length);
+  });
+  await t.test("a page about a recording is not what the speaker said", async () => {
+    const map = await offline(["Which menu does the presenter open to rename a board?"], [
+      md("https://k.example/v", "# Rename a board from the menu\n\nVideo, 3 minutes. The presenter opens a menu to rename a board."),
+    ]);
+    none(map);
+    assert.equal(map.gaps.find((g: any) => g.question === "q1").reason, "speech_unavailable");
+  });
+});
+
+test("near misses: a question about a value or a named plan needs that value and that plan", async () => {
+  const ask = (question: string, text: string) =>
+    research({ query: "Kestrel plans", questions: [question], inputs: [md("https://k.example/p", `# Plans\n\n${text}`)], budget: { maxCalls: 0 } });
+  for (const [question, text] of [
+    ["What does the Enterprise plan cost?", "The Pro plan costs $29 per month."],
+    ["What does the Pro plan cost?", "The Pro plan cost is explained during a call with our team."],
+    ["How many seats does the Pro plan include?", "The Pro plan includes seats for contractors."],
+    ["When was the Pro plan launched?", "The Pro plan was launched with help from early customers."],
+    ["How long are Pro plan backups kept?", "Pro plan backups are kept in a second region."],
+    ["How many Pro plan exports are allowed per month?", "Pro plan exports are included at $29 per month."],
+    ["What is the storage limit on the Pro plan?", "Pro plan storage has a limit that admins can see."],
+  ]) {
+    const map = await ask(question, text);
+    assert.deepEqual(map.questions[0].candidates, [], question);
+    assert(map.gaps.some((g: any) => g.question === "q1"), question);
+    assert.notEqual(map.status, "found", question);
+  }
+  for (const [question, text] of [
+    ["What does the Pro plan cost?", "The Pro plan is $29 per month."],
+    ["How many seats does the Pro plan include?", "The Pro plan includes twelve seats."],
+    ["When was the Pro plan launched?", "The Pro plan was launched in March 2025."],
+    ["How long are Pro plan backups kept?", "Pro plan backups are kept for 30 days."],
+    ["What is the storage limit on the Pro plan?", "Pro plan storage is unlimited."],
+    ["What happens when the Pro plan storage limit is reached?", "When the Pro plan storage limit is reached, uploads stop."],
+  ])
+    assert.deepEqual(quotes(await ask(question, text)), [text], question);
+});
+
+test("an open question says whether the reading was complete", async () => {
+  const ask = (extra: object) => research({ query: "x", questions: ["What does a seat cost?"], inputs: [md("https://k.example/p", "# Plans\n\nEvery plan has support.", extra)], budget: { maxCalls: 0 } });
+  assert.equal((await ask({})).gaps[0].reading, "complete");
+  assert.equal((await ask({ truncated: true })).gaps[0].reading, "incomplete");
+});
+
+test("budget.localModel ranks by meaning with no outside call, and only when asked", async () => {
+  let asked = 0;
+  delete process.env.QUACK_SEMANTIC;
+  setEmbedder(async (texts) => { asked++; return texts.map((t) => (/refund|send items back/i.test(t) ? [1, 0] : [0, 1])); });
+  const inputs = [md("https://k.example/r", "# Sending things in\n\nYou may send items back within 30 days of delivery.\n\nGift cards are sold in store.")];
+  const ask = (budget: object) => research({ query: "Kestrel", questions: ["How long do I have to get a refund?"], inputs, budget });
+  const off = await ask({ maxCalls: 0 });
+  assert.equal(asked, 0);
+  assert.equal(off.usage.modelCalls, 0);
+  const on = await ask({ maxCalls: 0, localModel: true });
+  assert.equal(on.usage.outboundAttempts, 0);
+  assert.equal(on.usage.ranking, "hybrid");
+  assert.match(quotes(on)[0], /within 30 days/);
+  assert.equal((await post("/api/research", { query: "x", budget: { localModel: "yes" } })).status, 400);
+});

@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, CircleHelp, LoaderCircle, Plus, X } from "lucide-react";
 import type { Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
 import { count, hostOf, plural, post, webLink } from "./api";
-import { EXAMPLES, GAP_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
+import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
 
 type Passage = Awaited<ReturnType<typeof openEvidence>>;
 type Trace = Awaited<ReturnType<typeof readTrace>>;
@@ -241,7 +241,7 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
               <h3 className="text-lg font-semibold">{q.text}</h3>
               {open.map((g) => (
                 <p key={g.reason} className="mt-2 flex gap-2 text-gap">
-                  <CircleHelp className="mt-0.5 size-4.5 shrink-0" aria-hidden /> {GAP_TEXT[g.reason] ?? g.reason}
+                  <CircleHelp className="mt-0.5 size-4.5 shrink-0" aria-hidden /> <span>{GAP_TEXT[g.reason] ?? g.reason}{g.reading && ` ${READING_TEXT[g.reading]}`}</span>
                 </p>
               ))}
               {conflict.length > 0 && <p className="mt-2 text-gap">Sources disagree on this. Compare the quotes before using one.</p>}

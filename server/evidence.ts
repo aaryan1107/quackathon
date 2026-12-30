@@ -69,11 +69,60 @@ export const givesOrders = (text: string) => AGENT_ORDER.some((re) => re.test(te
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
-/** Asking for one of these needs a passage that states one, in whatever words. */
-const MEASURES: Array<[asked: RegExp, stated: RegExp]> = [
-  [/\b(limits?|quota|maximum|max|cap)\b/i, /limit|quota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed/i],
-  [/\b(price|prices|pricing|costs?|fees?)\b/i, /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|free|pay|paid)\b|[$€£₹¥]|\b(USD|EUR|GBP|INR)\b/i],
+const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
+const PERIODS = "(second|minute|hour|day|night|week|month|quarter|year|decade)s?";
+const has = (...parts: string[]) => new RegExp(parts.join("|"), "iu");
+const number = has(NUMBER);
+/** A number of things: money and dates do not count. */
+const counts = (text: string) => number.test(text.replace(/[$€£₹¥]\s?\d[\d,.]*|\b(19|20)\d\d-\d\d(-\d\d)?\b/g, " "));
+interface Asks {
+  asked: RegExp;
+  /** Does the passage state a value of this kind? */
+  stated: (text: string) => boolean;
+  /** Question words that a stated value makes good, even when the passage words it differently. */
+  words: Set<string>;
+}
+const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
+const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
+const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
+/** A question about a value is only answered by a passage that states one. */
+const ASKS: Asks[] = [
+  {
+    asked: /\bhow much (does|do|is|are|would|will)\b.*\b(cost|pay|charge)|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
+    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|\bincluded\b/i.test(t) || (PRICE.test(t) && number.test(t)),
+    words: new Set(),
+  },
+  {
+    asked: /\b(what|which)('s| is| are| was| were)\b.*\b(limits?|quota|maximum|max|cap)\b/i,
+    stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit/iu.test(t) || RATE.test(t) || (LIMIT.test(t) && counts(t)),
+    words: new Set(),
+  },
+  { asked: /\bhow many\b/i, stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t), words: new Set() },
+  {
+    asked: /\bhow long\b/i,
+    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]*\b${PERIODS}\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
+    words: new Set(),
+  },
+  { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), words: new Set() },
+  {
+    asked: /\bwhen (did|was|were|will)\b|\b(what|which) (date|day|month|year)\b/i,
+    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]*\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
+    words: new Set(),
+  },
 ];
+for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year"].entries())
+  ASKS[i].words = new Set(words(list));
+
+/** Names in the question, such as a plan or product. The first word is only a name when it is not a question word. */
+const namesIn = (question: string) =>
+  [...question.matchAll(/(?<=\s)(?:\p{Lu}[\p{L}\d]*)(?:['’]s)?/gu)].map((m) => m[0].replace(/['’]s$/, "")).filter((n) => n !== "I");
+/** Asks what a person on a recording said or did, which only the recording can show. */
+export const SPEAKER = /\b(presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster)\b|\b(said|says|say|mentioned?|mentions)\b.*\bin the (video|webinar|recording|episode|podcast|clip|talk)\b/i;
+const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcast)\b/i;
+const WHERE = /\b(where|when|what (point|time|moment|minute|timestamp))\b/i;
+/** Words about the recording or the control, not about what is said in it. */
+const STAGING = new Set(words("webinar recording demo tour clip episode podcast shown appear appears point moment time timestamp minute button control option setting"));
+const NO_CELL = /^(no|none|not .*|n\/a|never|false|[-–—✗✘×]|)$/i;
 export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot)s?\b|\bwhat colou?r\b|\blooks? like\b|\bshown? (in|on) the (video|screen|frame|image|picture)\b/i;
 
 /** "monthly" and "per month" should meet. */
@@ -140,6 +189,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       else if (!line.startsWith("- ")) lead = "";
     });
   }
+  // The last thing on a cut-off copy may itself be cut: "12,0" is not a number the page states.
+  const end = units.at(-1);
+  if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) units.pop();
   return units;
 }
 
@@ -155,6 +207,15 @@ function similar(a: Set<string>, b: Set<string>): number {
 }
 const isNumber = (t: string) => /^\d+$/.test(t);
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
+
+const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+/** Does the row say no under a column the question is about? */
+function deniedCell(unit: Unit, terms: string[]): boolean {
+  const cells = cellsOf(unit.text);
+  return cellsOf(unit.columns!).some((name, i) => i > 0 && NO_CELL.test(cells[i] ?? "") && [...termsOf(name)].some((t) => terms.includes(t)));
+}
+/** For the local embedding model, where unrelated text already scores around 0.5. */
+const SAME_MEANING = 0.66;
 
 export interface RankOptions {
   query: string;
@@ -215,9 +276,14 @@ export class Pool {
     const distinct = [...new Map(this.units.map((u) => [u.text, u])).values()];
 
     for (const question of this.options.questions) {
-      const terms = questionTerms(question.text, this.options.query);
+      const located = WHERE.test(question.text) && RECORDING.test(question.text) && this.docs.some((d) => d?.kind.includes("transcript"));
+      const all = questionTerms(question.text, this.options.query);
+      const spoken = all.filter((t) => !STAGING.has(t));
+      const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
-      const measures = MEASURES.filter(([asked]) => asked.test(question.text)).map(([, stated]) => stated);
+      const asks = ASKS.filter(({ asked }) => asked.test(question.text));
+      const names = namesIn(question.text).map((n) => [...termsOf(n)]);
+      const speaker = SPEAKER.test(question.text);
       const idf = new Map(
         terms.map((t) => {
           const df = distinct.filter((u) => u.terms.has(t) || u.context.has(t) || u.title.has(t)).length;
@@ -226,23 +292,32 @@ export class Pool {
       );
       const total = [...idf.values()].reduce((a, b) => a + b, 0) || 1;
       const scored = this.units.map((unit) => {
-        const own = terms.filter((t) => unit.terms.has(t));
-        const above = terms.filter((t) => !unit.terms.has(t) && unit.context.has(t));
+        const doc = this.docs[unit.doc]!;
+        const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
+        const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
+        const stated = asks.filter((a) => a.stated(unit.columns ? said : unit.text));
+        const answered = stated.length === asks.length;
+        // A row is read under its column names, and a stated value covers the words that asked for it.
+        const own = terms.filter((t) => unit.terms.has(t) || columns.has(t) || stated.some((a) => a.words.has(t)));
+        const above = terms.filter((t) => !own.includes(t) && unit.context.has(t));
         const near = own.length + above.length;
-        const titled = terms.filter((t) => !unit.terms.has(t) && !unit.context.has(t) && unit.title.has(t));
+        const titled = terms.filter((t) => !own.includes(t) && !unit.context.has(t) && unit.title.has(t));
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
+        const about = termsOf(`${doc.title} ${doc.url} ${said}`);
+        const allowed =
+          answered && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
           near / terms.length >= 0.5 &&
           (near + titled.length) / terms.length >= 0.6 &&
           terms.filter(isNumber).every(placed);
-        const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
-        const strong = covers && measures.every((stated) => stated.test(said));
+        const cosine = similarity?.get(question.id)?.get(unit.key) ?? 0;
         const sum = (list: string[]) => list.reduce((n, t) => n + idf.get(t)!, 0);
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
-        const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1);
-        return { unit, own: own.length, covers, strong, lexical, cosine: similarity?.get(question.id)?.get(unit.key) ?? 0, score: 0 };
+        const denied = unit.columns !== undefined && !isNegated(question.text) && deniedCell(unit, terms);
+        const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1) * (denied ? 0.5 : 1);
+        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, cosine, score: 0 };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
       const [bestLexical, bestCosine] = [top((s) => s.lexical), top((s) => s.cosine)];
@@ -253,10 +328,14 @@ export class Pool {
         s.score =
           (similarity ? 0.7 * meaning + 0.3 * lexical : lexical) *
             (0.5 + 0.5 * this.trust[s.unit.doc]) *
-            (this.isPromo(s.unit) ? 0.3 : 1) -
+            (this.isPromo(s.unit) ? 0.3 : 1) *
+            (s.denied ? 0.7 : 1) -
           Math.min(s.unit.text.length, 1000) / 50_000; // near-ties go to the shorter quote
       }
       scored.sort((a, b) => b.score - a.score);
+      // Other words, same meaning: enough only when the passage states the kind of value asked for.
+      if (similarity && asks.length)
+        for (const s of scored) s.strong ||= s.allowed && s.cosine >= SAME_MEANING && s.cosine >= bestCosine - 0.03;
 
       const chosen: typeof scored = [];
       for (const s of scored.filter((c) => c.strong)) {
@@ -279,7 +358,7 @@ export class Pool {
         }
       }
       const honest = chosen.filter((s) => !this.isPromo(s.unit));
-      if (honest.length) for (const s of chosen) if (this.isPromo(s.unit)) omit("promotions", s.unit, `${s.unit.doc}:${s.unit.slice.id}`);
+      if (honest.length) for (const s of scored) if (s.covers && this.isPromo(s.unit)) omit("promotions", s.unit, `${s.unit.doc}:${s.unit.slice.id}`);
       const candidates = (honest.length ? honest : chosen).map((s) => s.unit);
 
       const [first] = candidates;
@@ -310,7 +389,10 @@ export class Pool {
         for (let j = i + 1; j < heads.length; j++) {
           const [a, b] = [heads[i], heads[j]];
           // Same wording under different headings is about different things.
-          if (a.doc === b.doc || similar(wordsOnly(a), wordsOnly(b)) < 0.6 || similar(a.context, b.context) < 0.5) continue;
+          const [wording, setting] = [similar(wordsOnly(a), wordsOnly(b)), similar(a.context, b.context)];
+          // unless the sentences name the subject themselves.
+          const explicit = [a, b].every((u) => terms.filter((t) => u.terms.has(t)).length >= Math.max(2, 0.6 * terms.length));
+          if (a.doc === b.doc || wording < 0.6 || (setting < 0.5 && !(explicit && wording >= 0.8))) continue;
           const on = a.negated !== b.negated ? "negation" : a.numbers && b.numbers && a.numbers !== b.numbers ? "numbers" : null;
           if (!on) continue;
           conflicts.push({ question: question.id, units: [a, b], on });

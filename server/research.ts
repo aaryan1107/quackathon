@@ -7,7 +7,7 @@ import { cachedCall, CallError, DIRECT, projectDir, withMeter, type CallMeter } 
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
 import { find, normalize, pageKey, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { givesOrders, Pool, versionIn, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, Pool, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -23,6 +23,8 @@ export interface Budget {
   mapTokens: number;
   /** Prices are not published, so with a ceiling set every Produck call is skipped. */
   maxCredits: number | null;
+  /** Rank by meaning with the model on this machine. Unset, it is used unless maxCalls is 0. It is never an outside call. */
+  localModel?: boolean;
 }
 const DEFAULTS: Budget = { maxCalls: 8, pagesPerChain: 3, deadlineMs: 30_000, mapTokens: 1500, maxCredits: null };
 
@@ -48,6 +50,8 @@ export interface Gap {
   url?: string;
   provider?: string;
   resume?: string;
+  /** On an unanswered question: was everything that was found read to its end? */
+  reading?: "complete" | "incomplete";
 }
 export interface Evidence {
   id: string;
@@ -255,7 +259,9 @@ function parseBudget(value: unknown, from: Budget): Budget {
     if (!Number.isInteger(n)) throw bad(`budget.${key} must be a whole number`);
     return n;
   };
+  if (b.localModel !== undefined && typeof b.localModel !== "boolean") throw bad("budget.localModel must be true or false");
   return {
+    ...((b.localModel ?? from.localModel) === undefined ? {} : { localModel: (b.localModel ?? from.localModel) as boolean }),
     maxCalls: whole("maxCalls", 0, 50),
     pagesPerChain: whole("pagesPerChain", 1, 20),
     deadlineMs: whole("deadlineMs", 100, 120_000),
@@ -322,7 +328,9 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
       }
     } else
       try {
-        addDoc(state, fromUpload(input));
+        const index = addDoc(state, fromUpload(input));
+        if (state.docs[index]!.next && !isPublicHost(new URL(input.url).hostname)) state.notes.push({ doc: index, reason: "page_limit" });
+        else startChain(state, index);
       } catch (err) {
         state.failures.push({ url: input.url, reason: err instanceof ReadError ? err.reason : "unreadable_input" });
       }
@@ -439,16 +447,21 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
   }
 }
 
+/** Remember that a page links to a next one, whether we read it or were given it. */
+function startChain(state: State, index: number, url = state.docs[index]!.url): void {
+  const doc = state.docs[index]!;
+  if (!doc.next || state.chains.some((c) => c.docs[0] === index)) return; // the same copy may be supplied twice
+  state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageKey(url)], hashes: [doc.contentHash], docs: [index] });
+  doc.chainPage = 1;
+}
+
 async function readPage(ns: string, state: State, meter: Meter, url: string, again: () => void): Promise<void> {
   state.read.push(pageKey(url));
   try {
     const doc = await getDoc(ns, state, meter, url);
     const index = addDoc(state, doc);
     if (doc.kind === "page_description") state.failures.push({ url, reason: "speech_unavailable" });
-    if (doc.next) {
-      state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageKey(url)], hashes: [doc.contentHash], docs: [index] });
-      doc.chainPage = 1;
-    }
+    startChain(state, index, url);
   } catch (err) {
     const reason = meter.note(err);
     if (reason === "call_budget" || reason === "deadline") {
@@ -624,7 +637,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
 // --------------------------------------------------------------------------------------------- ranking
 
 async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<string, Map<string, number>> | undefined> {
-  if (!semanticEnabled() || state.budget.maxCalls === 0 || !pool.units.length || meter.remainingMs() < 500) return;
+  if (!semanticEnabled() || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
   const signal = AbortSignal.timeout(Math.min(8000, meter.remainingMs()));
   const count = () => void state.counters.modelCalls++;
   const asked = state.questions.map((q) => `search_query: ${q.text}`);
@@ -700,9 +713,18 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     gaps.push(g);
     incomplete ||= blocksFound;
   };
+  const unread =
+    !docs.some((d) => d) || !!meter.stopped || state.failures.length > 0 || state.pending.length > 0 || state.leads.length > 0 ||
+    state.notes.length > 0 || state.chains.some((c) => c.next) || docs.some((d) => d?.partial);
+  const spoken = docs.some((d) => d?.kind.includes("transcript"));
   state.questions.forEach((q, i) => {
     if (VISUAL.test(q.text) && hasMedia) gap({ question: q.id, reason: "visual_unexamined" }, true);
-    else if (open[i]) gaps.push({ question: q.id, reason: noVersion ? "version_unavailable" : results[i].near.length ? "weak_match" : "missing_evidence" });
+    else if (open[i]) 
+      gaps.push({
+        question: q.id,
+        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.length ? "weak_match" : "missing_evidence",
+        reading: unread ? "incomplete" : "complete",
+      });
   });
   const unresolved = open.some(Boolean) || state.enumerate;
   if (meter.stopped) gap({ reason: meter.stopped, resume: state.id });
