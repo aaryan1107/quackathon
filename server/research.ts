@@ -3,11 +3,10 @@
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { CallError, DIRECT, projectDir, withMeter, type CallMeter } from "./cache.js";
+import { cachedCall, CallError, DIRECT, projectDir, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
-import { canReadDirectly, isPublicHost } from "./direct.js";
+import { isPublicHost } from "./direct.js";
 import { find, normalize, pageKey, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { cachedCall } from "./cache.js";
 import { givesOrders, Pool, versionIn, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
@@ -302,7 +301,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     publishedAfter:
       published === "any"
         ? null
-        : new Date(Date.parse(process.env.QUACK_AS_OF || "") || Date.now() - FRESHNESS[published] * 86_400_000).toISOString().slice(0, 10),
+        : new Date((Date.parse(process.env.QUACK_AS_OF ?? "") || Date.now()) - FRESHNESS[published] * 86_400_000).toISOString().slice(0, 10),
     maxAgeMs: (f.maxAgeHours === undefined ? 24 : number(f.maxAgeHours, "maxAgeHours", 0, 24 * 365)) * 3_600_000,
     web: request.scope === undefined ? !inputs.length : request.scope === "web",
     enumerate: request.enumerate === true,
@@ -311,9 +310,6 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     docs: [], pending: [], leads: [], chains: [], read: [], failures: [], notes: [], done: [], leadsRead: 0, steps: [], extraOmitted: [], registry: {},
     counters: { attempts: 0, produck: 0, cacheHits: 0, modelCalls: 0, reused: 0, elapsedMs: 0, depleted: [] },
   };
-  if (published !== "any" && process.env.QUACK_AS_OF)
-    state.publishedAfter = new Date(Date.parse(process.env.QUACK_AS_OF) - FRESHNESS[published] * 86_400_000).toISOString().slice(0, 10);
-
   for (const input of inputs) {
     if (input.kind === "url") state.pending.push(input.url);
     else if (input.kind === "search_results") state.leads.push(...input.results.map((r) => ({ url: r.url, title: r.title ?? "" })));
@@ -733,7 +729,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   const failures = state.failures.map(({ url, reason }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}) }));
 
   const examined = docs.filter((d) => d).length;
-  const none = open.every(Boolean);
+  const none = open.every(Boolean) && results.every((r) => !r.near.length);
   const interrupted = incomplete || failures.length > 0 || !!meter.router;
   const status: Status = !none
     ? open.some(Boolean) || incomplete ? "partial" : "found"
@@ -839,6 +835,11 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     if (picks.length > 1) picks.pop();
     else shownFailures--;
     map = render(picks, shownFailures);
+  }
+  if (map.usage.mapTokens > budget.mapTokens) {
+    // Very long questions can fill a small budget by themselves. The ids still identify them.
+    for (const q of map.questions) if (q.text.length > 60) q.text = `${q.text.slice(0, 57)}...`;
+    map.usage.mapTokens = countTokens(JSON.stringify(map));
   }
   return map;
 }

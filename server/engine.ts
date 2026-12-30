@@ -454,7 +454,10 @@ function tableData(text: string) {
 export async function transcript(item: Pick<InspectOutlineItem, "mediaUrl" | "mediaKind">) {
   const url = normalize(item.mediaUrl!);
   const videoMeta: NonNullable<OpenResult["videoMeta"]> = { mediaUrl: url, mediaKind: item.mediaKind! };
-  const raw = await cachedCall("supadata:get:/transcript", { query: { url } }).catch(() => null);
+  // The site's own captions with timestamps. Without mode=native the provider answers 502.
+  const raw = await cachedCall("supadata:get:/transcript", { query: { url, text: false, mode: "native" } }).catch(
+    () => null,
+  );
   let data = extractProduckBody<any>(raw?.response) ?? {};
   if (typeof data.jobId === "string" && !data.content) {
     const catalog = await cachedCall("produck:search", {

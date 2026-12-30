@@ -37,7 +37,8 @@ export function canReadDirectly(url: string): boolean {
   return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && isPublicHost(u.hostname);
 }
 
-const publicLookup: LookupFunction = (hostname, options, done) =>
+/** Checked when the socket is opened, so a name cannot pass a check and then point somewhere else. */
+export const publicLookup: LookupFunction = (hostname, options, done) =>
   lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return done(err, "", 0);
     if (!addresses.length || !addresses.every((a) => isPublicAddress(a.address)))

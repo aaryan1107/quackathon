@@ -15,7 +15,9 @@ export const queryTerms = (query: string) => [
 
 /** The sentence denies or restricts something, so it must not be read as a plain yes. */
 export const isNegated = (text: string) =>
-  /\b(not|no|never|none|cannot|without|neither|nor|excludes?|excluding|unsupported|unavailable)\b|n['’]t\b/i.test(text);
+  /\b(not|no|never|none|cannot|without|neither|nor|excludes?|excluding|unsupported|unavailable)\b|n['’]t\b/i.test(
+    text.replace(/\b(no|not) (more|less|fewer|later|earlier|longer) than\b|\bnot only\b/gi, ""), // a limit, not a denial
+  );
 
 const K1 = 1.2;
 const B = 0.75;

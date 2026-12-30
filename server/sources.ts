@@ -160,7 +160,7 @@ function joinSegments(segments: Segment[]): Segment[] {
   const out: Segment[] = [];
   let open: Segment | null = null;
   for (const s of segments) {
-    if (open && (s.start - open.end > 2 || s.end - open.start > 20)) open = null;
+    if (open && (s.start - open.end > 1.5 || s.end - open.start > 20)) open = null;
     if (open) {
       open.text += ` ${s.text}`;
       open.end = s.end;
@@ -179,7 +179,7 @@ function fromTranscript(
 ): Doc {
   const slices: DocSlice[] = [];
   if (segments) {
-    const lines = joinSegments(segments.filter((s) => s.text));
+    const lines = joinSegments(segments.map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() })).filter((s) => s.text));
     // About two minutes of speech per slice, so opening a quote shows its surroundings and no more.
     for (let i = 0; i < lines.length; i += 12) {
       const part = lines.slice(i, i + 12);

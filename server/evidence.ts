@@ -21,7 +21,9 @@ export interface Unit {
   start?: number;
   end?: number;
   terms: Set<string>;
+  /** Headings and column names above it. */
   context: Set<string>;
+  title: Set<string>;
   numbers: string;
   negated: boolean;
   qualifier: boolean;
@@ -74,7 +76,7 @@ const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "d
 const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? w);
 const termsOf = (text: string) => new Set(normal(words(text)));
 
-const EXTRA_STOP = new Set(normal(words("please tell show find give explain describe there any some")));
+const EXTRA_STOP = new Set(normal(words("please tell show find give explain describe there any some about he she him her his they them say said talk mention speaker video")));
 export const versionIn = (text: string) => text.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
 export function questionTerms(question: string, query: string): string[] {
   const clean = (text: string) =>
@@ -88,9 +90,10 @@ const MAX_QUOTE_TOKENS = 120;
 
 function unitsOf(doc: Doc, index: number): Unit[] {
   const units: Unit[] = [];
+  const title = termsOf(doc.title);
   for (const slice of doc.slices) {
     if (slice.chrome) continue;
-    const headings = termsOf([doc.title, ...slice.path, slice.title].join(" "));
+    const headings = termsOf([...slice.path, slice.title].join(" "));
     const add = (text: string, extra: { columns?: string; start?: number; end?: number; lead?: string } = {}) => {
       const { lead, ...rest } = extra;
       if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
@@ -104,6 +107,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         ...rest,
         terms: termsOf(quote),
         context: lead || rest.columns ? new Set([...headings, ...termsOf(`${lead ?? ""} ${rest.columns ?? ""}`)]) : headings,
+        title,
         numbers: (quote.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "),
         negated: isNegated(quote),
         qualifier: QUALIFIER.test(quote),
@@ -210,7 +214,7 @@ export class Pool {
       const quantity = QUANTITY.test(question.text);
       const idf = new Map(
         terms.map((t) => {
-          const df = distinct.filter((u) => u.terms.has(t) || u.context.has(t)).length;
+          const df = distinct.filter((u) => u.terms.has(t) || u.context.has(t) || u.title.has(t)).length;
           return [t, Math.log(1 + (distinct.length - df + 0.5) / (df + 0.5))];
         }),
       );
@@ -218,11 +222,18 @@ export class Pool {
       const scored = this.units.map((unit) => {
         const own = terms.filter((t) => unit.terms.has(t));
         const above = terms.filter((t) => !unit.terms.has(t) && unit.context.has(t));
+        const near = own.length + above.length;
+        const titled = terms.filter((t) => !unit.terms.has(t) && !unit.context.has(t) && unit.title.has(t));
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
+        // The page title can complete a match but not carry it: it says the same about every line on the page.
         const strong =
-          own.length > 0 && (own.length + above.length) / terms.length >= 0.6 && terms.filter(isNumber).every(placed);
-        const weight = own.reduce((n, t) => n + idf.get(t)!, 0) + 0.5 * above.reduce((n, t) => n + idf.get(t)!, 0);
-        const lexical = (weight / total) * (quantity && /\d/.test(unit.text) ? 1.3 : 1);
+          own.length > 0 &&
+          near / terms.length >= 0.5 &&
+          (near + titled.length) / terms.length >= 0.6 &&
+          terms.filter(isNumber).every(placed);
+        const sum = (list: string[]) => list.reduce((n, t) => n + idf.get(t)!, 0);
+        const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
+        const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1);
         return { unit, own: own.length, strong, lexical, cosine: similarity?.get(question.id)?.get(unit.key) ?? 0, score: 0 };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
@@ -292,7 +303,8 @@ export class Pool {
       pairs: for (let i = 0; i < heads.length; i++)
         for (let j = i + 1; j < heads.length; j++) {
           const [a, b] = [heads[i], heads[j]];
-          if (a.doc === b.doc || similar(wordsOnly(a), wordsOnly(b)) < 0.6) continue;
+          // Same wording under different headings is about different things.
+          if (a.doc === b.doc || similar(wordsOnly(a), wordsOnly(b)) < 0.6 || similar(a.context, b.context) < 0.5) continue;
           const on = a.negated !== b.negated ? "negation" : a.numbers && b.numbers && a.numbers !== b.numbers ? "numbers" : null;
           if (!on) continue;
           conflicts.push({ question: question.id, units: [a, b], on });
