@@ -211,7 +211,7 @@ const record = (v: unknown, name: string): Record<string, unknown> => {
 
 function readableUrl(v: unknown): string {
   const url = normalize(text(v, "url", 2048));
-  if (!isPublicHost(new URL(url).hostname)) throw bad("Only public addresses can be read");
+  if (!isPublicHost(new URL(url).hostname)) throw bad("Only public web addresses can be read. For a private page, paste its text instead.");
   return url;
 }
 
@@ -285,11 +285,11 @@ const taskFile = (ns: string, id: string) => {
 async function createState(request: Record<string, unknown>, ns: string): Promise<State> {
   const query = text(request.query, "query", 1000);
   if (request.questions !== undefined && (!Array.isArray(request.questions) || request.questions.length > 8))
-    throw bad("questions must be a list of at most 8");
+    throw bad("Use at most 8 questions, as a list");
   const asked = (request.questions as unknown[] | undefined)?.map((q) => text(q, "question", 300)) ?? [];
   const questions = (asked.length ? asked : [query.slice(0, 300)]).map((t, i) => ({ id: `q${i + 1}`, text: t }));
   if (request.inputs !== undefined && (!Array.isArray(request.inputs) || request.inputs.length > 20))
-    throw bad("inputs must be a list of at most 20");
+    throw bad("Use at most 20 inputs, as a list");
   const inputs = ((request.inputs as unknown[]) ?? []).map(parseInput);
   if (request.scope !== undefined && !["inputs", "web"].includes(request.scope as string)) throw bad("scope must be inputs or web");
   if (request.simulate !== undefined && request.simulate !== "produck_outage") throw bad("Unknown simulation");

@@ -21,7 +21,7 @@ export default function App() {
     fetch("/api/health")
       .then((r) => r.json())
       .then(setHealth)
-      .catch(() => setHealth({ ok: false, error: "server not running" }));
+      .catch(() => setHealth({ ok: false, mode: "down" }));
     const follow = () => setView(location.hash === "#pages" ? "pages" : "research");
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
@@ -45,7 +45,9 @@ export default function App() {
         </nav>
         <p className="w-full pb-2 text-sm text-soft sm:ml-auto sm:w-auto sm:py-3">
           {!health
-            ? "Checking Produck"
+            ? "Checking Produck…"
+            : health.mode === "down"
+              ? "QuackLens server not running. Start it with npm run dev:server."
             : health.mode === "replay"
               ? "Offline, replaying saved calls"
               : health.ok

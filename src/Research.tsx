@@ -114,7 +114,7 @@ export function Research() {
                 <option value="html">HTML</option>
                 <option value="transcript">Transcript</option>
               </select>
-              <input aria-label="Where it came from" className="field min-w-0" required value={p.url} onChange={(e) => setPaste(i, { url: e.target.value })} placeholder="https:// address it came from" spellCheck={false} />
+              <input aria-label="Where it came from" className="field min-w-0" required value={p.url} onChange={(e) => setPaste(i, { url: e.target.value })} placeholder="https://example.com/page" spellCheck={false} />
               <button type="button" aria-label={`Remove pasted text ${i + 1}`} className="shrink-0 rounded-md px-2 text-soft hover:text-gap" onClick={() => setPastes(pastes.filter((_, j) => j !== i))}>
                 <X className="size-4" aria-hidden />
               </button>
@@ -152,13 +152,13 @@ export function Research() {
         <div className="sticky bottom-0 lg:-bottom-6 -mx-4 -mb-4 border-t border-line bg-panel p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
           <button className="btn-main w-full" disabled={busy}>
             {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-            {busy ? "Researching" : "Research"}
+            {busy ? "Researching…" : "Research"}
           </button>
         </div>
       </form>
 
       <div ref={result} tabIndex={-1} aria-busy={busy} className="min-w-0 scroll-mt-4 p-4 outline-none sm:p-6 lg:px-10 lg:py-8">
-        <p role="status" className="sr-only">{busy ? "Researching" : map ? STATUS[map.status] : ""}</p>
+        <p role="status" className="sr-only">{busy ? "Researching…" : map ? STATUS[map.status] : ""}</p>
         {error && (
           <p role="alert" className="mb-6 max-w-3xl rounded-md bg-gap-bg px-4 py-3 text-gap">{error}</p>
         )}
@@ -402,11 +402,11 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
         </span>
         {e.negated && !heads.length && <span>Contains a “no” or “not”</span>}
         {e.copies && <span>{plural(e.copies, "identical copy", "identical copies")} elsewhere</span>}
-        <button type="button" className="textlink py-1" aria-expanded={shown} onClick={toggle}>{shown ? "Hide the surrounding text" : "Read around it"}</button>
+        <button type="button" className="textlink py-1" aria-expanded={shown} onClick={toggle}>{shown ? "Hide surrounding text" : "Show surrounding text"}</button>
       </p>
       {shown && (
         <div className="mt-2 rounded-md bg-panel p-4">
-          {error ? <p role="alert" className="text-gap">{error}</p> : passage ? <Around passage={passage} /> : <p className="text-soft">Opening the passage</p>}
+          {error ? <p role="alert" className="text-gap">{error}</p> : passage ? <Around passage={passage} /> : <p role="status" className="text-soft">Opening the passage…</p>}
         </div>
       )}
     </li>
@@ -445,8 +445,8 @@ function GapLine({ gap, sources }: { gap: Gap; sources: Source[] }) {
 
 function Fold({ title, children, onOpen }: { title: string; children: ReactNode; onOpen?: () => void }) {
   return (
-    <details className="group py-3" onToggle={(e) => e.currentTarget.open && onOpen?.()}>
-      <summary className="flex list-none items-center gap-1.5 font-medium [&::-webkit-details-marker]:hidden">
+    <details className="group py-1.5" onToggle={(e) => e.currentTarget.open && onOpen?.()}>
+      <summary className="flex list-none items-center gap-1.5 py-1.5 font-medium [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> {title}
       </summary>
       <div className="mt-3">{children}</div>
@@ -461,7 +461,7 @@ function Steps({ task, project }: { task: string; project: string }) {
     if (!trace) post<Trace>("/api/research/trace", { task, project }).then(setTrace, (e: Error) => setError(e.message));
   };
   return (
-    <Fold title="How it got there" onOpen={load}>
+    <Fold title="Steps taken" onOpen={load}>
       {error && <p role="alert" className="text-gap">{error}</p>}
       {trace && !trace.steps.length && <p className="text-soft">It only used the text you supplied. Nothing was called.</p>}
       {trace && trace.steps.length > 0 && (
@@ -469,9 +469,9 @@ function Steps({ task, project }: { task: string; project: string }) {
           <table className="w-full min-w-xl text-left text-sm">
             <thead className="text-soft">
               <tr className="[&>th]:pr-4 [&>th]:pb-2 [&>th]:font-medium">
-                <th>Step</th>
-                <th>Outcome</th>
-                <th className="text-right">Time</th>
+                <th scope="col">Step</th>
+                <th scope="col">Outcome</th>
+                <th scope="col" className="text-right">Time</th>
               </tr>
             </thead>
             <tbody>

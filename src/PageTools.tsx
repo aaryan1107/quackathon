@@ -79,8 +79,8 @@ export function PageTools() {
               <option value="year">Last year</option>
             </select>
           </label>
-          <button className="btn-main" disabled={!!busy}>{busy === "find" ? "Finding" : "Find pages"}</button>
-          <label className="flex items-start gap-2.5 md:col-span-4">
+          <button className="btn-main" disabled={!!busy}>{busy === "find" ? "Finding pages…" : "Find pages"}</button>
+          <label className="flex items-start gap-2.5 py-1 md:col-span-4">
             <input type="checkbox" className="mt-1 size-4" checked={discover && freshness === "any"} disabled={freshness !== "any"} onChange={(e) => setDiscover(e.target.checked)} />
             <span>
               Also ask Produck for a specialist source, up to 2 more calls
@@ -183,7 +183,7 @@ export function PageTools() {
                 <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Table from the page">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr>{slice.structuredTable.headers.map((h, i) => <th key={i} className="border-b border-line py-2 pr-4 font-medium">{h}</th>)}</tr>
+                      <tr>{slice.structuredTable.headers.map((h, i) => <th key={i} scope="col" className="border-b border-line py-2 pr-4 font-medium">{h}</th>)}</tr>
                     </thead>
                     <tbody>
                       {slice.structuredTable.rows.map((row, r) => (
@@ -206,7 +206,7 @@ export function PageTools() {
         <h2 className="text-lg font-semibold">Local benchmark</h2>
         <p className="mt-1 max-w-[70ch] text-soft">Replays recorded pages on this machine. It does not measure live providers or a whole agent.</p>
         <button type="button" className="btn-quiet mt-3" disabled={!!busy} onClick={() => step<Report>("benchmark", {}, setReport)}>
-          {busy === "benchmark" ? "Running" : "Run the benchmark"}
+          {busy === "benchmark" ? "Running the benchmark…" : "Run the benchmark"}
         </button>
         {report && <Benchmark report={report} />}
       </section>
@@ -218,7 +218,7 @@ function Column({ title, busy, empty, children }: { title: string; busy: boolean
   return (
     <section aria-busy={busy} className="min-w-0 space-y-3 p-4 max-lg:border-b max-lg:border-line sm:p-6">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {busy ? <p role="status" className="text-soft">Working</p> : empty ? <p className="text-soft">{empty}</p> : children}
+      {busy ? <p role="status" className="text-soft">Loading…</p> : empty ? <p className="text-soft">{empty}</p> : children}
     </section>
   );
 }
