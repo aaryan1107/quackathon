@@ -24,9 +24,10 @@ try {
   const { cases, keys, revision } = loadFixtures("left-out");
   const unknown = (values.case ?? []).filter((id) => !keys[id]);
   if (unknown.length) throw new Error(`Unknown case ${unknown.join(", ")}`);
+  const selected = cases.filter((c) => !values.case || values.case.includes(c.id));
   const saved = values.responses ? JSON.parse(readFileSync(values.responses, "utf8")) : {};
   if (values.url)
-    for (const c of cases) {
+    for (const c of selected) {
       const project = `eval-${randomUUID()}`;
       const inputs = c.pages.map((p) => ({ kind: "markdown", ...p }));
       const [read] = await runCase(new URL("/api/research", values.url).href, { steps: [{ project, query: c.pages[0].title, questions: [c.question], inputs, budget: { maxCalls: 0 } }] }, 35000);
@@ -35,7 +36,7 @@ try {
         : [read];
     }
   if (values.save) writeFileSync(values.save, JSON.stringify(saved, null, 2) + "\n");
-  const results = cases.filter((c) => !values.case || values.case.includes(c.id)).map((c) => scoreLeftOut(c, keys[c.id], saved[c.id]));
+  const results = selected.map((c) => scoreLeftOut(c, keys[c.id], saved[c.id]));
   const report = leftOutMarkdown({ results, revision, source: values.url ?? `saved responses in ${values.responses}` });
   if (values.out) writeFileSync(values.out, report);
   console.log(report);

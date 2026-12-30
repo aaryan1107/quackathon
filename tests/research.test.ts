@@ -1055,6 +1055,9 @@ test("review: lists, near-miss figures, headings and long sentences in a draft",
     assert.deepEqual(types(await check([`# Terms\n\n${say(page)}`], say(draft))), [], `${page} / ${draft}`);
   assert.deepEqual(types(await check([`# Terms\n\n${say("20 days")}`, `# Terms\n\n${say("21 days")}`], say("20 days"))), ["conflict"]);
 
+  assert.deepEqual(types(await check(["# Terms\n\nThe fund holds 20 shares of stored data."], "The fund holds stored data for 20 days.")), ["gap"]);
+  assert.deepEqual(types(await check(["# Terms\n\nThe Pro plan includes exports."], "The Pro plan costs $1.")), ["gap"]);
+  assert.deepEqual(types(await check(["# Terms\n\nRepairs take four to six weeks, or 30 working days for boots."], "Repairs take 4 to 6 weeks, and boots take 30 working days.")), []);
   assert.deepEqual(types(await check(["# Pro plan: $20 per month\n\nThe Pro plan includes unlimited exports."], "The Pro plan costs $20 per month.")), []);
   assert.deepEqual(types(await check(["# Terms\n\nThe monthly export limit is 2000 files.", "# Terms\n\nThe monthly export limit is 5000 files."], "The monthly export limit is 2000 files.")), ["conflict"]);
   assert.deepEqual(types(await check(["# Terms\n\nThe Team plan includes 5 separate workspaces.", "# Terms\n\nThe Team plan includes 8 workspaces."], "The Team plan includes 8 workspaces.")), ["conflict"]);

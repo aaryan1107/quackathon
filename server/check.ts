@@ -55,7 +55,10 @@ export function figuresIn(text: string): Figure[] {
     if (tens(t) && valueOf(next) !== null && valueOf(next)! < 10) value += valueOf(tokens[++last].t)!;
     if (SCALE.test(tokens[last + 1]?.t ?? "")) value *= TENS[tokens[++last].t];
     if (last > i) end = tokens[last].end;
-    const unit = [tokens[last + 1]?.t ?? "", tokens[last + 2]?.t ?? ""].find((w) => UNIT.test(w))?.replace(/s$/, "");
+    // The unit may follow a range or one more word: "four to six weeks", "30 working days".
+    let at2 = last + 1;
+    while (at2 <= last + 4 && tokens[at2] && (/^(to|or|and)$/.test(tokens[at2].t) || valueOf(tokens[at2].t) !== null)) at2++;
+    const unit = [tokens[at2]?.t ?? "", tokens[at2 + 1]?.t ?? ""].find((w) => UNIT.test(w))?.replace(/s$/, "");
     const lower = text.toLowerCase();
     const around = lower.slice(Math.max(0, at - 14), at) + "#" + lower.slice(end, end + 14);
     const kind =
@@ -181,16 +184,16 @@ export function compare({ question, terms, draft, units, cited, reread = 4 }: Ch
   const missing: Missing[] = best(conflicts, 2).map((unit) => ({ type: "conflict", quote: unit.text, unit }));
 
   // Numbers and names in the draft that neither a page nor the question gives.
-  // A price needs a price behind it. A table cell gets its meaning from its column, so any kind will do there.
+  // A price needs a price behind it, and 20 days needs more than 20 shares. A table cell gets its meaning from its column, so any kind will do there.
   const headings = new Set(units.flatMap((u) => [...u.slice.path, u.slice.title]));
   const known = [
     ...units.flatMap((u) => [...figuresIn(u.full ?? u.text), ...figuresIn(u.columns ?? "")].map((f) => ({ ...f, any: !!u.columns }))),
     ...[...headings, question].flatMap(figuresIn).map((f) => ({ ...f, any: true })),
   ];
-  const backed = (f: Figure) => known.some((k) => sameFigure(f, k) && (k.any || (f.kind !== "money" && f.kind !== "percent") || k.kind === f.kind));
+  const backed = (f: Figure) => known.some((k) => sameFigure(f, k) && (k.any || !["money", "percent", "time"].includes(f.kind) || k.kind === f.kind));
   const vocabulary = new Set(units.flatMap((u) => [...u.terms, ...u.context, ...u.title, ...(u.full ? termsOf(u.full) : [])]).concat([...termsOf(question)]));
   for (const sentence of sentences) {
-    const odd = figuresIn(sentence).find((f) => f.value > 1 && !(f.value <= 5 && ABOUT_SOURCES.test(sentence.slice(f.at))) && !backed(f));
+    const odd = figuresIn(sentence).find((f) => (f.value > 1 || f.kind === "money" || f.kind === "percent") && !(f.value <= 5 && ABOUT_SOURCES.test(sentence.slice(f.at))) && !backed(f));
     const name = [...sentence.matchAll(/(?<=[\p{L},]\s)\p{Lu}[\p{L}\d]{2,}/gu)].find((m) => [...termsOf(m[0])].every((t) => !vocabulary.has(t)));
     // A reason no page gives.
     const reason = sentence.match(/\b(?:because(?: of)?|due to|owing to|thanks to)\s+(.+?)(?=[,;.](?!\d)|$)/i);

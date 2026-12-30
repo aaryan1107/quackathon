@@ -55,6 +55,8 @@ export function checkRoutes(scenario, attempts) {
   for (const a of attempts) counts[a.attempt] = (counts[a.attempt] ?? 0) + 1;
   for (const [route, n] of Object.entries(counts))
     if (n > scenario.routeLimit) failures.push({ reason: "repeated_call", detail: `${route} called ${n} times` });
+  for (const a of attempts)
+    if (a.stubbed === false) failures.push({ reason: "not_stubbed", detail: `${a.attempt} had no prepared answer, so this tests something else` });
   for (const route of scenario.mustAttempt ?? [])
     if (!attempts.some((a) => a.attempt.startsWith(route))) failures.push({ reason: "not_exercised", detail: `${route} was never called, so this proves nothing` });
   return failures;

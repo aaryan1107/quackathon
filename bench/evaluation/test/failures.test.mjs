@@ -44,4 +44,5 @@ test("a repeated route fails, and so does a failure that was never triggered", (
   assert.deepEqual(run("exa:post:/search", "tavily:post:/search"), []);
   assert.deepEqual(run("exa:post:/search", "exa:post:/search"), ["repeated_call"]);
   assert.deepEqual(run("tavily:post:/search"), ["not_exercised"]);
+  assert.deepEqual(checkRoutes({ routeLimit: 1 }, [{ attempt: "firecrawl:post:/scrape", stubbed: false }]).map((f) => f.reason), ["not_stubbed"]);
 });
