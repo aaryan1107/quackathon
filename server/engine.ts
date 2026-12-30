@@ -4,7 +4,7 @@ import { replacements } from "./versions.js";
 import { cacheDir } from "./cache.js";
 import { hash, sliceId, type Slice } from "./slices.js";
 import { sanitizeMarkdown } from "./sanitize.js";
-import { scrapeBody } from "./produck.js";
+import { scrapeBody, transcriptBody } from "./produck.js";
 import { mkdir, rename, writeFile, readFile, appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -82,6 +82,8 @@ export interface OpenResult {
     mediaKind: MediaSlice["kind"];
     language?: string;
     segments?: { text: string; offsetMs?: number; durationMs?: number }[];
+    /** The end of a long recording is missing. */
+    truncated?: true;
   };
   sliceTokens: number;
   /** Null for a video, which has no page to compare with. */
@@ -467,7 +469,14 @@ export async function transcript(item: Pick<InspectOutlineItem, "mediaUrl" | "me
   const raw = await cachedCall("supadata:get:/transcript", { query: { url, text: false, mode: "native" } }).catch(
     () => null,
   );
-  let data = extractProduckBody<any>(raw?.response) ?? {};
+  let data = transcriptBody(raw?.response);
+  if (data.truncated) {
+    // Longer segments leave room for about twice as much speech in one reply.
+    const longer = await cachedCall("supadata:get:/transcript", { query: { url, text: false, mode: "native", chunkSize: 400 } }).catch(() => null);
+    const more = transcriptBody(longer?.response);
+    if (more.content?.length) data = more;
+    if (data.truncated) videoMeta.truncated = true;
+  }
   if (typeof data.jobId === "string" && !data.content) {
     const catalog = await cachedCall("produck:search", {
       body: { provider: "supadata", query: "transcript job status" },

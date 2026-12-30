@@ -111,3 +111,17 @@ export function scrapeBody(raw: unknown) {
   const result = extractProduckBody<any>(raw);
   return result?.data ?? result;
 }
+
+/** A long transcript is cut off too. Its complete segments are kept, and the one that was cut is dropped. */
+export function transcriptBody(raw: unknown): Record<string, any> & { truncated?: true } {
+  const envelope = raw as { body_truncated?: boolean; body?: unknown };
+  if (!envelope?.body_truncated || typeof envelope.body !== "string") return extractProduckBody<any>(raw) ?? {};
+  const start = envelope.body.indexOf('"content":[');
+  const end = envelope.body.lastIndexOf("},{");
+  if (start < 0 || end < start) return {};
+  try {
+    return { content: JSON.parse(`${envelope.body.slice(start + 10, end)}}]`), truncated: true };
+  } catch {
+    return {};
+  }
+}

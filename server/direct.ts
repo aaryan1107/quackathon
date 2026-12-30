@@ -9,7 +9,7 @@ import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 const PRIVATE = new BlockList();
 for (const [net, prefix] of [
   ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
-  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
   ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
 ] as const)
   PRIVATE.addSubnet(net, prefix, "ipv4");
@@ -21,6 +21,7 @@ const TUNNEL6 = new BlockList();
 TUNNEL6.addSubnet("2001::", 23, "ipv6");
 TUNNEL6.addSubnet("2001:db8::", 32, "ipv6");
 TUNNEL6.addSubnet("2002::", 16, "ipv6");
+TUNNEL6.addSubnet("3fff::", 20, "ipv6");
 const NAT64 = new BlockList();
 NAT64.addSubnet("64:ff9b::", 96, "ipv6");
 /** On an IPv6-only network a site's IPv4 address arrives inside 64:ff9b::/96. The address inside is the one that counts. */
@@ -37,7 +38,7 @@ export function isPublicAddress(address: string): boolean {
 
 /** Names that can only mean this machine or a private network. */
 export function isPublicHost(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  const host = hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   if (isIP(host)) return isPublicAddress(host);
   return host.includes(".") && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/.test(host);
 }

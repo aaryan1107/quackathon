@@ -15,6 +15,9 @@ export interface Missing {
 
 /** Wording that narrows a statement. Stronger wording needs less overlap to be worth a look. */
 const STRONG = /\b(except\w*|unless|excluding|excluded|excludes|cannot|can only|only|no longer|does not apply|do not apply|not (be )?(allowed|permitted|available|included|covered|eligible|valid|carried|admitted|accepted|refundable|supported|possible)|may not|must not|will not|left out|banned|prohibited|forbidden|closed|refused|void|stops?|blocked|barred|denied|declined|restricted|suspended|waived|exempt|ineligible|outside (of )?(the|this|that|our)|apart from|other than|rather than|with the exception|does not (cover|include|extend)|separately|non-\p{L}+)\b|n['’]t\b/iu;
+/** Verbs and comparisons that cut something short or set a threshold. */
+const NARROWS = /\b(pauses?|paused|ends?|expires?|lapses?|throttles?|slows?|drops?|falls?|reduces?|reduced|limits?|caps?|clearance|permission|permits?|approval|reserved for|(longer|shorter|more|less|fewer|older|younger|heavier|larger|smaller|higher|lower) than|over|under|above|below|exceeds?|once|whenever|unless|only)\b/i;
+const CALENDAR = /\b((mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|june|july|august|september|october|november|december)\b/gi;
 const MILD = /\b(however|but|although|instead|must|need(s|ed)? to|require[sd]?|until|after that|before|if|when|where|at least|at most|up to|provided|within|limited|extra|also|not|no|days?|on the (first|last|second|third))\b/i;
 
 const NUMBER_WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
@@ -166,12 +169,16 @@ export function compare({ question, terms, draft, units, cited, reread = 4 }: Ch
         return;
       }
     }
+    const day = (unit.text.match(CALENDAR) ?? []).some((d) => !draft.toLowerCase().includes(d.toLowerCase().slice(0, 3)));
     // Another page on the same subject with a figure the draft does not give may be the other side of it.
-    const otherPage = pages.size > 0 && !pages.has(unit.doc) && overlap >= 0.3 && (fresh.length > 0 || unit.negated);
+    const otherPage = pages.size > 0 && !pages.has(unit.doc) && overlap >= 0.3 && (fresh.length > 0 || unit.negated || day);
 
-    if (!strong && !otherPage && !MILD.test(unit.text)) return;
+    if (!strong && !otherPage && !MILD.test(unit.text) && !NARROWS.test(unit.text)) return;
     const told = share(unit.terms, said);
-    if (told >= 0.6 || (told >= 0.4 && !fresh.length)) return; // the draft says it already
+    // The same words with another day, or with "not", are not the same statement.
+    const reversed = unit.negated && !drafted.some((d) => d.negated);
+    const other = day || reversed || (otherPage && fresh.length > 0);
+    if (!other && (told >= 0.6 || (told >= 0.4 && !fresh.length))) return; // the draft says it already
     const back = REFERS_BACK.test(unit.text) && units[i - 1]?.doc === unit.doc;
     lines.push({
       unit,

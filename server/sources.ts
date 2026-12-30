@@ -339,7 +339,7 @@ export async function readMedia(url: string, title: string): Promise<Doc> {
   const raw = got.videoMeta.segments;
   const timed = raw?.length && raw.every((s) => typeof s.offsetMs === "number");
   return fromTranscript(
-    { url, title, language: got.videoMeta.language },
+    { url, title, language: got.videoMeta.language, partial: got.videoMeta.truncated },
     timed
       ? raw.map((s) => ({ text: s.text.trim(), start: s.offsetMs! / 1000, end: (s.offsetMs! + (s.durationMs ?? 0)) / 1000 }))
       : null,

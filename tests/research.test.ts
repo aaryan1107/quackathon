@@ -1087,3 +1087,30 @@ test("review: long runs of initials or numbers do not slow the server down", asy
   }
   assert(performance.now() - started < 5000);
 });
+
+test("a long transcript that arrives cut off keeps its complete lines, is asked for again in longer pieces, and is marked incomplete", async () => {
+  const piece = (i: number, text: string) => `{"duration":4000,"lang":"en","offset":${i * 5000},"text":"${text}"}`;
+  const cut = (lines: string[]) => ({ status: 200, body_truncated: true, body: `{"availableLangs":["en"],"content":[${lines.join(",")},{"duration":4000,"lang":"en","offset":99000,"text":"the secret code is 12` });
+  network((route, payload) => {
+    if (!route.startsWith("supadata")) throw new CallError("provider", "failed", "no");
+    return payload.query?.chunkSize ? cut([piece(0, "Welcome to the Kestrel talk."), piece(1, "A model is made of two files."), piece(2, "One holds the parameters.")]) : cut([piece(0, "Welcome to the Kestrel talk.")]);
+  });
+  const map = await research({ query: "Kestrel talk", questions: ["How many files make up a model?", "What is the secret code?"], inputs: [{ kind: "url", url: "https://www.youtube.com/watch?v=abcdefghijk" }], budget: { maxCalls: 3 } });
+  assert(map.evidence.some((e: any) => /two files/.test(e.quote) && e.startSeconds >= 0));
+  assert.equal(map.usage.outboundAttempts, 2);
+  assert.equal(map.sources[0].partial, true);
+  assert.equal(map.gaps.find((g: any) => g.question === "q2").reading, "incomplete");
+  assert(!JSON.stringify(map).includes("secret code is 12"));
+});
+
+test("check: the draft's own words with another day or with not are handed back", async () => {
+  const check = async (pages: string[], draft: string) => {
+    const map = await offlineAsk("When are Kestrel carts collected?", pages.map((p, i) => md(`https://k${i}.example/c`, `# Carts\n\n${p}`)));
+    const r = (await post("/api/research/check", { task: map.trace, draft })).body;
+    return [...r.missing, ...r.reread].map((m: any) => m.quote);
+  };
+  const base = "Kestrel carts are collected on Wednesday.";
+  assert.deepEqual(await check([base, "Kestrel carts are collected on Friday, after the holiday change."], base), ["Kestrel carts are collected on Friday, after the holiday change."]);
+  assert.deepEqual(await check([base, "Kestrel carts are not collected on Wednesday in January."], base), ["Kestrel carts are not collected on Wednesday in January."]);
+  assert.deepEqual(await check([base, base], base), []);
+});

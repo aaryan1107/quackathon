@@ -328,7 +328,7 @@ export function sanitizeMarkdown(md: string): { text: string; report: HiddenRepo
 
 /** Tags that need no closing tag, so leaving them open does not nest anything. */
 const NEVER_NESTS = new Set("area base br col embed hr img input link meta param source track wbr p li td tr th dt dd option optgroup thead tbody tfoot colgroup rt rp".split(" "));
-const MAX_DEPTH = 1500;
+const MAX_DEPTH = 512; // where browsers stop nesting too
 const MAX_TAGS = 100_000;
 
 /**
