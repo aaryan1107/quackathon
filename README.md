@@ -45,6 +45,8 @@ In the result:
 - `before` and `after` are the neighbouring sentences.
 - `gaps` say what is missing, and whether the page was read to the end.
 
+A web search also reads GitHub's releases API when it asks about releases of a repository named as `owner/repo`, or accepted Stack Overflow answers (CC BY-SA, each linked to the answer) for a programming question or error message. Neither needs a key, and at most one of them runs per task.
+
 `budget.maxCalls: 0` makes no outside call. If [Ollama](https://ollama.com) runs locally with `nomic-embed-text`, passages are also ranked by meaning.
 
 ## Check the code
