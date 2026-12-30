@@ -671,6 +671,11 @@ function momentLink(url: string, seconds: number): string {
   return /youtu\.?be/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}t=${t}s` : `${url}#t=${t}`;
 }
 
+/** Something that was in reach was not read, or not to its end. */
+const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
+  !docs.some((d) => d) || failures.length > 0 || pending.length > 0 || leads.length > 0 || notes.length > 0 ||
+  chains.some((c) => c.next) || docs.some((d) => d?.partial);
+
 function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean): EvidenceMap {
   const { docs, budget, counters } = state;
   const id = (unit: Unit) => {
@@ -707,9 +712,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     gaps.push(g);
     incomplete ||= blocksFound;
   };
-  const unread =
-    !docs.some((d) => d) || !!meter.stopped || state.failures.length > 0 || state.pending.length > 0 || state.leads.length > 0 ||
-    state.notes.length > 0 || state.chains.some((c) => c.next) || docs.some((d) => d?.partial);
+  const unread = !!meter.stopped || leftUnread(state);
   const spoken = docs.some((d) => d?.kind.includes("transcript"));
   state.questions.forEach((q, i) => {
     if (VISUAL.test(q.text) && hasMedia) gap({ question: q.id, reason: "visual_unexamined" }, true);
@@ -1001,10 +1004,10 @@ export async function checkDraft(request: unknown) {
   return {
     status: "checked",
     missing: found.missing.map(({ unit, ...item }) => ({ ...item, ...(unit ? place(unit) : {}) })),
-    reread: found.reread.map((unit) => ({ quote: unit.text, ...place(unit) })),
+    reread: found.reread.map((unit) => ({ quote: unit.text, ...(unit.truncated ? { truncated: true } : {}), ...place(unit) })),
     sources: [...cited].map((i) => ({ id: `s${i + 1}`, url: redactUrl(state.docs[i]!.url) })),
-    // A page that was cut short may hold a condition nobody has seen.
-    reading: state.docs.some((d) => d?.partial) || state.chains.some((c) => c.next) || state.pending.length ? "incomplete" : "complete",
+    // What was not read may hold a condition nobody has seen.
+    reading: leftUnread(state) || state.map?.continuation ? "incomplete" : "complete",
     notice: CHECK_NOTICE,
     trace: state.id,
   };

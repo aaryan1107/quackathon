@@ -1013,3 +1013,64 @@ test("check: an invented reason, another page's price or date, and wording such 
   const renew = await check("Can I renew a Kestrel loan?", ["A Kestrel loan can be renewed twice online. A renewal is blocked once another member has asked for the item. The hall has a cafe."], "Yes, a Kestrel loan can be renewed twice online.");
   assert.deepEqual(renew.reread.map((m: any) => m.quote), ["A renewal is blocked once another member has asked for the item."]);
 });
+
+test("a page built to exhaust the parser is refused quickly, and a long normal page is not", async () => {
+  const html = (content: string) => [{ kind: "html", url: "https://k.example/x", content }];
+  const started = performance.now();
+  for (const content of [
+    "<div>".repeat(300_000),
+    "<b><i>".repeat(200_000) + "The seat limit is 9.",
+    "<p hidden>x</p>".repeat(150_000),
+    "<a ".repeat(400_000),
+  ]) {
+    const map = await offlineAsk("What is the seat limit?", html(content));
+    assert.deepEqual(map.questions[0].candidates, []);
+    assert.equal(map.gaps.some((g: any) => g.reason === "too_complex"), true, content.slice(0, 20));
+  }
+  assert(performance.now() - started < 4000);
+  // Tags that are allowed to stay open, and drawings with thousands of closed-in-place shapes, are normal.
+  const list = `<ul>${"<li>An item.".repeat(3000)}</ul><svg>${'<path d="M0 0"/>'.repeat(3000)}</svg><p>The seat limit is 9 seats.</p>`;
+  assert.deepEqual(quotes(await offlineAsk("What is the seat limit?", html(list))), ["The seat limit is 9 seats."]);
+});
+
+test("review: lists, near-miss figures, headings and long sentences in a draft", async () => {
+  const check = async (pages: string[], draft: string, question = "What are the Kestrel terms?") => {
+    const map = await offlineAsk(question, pages.map((p, i) => md(`https://k${i}.example/t`, p)));
+    return (await post("/api/research/check", { task: map.trace, draft })).body;
+  };
+  const types = (r: any) => r.missing.map((m: any) => m.type);
+  const a = "# Terms\n\nRefunds are available within 14 days of purchase.\n\nExports are limited to 100 files per day.";
+  const b = "# Terms\n\nRefunds are available within 30 days of purchase.\n\nExports are limited to 500 files per day.";
+  assert.deepEqual(types(await check([a, b], "- Refunds are available within 14 days of purchase\n- Exports are limited to 100 files per day")), ["conflict", "conflict"]);
+  const invented = await check([a], "- Refunds take 45 days.\n- A seat costs $99.\n- You can store 7000 files.");
+  assert.deepEqual(invented.missing.map((m: any) => m.claim), ["Refunds take 45 days", "A seat costs $99", "You can store 7000 files"]);
+  const wrapped = await check([a], "Refunds are available within 14 days of purchase, and exports are\nlimited to 100 files per day.");
+  assert.deepEqual(wrapped.missing, []);
+
+  const say = (n: string) => `You have ${n} to request a refund.`;
+  for (const [page, draft] of [["30 days", "29 days"], ["30 hours", "30 days"], ["2 weeks", "2 months"]])
+    assert.deepEqual(types(await check([`# Terms\n\n${say(page)}`], say(draft))), ["gap"], `${page} / ${draft}`);
+  assert.deepEqual(types(await check(["# Terms\n\nThe storage add-on costs $9 per week."], "The storage add-on costs $2 per month.")), ["gap"]);
+  for (const [page, draft] of [["7 days", "a week"], ["24 hours", "one day"], ["12 months", "a year"], ["30 days", "a month"]])
+    assert.deepEqual(types(await check([`# Terms\n\n${say(page)}`], say(draft))), [], `${page} / ${draft}`);
+  assert.deepEqual(types(await check([`# Terms\n\n${say("20 days")}`, `# Terms\n\n${say("21 days")}`], say("20 days"))), ["conflict"]);
+
+  assert.deepEqual(types(await check(["# Pro plan: $20 per month\n\nThe Pro plan includes unlimited exports."], "The Pro plan costs $20 per month.")), []);
+  assert.deepEqual(types(await check(["# Terms\n\nThe monthly export limit is 2000 files.", "# Terms\n\nThe monthly export limit is 5000 files."], "The monthly export limit is 2000 files.")), ["conflict"]);
+  assert.deepEqual(types(await check(["# Terms\n\nThe Team plan includes 5 separate workspaces.", "# Terms\n\nThe Team plan includes 8 workspaces."], "The Team plan includes 8 workspaces.")), ["conflict"]);
+  const long = "Refund requests from customers in every region are reviewed by the billing team, then passed to group north for a second look at the order and its delivery record, then passed to group south for a second look at the order and its delivery record, then passed to group east for a second look at the order and its delivery record, then passed to group west for a second look at the order and its delivery record, then passed to group coast for a second look at the order and its delivery record, then passed to group hill for a second look at the order and its delivery record, then passed to group lake for a second look at the order and its delivery record, then passed to group river for a second look at the order and its delivery record, and approved refunds are paid within 45 days unless the order was placed in Brazil.";
+  assert.deepEqual(types(await check([`# Terms\n\n${long}`], "Approved refunds are paid within 45 days unless the order was placed in Brazil.")), []);
+});
+
+test("review: a cut-off number never comes back beside a quote, repeats share one place, and the check knows what was not read", async () => {
+  const cut = await offlineAsk("Does the Pro plan allow exports?", [{ kind: "text", url: "https://k.example/c", truncated: true, content: "The Pro plan allows exports. The monthly export limit is 12,0" }]);
+  assert.equal(cut.evidence[0].quote, "The Pro plan allows exports.");
+  assert(!JSON.stringify(cut).includes("12,0"));
+  const again = "Refund requests are handled by email.";
+  const map = await offlineAsk("How long do refund requests for an annual subscription take?", [md("https://k.example/r", `# Help\n\n## One\n\n${again}\n\n## Two\n\n${again}\n\n## Three\n\n${again}\n\n## Four\n\nAnnual subscription money returns to your card.`)]);
+  const near = map.questions[0].near.map((id: string) => map.evidence.find((e: any) => e.id === id).quote);
+  assert.equal(new Set(near).size, near.length);
+  assert(near.includes("Annual subscription money returns to your card."));
+  const part = await offlineAsk("What does a seat cost?", [md("https://k.example/s", "# Seats\n\nA seat costs $9."), { kind: "snapshot", id: "nope" }]);
+  assert.equal((await post("/api/research/check", { task: part.trace, draft: "A seat costs $9." })).body.reading, "incomplete");
+});

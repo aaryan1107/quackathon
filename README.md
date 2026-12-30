@@ -24,7 +24,7 @@ Start the server, then add the MCP server to Claude Code from this folder:
 
 ```sh
 npm run dev:server
-claude mcp add quacklens -- node --import tsx "$PWD/server/mcp.ts"
+claude mcp add --scope user quacklens -- "$PWD/node_modules/.bin/tsx" "$PWD/server/mcp.ts"
 ```
 
 | MCP tool | HTTP | What it does |

@@ -21,12 +21,13 @@ const NUMBER_WORDS = "zero one two three four five six seven eight nine ten elev
 const TENS: Record<string, number> = { thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1e6, dozen: 12, half: 0.5 };
 const IN_HOURS: Record<string, number> = { hour: 1, day: 24, week: 168, month: 730, year: 8760 };
 const SCALE = /^(hundred|thousand|million)$/;
-const MONTH = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b";
 const UNIT = /^(second|minute|hour|day|week|month|year)s?$/;
 interface Figure {
   value: number;
   /** A length of time in hours, when the number has such a unit. */
   hours?: number;
+  unit?: string;
   /** What sort of number it is, so a price is only weighed against a price. */
   kind: "money" | "time" | "clock" | "date" | "percent" | "plain";
   at: number;
@@ -60,15 +61,32 @@ export function figuresIn(text: string): Figure[] {
     const kind =
       /[$€£₹¥]\s?#|#[\s-]*(dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr)\b/.test(around) ? "money"
       : /#(:\d\d|\s?(am|pm|a\.m|p\.m)\b)|\d:#/.test(around) ? "clock"
-      : new RegExp(`\\b(${MONTH})[a-z]*\\.?\\s(the\\s)?#|#(st|nd|rd|th)?\\s(of\\s)?(${MONTH})`).test(around) || (value >= 1900 && value < 2100 && /^\d{4}$/.test(t)) ? "date"
+      : new RegExp(`\\b${MONTH}\\.?,?\\s(the\\s)?#|#(st|nd|rd|th)?\\s(of\\s)?${MONTH}`).test(around) || (/^(19|20)\d\d$/.test(t) && /\b(in|since|until|till|by|before|after|during|year|season|\d{1,2},?)\s#/.test(around)) ? "date"
       : /#[\s-]*(%|percent|per cent)/.test(around) ? "percent"
       : unit && IN_HOURS[unit] ? "time" : "plain";
-    out.push({ value, kind, at, text: t, ...(unit && IN_HOURS[unit] ? { hours: value * IN_HOURS[unit] } : {}) });
+    // "$9 per week" is a price, not nine weeks.
+    out.push({ value, kind, at, text: t, ...(kind === "time" ? { unit, hours: value * IN_HOURS[unit!] } : {}) });
   });
   return out;
 }
+/** 7 days is a week and 30 days is about a month, but 29 days is not 30 days and 30 hours is not 30 days. */
 const sameFigure = (a: Figure, b: Figure) =>
-  a.value === b.value || (a.hours !== undefined && b.hours !== undefined && Math.abs(a.hours - b.hours) <= 0.05 * a.hours);
+  a.unit && b.unit && a.unit !== b.unit ? Math.abs(a.hours! - b.hours!) <= 0.05 * a.hours! : a.value === b.value;
+
+const ITEM = /^\s*(?:[-*•]|\d+[.)]|#{1,6})\s+/;
+/** The statements of a draft. List items stand alone, and a line that was only wrapped joins the one before. */
+function statementsOf(draft: string): string[] {
+  const blocks: string[] = [];
+  let [open, previous] = [false, ""];
+  for (const line of draft.split("\n")) {
+    const wrapped = open && line.trim() && !ITEM.test(line) && previous.length >= 60 && !/[.!?:]\s*$/.test(previous);
+    if (wrapped) blocks[blocks.length - 1] += ` ${line.trim()}`;
+    else if (line.trim()) blocks.push(line.replace(ITEM, "").trim());
+    open = !!line.trim();
+    previous = line;
+  }
+  return blocks.flatMap(sentencesOf).filter(Boolean);
+}
 
 /** The clause of the draft around a position, as written. */
 function clauseAt(sentence: string, at: number): string {
@@ -102,8 +120,8 @@ export interface Checked {
 }
 
 export function compare({ question, terms, draft, units, cited, reread = 4 }: CheckOptions): Checked {
-  draft = draft.replace(/^[ \t]*\d+[.)][ \t]+/gm, ""); // the numbers of a list are not facts
-  const sentences = sentencesOf(draft.replace(/\n+/g, " ")).filter(Boolean);
+  const sentences = statementsOf(draft);
+  draft = sentences.join(" "); // without the numbers of a list, which are not facts
   const drafted = sentences.map((s) => ({ terms: termsOf(s), negated: isNegated(s), figures: figuresIn(s) }));
   const said = termsOf(draft);
   const figures = figuresIn(draft);
@@ -164,9 +182,13 @@ export function compare({ question, terms, draft, units, cited, reread = 4 }: Ch
 
   // Numbers and names in the draft that neither a page nor the question gives.
   // A price needs a price behind it. A table cell gets its meaning from its column, so any kind will do there.
-  const known = [...units.flatMap((u) => [...figuresIn(u.text), ...figuresIn(u.columns ?? "")].map((f) => ({ ...f, any: !!u.columns }))), ...figuresIn(question).map((f) => ({ ...f, any: true }))];
+  const headings = new Set(units.flatMap((u) => [...u.slice.path, u.slice.title]));
+  const known = [
+    ...units.flatMap((u) => [...figuresIn(u.full ?? u.text), ...figuresIn(u.columns ?? "")].map((f) => ({ ...f, any: !!u.columns }))),
+    ...[...headings, question].flatMap(figuresIn).map((f) => ({ ...f, any: true })),
+  ];
   const backed = (f: Figure) => known.some((k) => sameFigure(f, k) && (k.any || (f.kind !== "money" && f.kind !== "percent") || k.kind === f.kind));
-  const vocabulary = new Set(units.flatMap((u) => [...u.terms, ...u.context, ...u.title]).concat([...termsOf(question)]));
+  const vocabulary = new Set(units.flatMap((u) => [...u.terms, ...u.context, ...u.title, ...(u.full ? termsOf(u.full) : [])]).concat([...termsOf(question)]));
   for (const sentence of sentences) {
     const odd = figuresIn(sentence).find((f) => f.value > 1 && !(f.value <= 5 && ABOUT_SOURCES.test(sentence.slice(f.at))) && !backed(f));
     const name = [...sentence.matchAll(/(?<=[\p{L},]\s)\p{Lu}[\p{L}\d]{2,}/gu)].find((m) => [...termsOf(m[0])].every((t) => !vocabulary.has(t)));
@@ -180,7 +202,7 @@ export function compare({ question, terms, draft, units, cited, reread = 4 }: Ch
     const at = odd?.at ?? name?.index;
     if (at !== undefined) missing.push({ type: "gap", quote: "", claim: clauseAt(sentence, at) });
   }
-  return { missing: missing.slice(0, 5), reread: best(lines, reread) };
+  return { missing: missing.slice(0, 8), reread: best(lines, reread) };
 }
 /** "The two pages disagree" counts the sources, not something a page says. */
 const ABOUT_SOURCES = /^\S+\s+(\p{L}+\s+)?(pages?|sources?|sites?|documents?|articles?|answers?)\b/iu;

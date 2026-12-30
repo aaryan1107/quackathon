@@ -26,6 +26,7 @@ export const GAP_TEXT: Record<string, string> = {
   site_rate_limited: "This site is limiting requests. Try again later.",
   source_failed: "This page could not be read. If you can open it, paste its text.",
   empty_page: "This page had no readable text.",
+  too_complex: "This page has far more nested tags than a normal page, so it was not read. Paste its text instead.",
   error_page: "This was an error message, not the page itself. Try the page again or paste its text.",
   not_text: "This file is not text.",
   redirect_refused: "This page redirected somewhere that is not allowed.",

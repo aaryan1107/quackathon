@@ -31,6 +31,8 @@ export interface Unit {
   negated: boolean;
   /** Only the start of a long sentence is quoted. */
   truncated?: boolean;
+  /** All of that sentence, for comparing and not for quoting. */
+  full?: string;
   qualifier: boolean;
 }
 
@@ -250,7 +252,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         title,
         numbers: (quote.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "),
         negated: isNegated(text),
-        ...(quote === text ? {} : { truncated: true }),
+        ...(quote === text ? {} : { truncated: true, full: text }),
         qualifier: QUALIFIER.test(text),
       });
     };
@@ -283,7 +285,11 @@ function unitsOf(doc: Doc, index: number): Unit[] {
   }
   // The last thing on a cut-off copy may itself be cut: "12,0" is not a number the page states.
   const end = units.at(-1);
-  if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) units.pop();
+  if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
+    units.pop();
+    const previous = units.at(-1);
+    if (previous?.after === end.text) delete previous.after;
+  }
   return units;
 }
 
@@ -501,8 +507,10 @@ export class Pool {
 
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
+      const shown = new Set(candidates.map((u) => u.text));
       const near = ranked
         .filter((s) => !s.strong && !qualifiers.includes(s.unit) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+        .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
       questions.set(question.id, { candidates, qualifiers, near });
