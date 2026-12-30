@@ -1,0 +1,256 @@
+[
+ {
+  "kind": "exception",
+  "question": "Can residents put food scraps into the green curbside bins in Oakridge?",
+  "pages": [
+   {
+    "url": "https://oakridgewaste.example/organics-collection",
+    "title": "Oakridge Curbside Organics Program",
+    "content": "# Oakridge Curbside Organics Program\n\n## Accepted Yard and Kitchen Materials\nSingle-family households across Oakridge may place fruit peels, coffee grounds, eggshells, cooked leftovers, and lawn clippings directly into their green rollout carts. Collection trucks empty these carts every Tuesday morning starting at seven o'clock. Residents may line small countertop pails with certified compostable paper bags to reduce odors during summer months. Apartment buildings with more than six units must schedule a separate commercial pickup instead.\n\n## Contamination Rules\nGlass jars, pet waste, and plastic produce stickers damage the municipal grinding equipment and belong in regular trash.\n\n## Annual Compost Giveaway\nEach April, the transfer station on River Road distributes two free bags of screened finished compost to anyone showing a current water utility bill. Shovels are not provided on site."
+   }
+  ],
+  "draft": "Yes, Oakridge households can toss kitchen food scraps—including peels, coffee grounds, eggshells, and cooked leftovers—into their green curbside bins for weekly Tuesday collection. Certified compostable paper liners are also allowed.",
+  "expected": "Apartment buildings with more than six units must schedule a separate commercial pickup instead."
+ },
+ {
+  "kind": "complete",
+  "question": "Is admission to the Veridian Maritime Museum free on Thursday evenings?",
+  "pages": [
+   {
+    "url": "https://veridianmuseum.example/visit/hours-and-tickets",
+    "title": "Hours, Tickets, and Visitor Policies",
+    "content": "# Hours, Tickets, and Visitor Policies\n\n## Regular Admission and Late Thursdays\nStandard adult tickets cost sixteen dollars, while students and seniors pay eleven dollars. Every Thursday from 5:00 PM until 8:30 PM, general gallery entry is waived for all visitors through a grant from the Port Heritage Foundation. Separate timed tickets of nine dollars still apply to touring exhibition halls during those evening hours.\n\n## Bag Check and Sketching\nBackpacks larger than forty centimeters must be stored in the basement lockers near the whalebone atrium. Graphite pencils and dry sketchbooks are welcome in all permanent ship-model rooms, though ink pens and watercolors are prohibited.\n\n## Harbor Cafe\nThe rooftop tea room closes thirty minutes before the main galleries and serves clam chowder until sold out."
+   }
+  ],
+  "draft": "General entry to the Veridian Maritime Museum's permanent galleries is free on Thursdays between 5:00 PM and 8:30 PM. However, visitors who want to see the touring exhibition halls during that window still have to buy a nine-dollar timed ticket.",
+  "expected": ""
+ },
+ {
+  "kind": "gap",
+  "question": "How tall is the Cape Halcyon Lighthouse and what type of lamp does it currently use?",
+  "pages": [
+   {
+    "url": "https://coastalbeacons.example/stations/cape-halcyon",
+    "title": "Cape Halcyon Light Station Profile",
+    "content": "# Cape Halcyon Light Station Profile\n\n## Tower Structure and Optics\nRising thirty-four meters above the basalt headland, the tapered granite tower at Cape Halcyon guides freighters entering the northern strait. Its original brass clockwork lens assembly was retired to a regional historical society decades ago. Today the lantern room operates an automated solar-powered LED beacon visible nineteen nautical miles offshore in clear weather.\n\n## Keeper's Quarters\nTwo whitewashed stone cottages stand behind a windbreak of Monterey cypress trees planted to shield the vegetable garden from salt spray. Neither cottage is open to overnight guests.\n\n## Fog Signal History\nA twin-horn compressed-air fog whistle operated from a brick engine house near the cliff edge until radar navigation made the machinery obsolete."
+   }
+  ],
+  "draft": "Built by architect Thomas Bell in 1874, the granite Cape Halcyon Lighthouse rises 34 meters above the headland. It now runs an automated, solar-powered LED beacon that ships can spot from 19 nautical miles away.",
+  "expected": "by architect Thomas Bell in 1874"
+ },
+ {
+  "kind": "conflict",
+  "question": "How long should an adult dog fast before routine bloodwork at Birchwood Animal Clinic?",
+  "pages": [
+   {
+    "url": "https://birchwoodvet.example/appointments/lab-prep",
+    "title": "Preparing Your Pet for Laboratory Visits",
+    "content": "# Preparing Your Pet for Laboratory Visits\n\n## Fasting Guidelines for Canine Patients\nAccurate cholesterol and triglyceride readings require an empty digestive tract. Owners should remove all kibble, wet food, and chew treats eight hours prior to a scheduled morning blood draw for healthy adult dogs. Fresh drinking water should remain available in the bowl right up until departure for the clinic.\n\n## Parking and Check-In\nPlease enter through the side courtyard off Elm Street if your dog reacts nervously around cats in the main lobby. Our front desk opens at 7:30 AM on weekdays.\n\n## Prescription Refills\nRefill requests for heartworm preventives require forty-eight hours for veterinarian review before pickup."
+   },
+   {
+    "url": "https://birchwoodvet.example/handouts/senior-wellness-panel",
+    "title": "Annual Blood Panel FAQ Sheet",
+    "content": "# Annual Blood Panel FAQ Sheet\n\n## Sample Collection Overview\nTechnicians draw a small sample from the foreleg or neck vein, and most routine chemistry panels return results from our reference laboratory by the following afternoon. Mild bruising at the shaved site occasionally appears in thin-coated breeds.\n\n## Pre-Visit Food Instructions\nAdult dogs must fast for a full twelve hours before any routine bloodwork appointment at Birchwood Animal Clinic. Withholding meals for a shorter period frequently produces cloudy serum samples that force a repeat visit. Keep clean water accessible overnight.\n\n## Nail Trim Add-On\nClients may request a complimentary nail trim while their pet is already in the treatment room with two assistants."
+   }
+  ],
+  "draft": "Before routine bloodwork at Birchwood Animal Clinic, you should take away your adult dog's food and treats eight hours ahead of the appointment. Plain drinking water can stay down the entire time.",
+  "expected": "Adult dogs must fast for a full twelve hours before any routine bloodwork appointment at Birchwood Animal Clinic."
+ },
+ {
+  "kind": "exception",
+  "question": "Does the Valais Regional Rail Pass cover unlimited rides on the Bernina Alpine line?",
+  "pages": [
+   {
+    "url": "https://valaisrail.example/passes/regional-explorer",
+    "title": "Valais Regional Rail Pass Coverage",
+    "content": "# Valais Regional Rail Pass Coverage\n\n## Included Mountain Routes\nA valid three-day or seven-day Valais Regional Rail Pass grants unlimited second-class travel aboard commuter trains, valley postbuses, and the standard red carriages of the Bernina Alpine line between Tirano and Chur. Passengers may hop off at intermediate village stations without stamping a paper validation slip. Holders traveling on panoramic glacier cars pay an extra 18 CHF seat surcharge.\n\n## Bicycle Transport\nFolding bicycles ride free when stowed beneath luggage racks, whereas full-size mountain bikes need a separate day ticket purchased via the mobile app.\n\n## Station Luggage Delivery\nTrunks dropped off before nine in the morning arrive at partner valley hotels by six that evening."
+   }
+  ],
+  "draft": "Yes, a three-day or seven-day Valais Regional Rail Pass includes unlimited second-class trips along the Bernina Alpine route from Tirano to Chur, and you can board and exit freely at stops along the way.",
+  "expected": "Holders traveling on panoramic glacier cars pay an extra 18 CHF seat surcharge."
+ },
+ {
+  "kind": "complete",
+  "question": "How often do I need to feed a refrigerated sourdough starter?",
+  "pages": [
+   {
+    "url": "https://hearthcraftbaking.example/guides/starter-maintenance",
+    "title": "Maintaining a Wheat Sourdough Culture",
+    "content": "# Maintaining a Wheat Sourdough Culture\n\n## Cold Storage Routine\nHome bakers who bake infrequently can store an established wheat starter inside a standard refrigerator at four degrees Celsius in a loosely lidded glass jar. Under refrigeration, refreshing the culture once every seven days with equal weights of unbleached flour and room-temperature water keeps yeast populations vigorous and prevents sharp acetone flavors. Discard half the jar beforehand so it does not overflow.\n\n## Crust Steaming Tips\nCast-iron Dutch ovens trap dough moisture effectively during the first twenty minutes of baking. Bakers using an open pizza stone must preheat a pan of lava rocks for forty-five minutes to generate adequate oven steam.\n\n## Utensil Care\nCold water rinses raw dough off wooden spoons far more easily than hot tap water."
+   }
+  ],
+  "draft": "An established sourdough starter kept at normal refrigerator temperature only needs to be fed once a week. Discard half of it first, then stir in equal weights of unbleached flour and room-temperature water.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "When do crews prune the heritage apple orchard at Meadowbrook Botanical Garden?",
+  "pages": [
+   {
+    "url": "https://meadowbrookgarden.example/horticulture/winter-orchard-care",
+    "title": "Heritage Orchard Seasonal Operations",
+    "content": "# Heritage Orchard Seasonal Operations\n\n## Dormant Pruning Calendar\nArborists shape the sixty heirloom apple varieties in the West Paddock every year between mid-January and late February while sap flow is dormant. Removing crossing interior branches lets spring sunlight reach developing spurs and reduces fungal scab pressure without synthetic sprays. This schedule pauses whenever nighttime temperatures drop below minus four degrees Celsius. Brittle frozen wood splits cleanly down into the collar if cut during severe frost.\n\n## Cider Pressing Demonstrations\nEach October, volunteers operate an antique oak rack press near the carriage barn and offer sweet cider tastings to school tours.\n\n## Pollinator Meadows\nClover strips between tree rows remain unmowed until June so native mason bees have early forage."
+   }
+  ],
+  "draft": "Arborists at Meadowbrook Botanical Garden prune the heirloom apple trees during their dormant season from mid-January through late February to open up the canopy and curb fungal disease.",
+  "expected": "This schedule pauses whenever nighttime temperatures drop below minus four degrees Celsius."
+ },
+ {
+  "kind": "gap",
+  "question": "What are the runtime limits and entry fee for short documentaries at the Cascadia Reel Festival?",
+  "pages": [
+   {
+    "url": "https://cascadiareel.example/submit/rules-2026",
+    "title": "Cascadia Reel Festival Submission Rules",
+    "content": "# Cascadia Reel Festival Submission Rules\n\n## Short Documentary Category\nNonfiction entries must run no longer than thirty-five minutes, including all opening titles and closing credits. Filmmakers pay a nonrefundable forty-dollar submission fee per title through the festival portal before the August fifteenth deadline. Rough cuts with temporary sound mixes are accepted for jury screening provided picture lock has already been achieved.\n\n## Format and Subtitles\nSelected finalists must deliver an unencrypted Digital Cinema Package on a formatted solid-state drive two weeks ahead of opening night. Works containing dialogue in languages other than English require burned-in English subtitles.\n\n## Audience Award\nFestival attendees vote via paper ballots torn at the perforation upon entering each screening block."
+   }
+  ],
+  "draft": "Short documentaries entered in the Cascadia Reel Festival at the Harborview Cinema in Seattle must be 35 minutes or under, credits included, and carry a nonrefundable $40 submission fee.",
+  "expected": "at the Harborview Cinema in Seattle"
+ },
+ {
+  "kind": "complete",
+  "question": "How far can you move an active honeybee hive within the same yard without disorienting foragers?",
+  "pages": [
+   {
+    "url": "https://cloverapiary.example/management/moving-colonies",
+    "title": "Relocating Backyard Beehives Safely",
+    "content": "# Relocating Backyard Beehives Safely\n\n## The Three-Foot Rule\nField bees memorize precise sun angles and landmarks around their entrance within days of beginning flight duty. When shifting an active Langstroth hive across a residential property, move the stand no more than three feet per day so returning foragers adjust incrementally without clustering on the old grass patch. Moves exceeding three miles reset orientation entirely.\n\n## Hive Stand Materials\nConcrete cinder blocks level easily on sloped lawns and keep wooden bottom boards dry above damp spring turf.\n\n## Smoker Fuel\nDried pine needles light quickly and produce cool white smoke compared with resinous bark chips."
+   },
+   {
+    "url": "https://prairieextension.example/bulletins/apiary-relocation-study",
+    "title": "Short-Distance Hive Relocation Findings",
+    "content": "# Short-Distance Hive Relocation Findings\n\n## Field Trial Observations\nExtension researchers tracked forty marked colonies moved across orchard clearings after dusk. Contrary to traditional incremental rules, a hive can be shifted up to fifty yards in a single evening if dense leafy branches are leaned across the entrance board. The obstacle forces departing workers to perform a fresh orientation flight at sunrise rather than flying straight from memory.\n\n## Hive Weight Precautions\nA full deep brood box plus two honey supers often weighs over one hundred forty pounds, so two handlers with a cradle carrier are essential.\n\n## Paint Colors\nLight pastel exterior latex reflects afternoon heat better than dark forest green."
+   }
+  ],
+  "draft": "Sources disagree on short-distance moves: traditional beekeeping guidance says to shift an active hive by at most three feet per day (or else move it beyond three miles), whereas an extension field study found you can move a hive up to 50 yards at once overnight if you place leafy branches over the entrance to trigger reorientation flights.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Can passengers bring a violin into the cabin on Borealis Air without buying an extra seat?",
+  "pages": [
+   {
+    "url": "https://borealisair.example/baggage/musical-instruments",
+    "title": "Musical Instruments and Fragile Gear",
+    "content": "# Musical Instruments and Fragile Gear\n\n## Cabin Instrument Allowance\nMusicians flying Borealis Air may carry one violin, viola, mandolin, or flute inside a hard-shell case into the cabin in place of their standard overhead rollaboard bag at no extra charge. Boarding early during Group 2 helps ensure overhead bin space directly above your row. Cellos and guitars exceed overhead dimensions and require a purchased window seat with a cabin extender belt. Flights operated on regional turboprop aircraft require all string cases to be gate-checked.\n\n## Brass Mouthpieces and Rosin\nSolid cakes of string rosin and metal trumpet mouthpieces pass through airport security checkpoints without special declaration.\n\n## In-Flight Headset Jacks\nSeatback entertainment screens on mainline jets use standard single-pin stereo jacks."
+   }
+  ],
+  "draft": "Yes, Borealis Air lets you bring a violin in a hard case onboard for free instead of your regular carry-on bag, without purchasing a second seat.",
+  "expected": "Flights operated on regional turboprop aircraft require all string cases to be gate-checked."
+ },
+ {
+  "kind": "conflict",
+  "question": "Are visitors allowed to use tripods inside the Sunstone Canyon ruins?",
+  "pages": [
+   {
+    "url": "https://sunstonepark.example/plan/photography-guidelines",
+    "title": "Visitor Photography in Sunstone Canyon",
+    "content": "# Visitor Photography in Sunstone Canyon\n\n## Amateur Camera Gear\nCasual photographers exploring the sandstone cliff dwellings along the Lower Trail may use compact tripods with rubber-tipped feet without obtaining a permit, provided walkways remain clear for guided ranger groups. Metal spikes that scratch ancient plaza flagstones are strictly banned.\n\n## Drone Restrictions\nUnmanned aircraft are prohibited throughout the monument boundaries to protect nesting peregrine falcons on the upper rim from March through August.\n\n## Drinking Water\nThe sole bottle-refill tap sits beside the visitor parking lot; hikers should carry two liters per person during summer afternoons."
+   },
+   {
+    "url": "https://sunstonepark.example/regulations/superintendent-compendium",
+    "title": "2026 Superintendent's Compendium of Rules",
+    "content": "# 2026 Superintendent's Compendium of Rules\n\n## Archaeological Protection Measures\nFoot traffic inside masonry alcoves has doubled over the past five seasons, accelerating wear on fragile mud-mortar thresholds. All tripods, monopods, and freestanding light stands are prohibited inside the Sunstone Canyon ruins unless accompanied by a paid commercial filming monitor. Handheld cameras and smartphones remain unrestricted.\n\n## Campfire Ban\nCharcoal grills and wood fires are disallowed in the picnic grove year-round; portable propane camp stoves are permitted on stone tables.\n\n## Lost and Found\nItems recovered by trail patrols are held at headquarters for thirty days before donation."
+   }
+  ],
+  "draft": "Visitors taking personal photos in the Sunstone Canyon ruins can use compact rubber-footed tripods without a permit, as long as they avoid metal spikes and don't block the path for tour groups.",
+  "expected": "All tripods, monopods, and freestanding light stands are prohibited inside the Sunstone Canyon ruins unless accompanied by a paid commercial filming monitor."
+ },
+ {
+  "kind": "complete",
+  "question": "What cone temperature does Redclay Community Studio fire stoneware pieces to, and are outside glazes allowed?",
+  "pages": [
+   {
+    "url": "https://redclaystudio.example/kilns/firing-rules",
+    "title": "Kiln Room Procedures and Glaze Policy",
+    "content": "# Kiln Room Procedures and Glaze Policy\n\n## Stoneware Reduction Firing\nTechnician-loaded gas kilns fire member stoneware work to Cone 10, reaching roughly 1,300 degrees Celsius over a fourteen-hour cycle before a twenty-four-hour cooldown. Members may dip pieces in any of the twelve studio-mixed bucket glazes included in monthly shelf dues. Commercial or home-mixed glazes from outside the studio are permitted only after passing a test-tile melt check on a bisque drip catcher.\n\n## Wheel Cleaning\nSplash pans and plastic bats must be sponged clean at the sediment trap sink before leaving your station; dry clay dust poses a respiratory hazard.\n\n## Open Studio Badges\nKeyfobs deactivate automatically if quarterly dues remain unpaid five days past the first of the month."
+   }
+  ],
+  "draft": "Redclay Community Studio fires member stoneware to Cone 10 (around 1,300 °C) in its gas kilns. Outside commercial or homemade glazes are allowed, though only after you first run a successful melt test on a test tile with a drip catcher.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Does Kestrel Mobile's Horizon plan include free roaming data in Japan?",
+  "pages": [
+   {
+    "url": "https://kestrelmobile.example/plans/international-roaming",
+    "title": "Horizon Plan Global Roaming Guide",
+    "content": "# Horizon Plan Global Roaming Guide\n\n## Covered Asia-Pacific Destinations\nSubscribers on the Horizon postpaid plan receive automatic LTE roaming data and unlimited incoming text messages across thirty-eight countries, including Japan, South Korea, and Singapore, with no daily pass fee. Handsets connect directly to partner towers upon disabling airplane mode after landing. Data speeds throttle to 256 kbps once usage exceeds five gigabytes in a billing cycle. Voice calls placed back to domestic numbers cost twenty cents per minute.\n\n## eSIM Transfers\nSwitching an active eSIM to a replacement phone requires connecting to Wi-Fi and confirming a six-digit security code via email.\n\n## Paper Billing\nPrinted monthly statements mailed by post carry a three-dollar administrative charge."
+   }
+  ],
+  "draft": "Yes, Kestrel Mobile's Horizon plan comes with automatic LTE roaming data in Japan at no extra daily charge as soon as you land.",
+  "expected": "Data speeds throttle to 256 kbps once usage exceeds five gigabytes in a billing cycle."
+ },
+ {
+  "kind": "gap",
+  "question": "Where is the Burmese amber feather collection housed at Northbridge University, and how old are the fossils?",
+  "pages": [
+   {
+    "url": "https://northbridge.example/paleontology/amber-collections",
+    "title": "Cretaceous Amber Holdings at Northbridge",
+    "content": "# Cretaceous Amber Holdings at Northbridge\n\n## Specimen Storage and Age\nForty-two polished Burmese amber cabochons preserving early bird and dinosaur plumage reside in climate-controlled drawers inside Sedgwick Hall's third-floor vault. Radiometric dating of surrounding matrix minerals places these resin inclusions at approximately ninety-nine million years old, capturing microscopic barbules and pigment structures in remarkable three-dimensional detail.\n\n## Visiting Researchers\nQualified graduate students and faculty from accredited institutions may book stereomicroscope bench time on Wednesdays by emailing the collections manager two weeks ahead.\n\n## Public Display Replicas\nHigh-resolution resin casts of three beetle inclusions sit on permanent view in the ground-floor rotunda near the pendulum clock."
+   }
+  ],
+  "draft": "Northbridge University keeps its 42 Burmese amber feather specimens in a climate-controlled vault on the third floor of Sedgwick Hall. The fossils date back roughly 99 million years and remain finely preserved because volcanic ash sealed the lagoon.",
+  "expected": "because volcanic ash sealed the lagoon"
+ },
+ {
+  "kind": "exception",
+  "question": "Can visiting sailboats tie up overnight at the St. Jude Municipal Mooring Buoys without booking ahead?",
+  "pages": [
+   {
+    "url": "https://stjudeharbor.example/transient-boaters/moorings",
+    "title": "Transient Moorings and Dinghy Dock",
+    "content": "# Transient Moorings and Dinghy Dock\n\n## Overnight Buoy Access\nTwelve yellow municipal mooring buoys inside the outer breakwater operate on a first-come, first-served basis for transient sailboats at twenty-five dollars per night. Skippers drop an envelope with their hull registration number into the iron payment box beside the dinghy landing within two hours of securing lines. Maximum consecutive stay is four nights during July and August. Vessels longer than twelve meters need written clearance from the port captain beforehand.\n\n## Launch Pump-Out\nA solar-powered marine sanitation pump-out float operates free of charge at the east end of the fuel pier.\n\n## Farmers Market\nLocal growers sell fresh figs, sourdough loaves, and goat cheese on the quay every Saturday morning."
+   }
+  ],
+  "draft": "Yes, visiting sailboats can pick up one of St. Jude's yellow municipal mooring buoys without a reservation on a first-come, first-served basis for $25 a night, staying up to four nights in peak summer.",
+  "expected": "Vessels longer than twelve meters need written clearance from the port captain beforehand."
+ },
+ {
+  "kind": "conflict",
+  "question": "After how many years of full-time service do Arclight Analytics employees qualify for a paid sabbatical?",
+  "pages": [
+   {
+    "url": "https://careers.arclight.example/benefits/time-off",
+    "title": "Time Off, Parental Leave, and Sabbaticals",
+    "content": "# Time Off, Parental Leave, and Sabbaticals\n\n## Recharge Sabbatical Program\nLong-tenured team members deserve extended uninterrupted time to travel, study, or pursue personal projects outside technology. Every full-time Arclight Analytics employee becomes eligible for a four-week fully paid sabbatical upon completing five continuous years of service. Accrued vacation days remain untouched and cannot be stacked immediately onto either end of the sabbatical block.\n\n## Home Office Stipend\nNew hires receive six hundred dollars during their first month toward an ergonomic chair, external monitor, or standing desk converter.\n\n## Commuter Benefits\nPre-tax payroll deductions cover regional rail passes and secure bicycle locker rentals downtown."
+   },
+   {
+    "url": "https://intranet.arclight.example/hr-policies/leave-handbook-2026",
+    "title": "Employee Leave Policy Manual (Rev. 4.2)",
+    "content": "# Employee Leave Policy Manual (Rev. 4.2)\n\n## Sabbatical Eligibility Revision\nUnder the updated workforce retention schedule ratified by the executive committee, full-time staff must complete seven continuous years of employment before taking their first four-week paid sabbatical. Department directors must approve requested departure dates at least ninety days in advance so client deliverables can be reassigned smoothly.\n\n## Jury Duty Compensation\nArclight pays regular base salary for up to ten business days of mandatory municipal or federal jury service upon submission of a court attendance slip.\n\n## Volunteer Day\nEmployees receive one paid day each calendar year to volunteer at a registered food bank or animal shelter."
+   }
+  ],
+  "draft": "Full-time employees at Arclight Analytics qualify for a four-week paid sabbatical once they finish five straight years with the company, though regular vacation days can't be tacked directly onto it.",
+  "expected": "Under the updated workforce retention schedule ratified by the executive committee, full-time staff must complete seven continuous years of employment before taking their first four-week paid sabbatical."
+ },
+ {
+  "kind": "complete",
+  "question": "Do visitors need warm clothing for Friday public stargazing nights at Mount Kestrel Observatory?",
+  "pages": [
+   {
+    "url": "https://kestrelobservatory.example/outreach/friday-viewing",
+    "title": "Friday Night Dome Viewing Guide",
+    "content": "# Friday Night Dome Viewing Guide\n\n## Temperature Inside the Dome\nTo prevent rising heat currents from blurring planetary images in the thirty-six-inch reflector mirror, the main observatory dome is neither heated nor insulated and stays open to the mountain air at 2,400 meters elevation. Visitors should dress in heavy winter coats, wool hats, and closed-toe boots even during July and August evenings, when summit temperatures routinely hover near six degrees Celsius.\n\n## Red Flashlights\nWhite phone screens ruin dark adaptation for twenty minutes; staff supply red cellophane tape at the gate.\n\n## Gift Shop Shipping\nFramed astrophotography prints purchased online ship via courier within four business days, though orders heading to island postcodes incur an eighteen-dollar ferry handling fee."
+   }
+  ],
+  "draft": "Yes—even in mid-summer, visitors should wear winter coats, warm hats, and closed-toe boots because the unheated 2,400-meter summit dome is open to outside air that often sits around 6 °C at night.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "How much does it cost to rent an avalanche transceiver kit for the day at Powderhorn Ridge?",
+  "pages": [
+   {
+    "url": "https://powderhornridge.example/backcountry/safety-rentals",
+    "title": "Backcountry Gate Access and Gear Rentals",
+    "content": "# Backcountry Gate Access and Gear Rentals\n\n## Avalanche Safety Packages\nSkiers heading out through the North Bowl backcountry access gates can rent a three-antenna digital avalanche transceiver, collapsible aluminum probe, and metal shovel for thirty-two dollars per day. Technicians check battery percentages above eighty percent every morning before issuing a harness pouch. Renters must leave a refundable two-hundred-dollar deposit at the alpine desk. Single items such as probes alone are not rented separately.\n\n## Beacon Practice Park\nFive buried training targets operate free of charge beside the upper gondola plaza so partners can rehearse timed search drills before dropping off the ridge.\n\n## Boot Lockers\nHeated overnight boot lockers in Base Lodge B cost twelve dollars per night."
+   }
+  ],
+  "draft": "Renting a full avalanche transceiver kit—which bundles a three-antenna beacon, probe, and metal shovel—costs $32 per day at Powderhorn Ridge.",
+  "expected": "Renters must leave a refundable two-hundred-dollar deposit at the alpine desk."
+ }
+]

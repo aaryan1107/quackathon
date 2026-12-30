@@ -1,11 +1,12 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, CircleHelp, LoaderCircle, Plus, X } from "lucide-react";
-import type { Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
+import type { checkDraft, Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
 import { count, hostOf, plural, post, webLink } from "./api";
 import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
 
 type Passage = Awaited<ReturnType<typeof openEvidence>>;
 type Trace = Awaited<ReturnType<typeof readTrace>>;
+type Checked = Awaited<ReturnType<typeof checkDraft>>;
 interface Paste {
   url: string;
   kind: "markdown" | "html" | "transcript";
@@ -248,8 +249,15 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
               <ul className="mt-3 space-y-5">
                 {main.slice(0, 2).map((e) => show(e))}
                 {limits.map((e) => show(e, "May limit the answer above"))}
-                {near.map((e) => show(e, "Related, but does not clearly answer"))}
+                {!main.length && near.map((e) => show(e, "Related, not confirmed. Check that it states the answer"))}
               </ul>
+              {main.length > 0 && near.length > 0 && (
+                <div className="mt-3">
+                  <Fold title={plural(near.length, "related passage")}>
+                    <ul className="space-y-5">{near.map((e) => show(e))}</ul>
+                  </Fold>
+                </div>
+              )}
               {main.length > 2 && (
                 <div className="mt-3">
                   <Fold title={plural(main.length - 2, "more candidate passage")}>
@@ -297,6 +305,8 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
         )}
       </section>
 
+      {map.usage.sourceTokens > 0 && <Draft key={map.trace} task={map.trace} project={project} />}
+
       <div className="mt-8 divide-y divide-line border-y border-line">
         <Steps task={map.trace} project={project} />
         <Fold title="Exactly what the agent receives">
@@ -304,6 +314,69 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
         </Fold>
       </div>
     </div>
+  );
+}
+
+/** Compares an answer with the pages read, before anyone relies on it. */
+function Draft({ task, project }: { task: string; project: string }) {
+  const [draft, setDraft] = useState("");
+  const [checked, setChecked] = useState<Checked | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function check(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      setChecked(await post<Checked>("/api/research/check", { task, project, draft }));
+    } catch (e) {
+      setChecked(null);
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const from = (id?: string) => checked?.sources.find((s) => s.id === id)?.url;
+  const where = (item: { source?: string; section?: string }) =>
+    from(item.source) && <span className="block text-sm text-soft">{hostOf(from(item.source)!)}{item.section && ` under “${item.section}”`}</span>;
+  return (
+    <section className="mt-8">
+      <h3 className="text-lg font-semibold">Check an answer</h3>
+      <form onSubmit={check} className="mt-2">
+        <label className="block text-soft" htmlFor="draft">Paste an answer to see what it leaves out, compared with the pages above.</label>
+        <textarea id="draft" className="field mt-2 min-h-24 w-full" value={draft} maxLength={8000} required onChange={(e) => { setDraft(e.target.value); setChecked(null); }} />
+        <button className="btn-quiet mt-3" disabled={busy || !draft.trim()}>{busy ? "Checking…" : "Check answer"}</button>
+      </form>
+      <div aria-live="polite">
+        {error && <p role="alert" className="mt-3 text-gap">{error}</p>}
+        {checked?.status === "not_checked" && <p className="mt-3">No page was read, so there is nothing to compare with.</p>}
+        {checked?.status === "checked" && !checked.missing.length && !checked.reread.length && <p className="mt-3">Nothing stood out. This does not prove the answer right.</p>}
+        {!!checked?.missing.length && (
+          <>
+            <h4 className="mt-4 font-semibold text-gap">Fix before using</h4>
+            <ul className="mt-2 space-y-3">
+              {checked.missing.map((m, i) => (
+                <li key={i}>
+                  {m.type === "gap" ? "No page read here says: " : "Another page disagrees: "}
+                  <span className="font-serif break-words">“{m.type === "gap" ? m.claim : m.quote}”</span>
+                  {where(m)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!!checked?.reread.length && (
+          <>
+            <h4 className="mt-4 font-semibold">Not mentioned in the answer. Do any of these change it?</h4>
+            <ul className="mt-2 space-y-3">
+              {checked.reread.map((m, i) => (
+                <li key={i}><span className="font-serif break-words">“{m.quote}”</span>{where(m)}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -391,7 +464,9 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
           ))}
         </dl>
       ) : (
-        <blockquote className="max-w-[68ch] font-serif text-lg leading-relaxed break-words"><mark>{e.quote}</mark></blockquote>
+        <blockquote className="max-w-[68ch] font-serif text-lg leading-relaxed break-words">
+          {e.before && <span className="text-soft">{e.before} </span>}<mark>{e.quote}</mark>{e.after && <span className="text-soft"> {e.after}</span>}
+        </blockquote>
       )}
       <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-soft">
         <span className="min-w-0">

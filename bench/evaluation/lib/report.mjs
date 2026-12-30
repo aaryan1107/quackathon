@@ -38,6 +38,7 @@ export function markdown({ results, pending, revision, source }) {
     `- Elapsed: ${results.reduce((s, r) => s + r.elapsedMs, 0)} ms in total`,
     `- Outbound attempts, as reported by the server: ${sum(results, "outboundAttempts")}`,
     `- Provider credits, as reported by the server: ${sum(results, "providerCredits")}`,
+    `- Ranking, as reported by the server: ${[...new Set(results.map((r) => r.usage?.ranking ?? "unknown"))].join(", ")}`,
     `- Tokens in the returned maps, as reported by the server: ${sum(results, "mapTokens")}`, "",
     "## Cases", "",
     "| Case | Problem | Questions passed | Status | Result |", "| --- | --- | --- | --- | --- |",

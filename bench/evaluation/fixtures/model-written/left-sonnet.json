@@ -1,0 +1,256 @@
+[
+ {
+  "kind": "exception",
+  "question": "How many times can I renew a book I borrowed from Marlow Vale Library?",
+  "pages": [
+   {
+    "url": "https://marlowvalelibrary.example/borrowing/renewals",
+    "title": "Borrowing and Renewals",
+    "content": "# Borrowing and Renewals\n\n## Loan periods\nBooks, audiobooks and magazines are lent for three weeks. DVDs are lent for one week. You may have up to twenty items on your card at once.\n\n## Renewing\nEach book can be renewed up to four times, online, by phone or at the front desk. A title that another member has reserved cannot be renewed. Renewal starts a fresh three-week period from the day you request it.\n\n## Study rooms\nThe two upstairs study rooms can be booked for ninety minutes at a time. Food is not permitted inside, though covered drinks are welcome."
+   }
+  ],
+  "draft": "You can renew a borrowed book as many as four times, and each renewal gives you another three weeks. It can be done online, over the phone or in person.",
+  "expected": "A title that another member has reserved cannot be renewed."
+ },
+ {
+  "kind": "complete",
+  "question": "Can I take my bicycle on the Skerry Sound ferry?",
+  "pages": [
+   {
+    "url": "https://skerrysound.example/travel/bicycles",
+    "title": "Travelling with Bicycles",
+    "content": "# Travelling with Bicycles\n\n## On board\nStandard bicycles travel free on all Skerry Sound sailings and do not need a reservation. Racks are on the lower car deck, and crew will show you where to secure your bike. Electric bicycles are carried too, but their batteries may not be charged on board. Cargo bikes and tandems are not carried on the passenger-only fast boat.\n\n## Boarding\nCyclists should arrive fifteen minutes before departure and board ahead of vehicles. Walk your bike on the ramp, which can be slippery.\n\n## Refreshments\nThe galley serves hot food on crossings leaving before 2 pm."
+   }
+  ],
+  "draft": "Yes, ordinary bikes go free with no booking, and e-bikes are allowed as long as you don't try to charge them during the crossing. If you have a tandem or cargo bike, avoid the passenger-only fast boat because it won't take them.",
+  "expected": ""
+ },
+ {
+  "kind": "conflict",
+  "question": "Are campfires allowed at Hollow Pine Campground in August?",
+  "pages": [
+   {
+    "url": "https://hollowpine.example/camping/fires",
+    "title": "Campfire Guidelines",
+    "content": "# Campfire Guidelines\n\n## Where to burn\nCampfires are permitted year-round in the steel fire rings provided at each numbered site. Never build a fire directly on the ground or move a ring. Keep a bucket of water within reach and drown the embers before sleeping.\n\n## Firewood\nBundles are sold at the camp store from 8 am to 6 pm. Bringing wood from outside the county is prohibited to stop the spread of boring insects.\n\n## Quiet hours\nQuiet hours run from 10 pm to 7 am, and generators must be switched off during that time."
+   },
+   {
+    "url": "https://countyforestry.example/notices/summer-restrictions",
+    "title": "Seasonal Fire Restrictions",
+    "content": "# Seasonal Fire Restrictions\n\n## Summer order\nThe county forestry office issues a standing order for the driest part of the year. From 15 July to 15 September, wood and charcoal fires are banned at all campgrounds in the county, including Hollow Pine, even inside fire rings. Gas stoves with a shut-off valve may still be used on bare gravel or a picnic pad.\n\n## Penalties\nRangers patrol daily and may issue fines or ask campers to leave.\n\n## Road work\nThe north access road is being resurfaced, so expect short delays on weekday mornings."
+   }
+  ],
+  "draft": "Yes, you can have a campfire in August as long as it stays in the steel ring at your site. Keep water nearby and put the embers out fully before bed.",
+  "expected": "From 15 July to 15 September, wood and charcoal fires are banned at all campgrounds in the county, including Hollow Pine, even inside fire rings."
+ },
+ {
+  "kind": "gap",
+  "question": "How do I see the astronomical clock at the Verrin Museum in action?",
+  "pages": [
+   {
+    "url": "https://verrinmuseum.example/collections/astronomical-clock",
+    "title": "The Astronomical Clock",
+    "content": "# The Astronomical Clock\n\n## About the piece\nThe clock stands in the east gallery on the second floor. Its brass dials show the hour, the phase of the moon and the position of the sun against the zodiac. A conservator winds it every Monday before the doors open.\n\n## Demonstrations\nThe mechanical figures are set in motion daily at 11 am and 3 pm. No extra ticket is needed, but the gallery holds only forty people, so arrive a few minutes early.\n\n## Visiting\nThe museum is open Tuesday to Sunday. The cloakroom accepts bags and umbrellas at no charge."
+   }
+  ],
+  "draft": "Go to the east gallery on the second floor at 11 am or 3 pm, when the figures are set moving at no extra cost. The demonstration lasts about twelve minutes, and it's worth arriving early since space is limited.",
+  "expected": "lasts about twelve minutes"
+ },
+ {
+  "kind": "exception",
+  "question": "Is the Cortado Pro espresso machine's pump covered by warranty if it fails after a year?",
+  "pages": [
+   {
+    "url": "https://brevanti.example/support/warranty",
+    "title": "Cortado Pro Warranty",
+    "content": "# Cortado Pro Warranty\n\n## Coverage\nBrevanti covers the boiler, pump and electronics of the Cortado Pro for two years from the date of purchase. Gaskets and shower screens are wear parts and are not included. Keep your receipt, as it is required for any claim.\n\n## Limits\nCoverage applies to household use; machines installed in cafés, offices or other commercial settings are covered for only ninety days. Repairs are carried out at our service centre, and we pay return shipping.\n\n## Care\nDescale every two months, or monthly in hard water areas. Never immerse the machine in water."
+   }
+  ],
+  "draft": "Yes, the pump is covered for two years from when you bought the machine, so a failure after one year should qualify. You'll need your receipt to make the claim.",
+  "expected": "Coverage applies to household use; machines installed in cafés, offices or other commercial settings are covered for only ninety days."
+ },
+ {
+  "kind": "complete",
+  "question": "What time does the Ashgrove recycling depot close on Saturdays?",
+  "pages": [
+   {
+    "url": "https://ashgrove.example/waste/depot",
+    "title": "Recycling Depot",
+    "content": "# Recycling Depot\n\n## Opening times\nThe depot on Kiln Lane is open weekdays from 8 am to 6 pm and on Saturdays from 9 am to 4 pm. It is closed on Sundays and public holidays.\n\n## What we accept\nResidents can drop off cardboard, glass, metals, garden waste and small appliances. Paint and car batteries go to the hazardous bay by the gatehouse.\n\n## Loads and vehicles\nVans and trailers need a free permit, applied for online at least three days ahead. Cars do not need one. Please sort your load before arriving to keep the queue moving."
+   }
+  ],
+  "draft": "On Saturdays the Kiln Lane depot shuts at 4 pm, having opened at 9 in the morning.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Can I transfer my Lantern City Half Marathon entry to a friend?",
+  "pages": [
+   {
+    "url": "https://lanterncityrun.example/entries/transfers",
+    "title": "Entry Transfers",
+    "content": "# Entry Transfers\n\n## How it works\nRegistered runners may pass their place to another adult through the online account page until 1 March. The new runner pays a small administration fee and chooses their own shirt size. Your original entry fee is settled between the two of you.\n\n## Elite and charity places\nTransfers apply to general entries only, so places obtained through a charity partner stay with the named runner. Elite entries are managed by the race director.\n\n## Race day\nBib collection opens at 6 am beside the old corn exchange. Headphones are allowed if one ear stays free."
+   }
+  ],
+  "draft": "Yes, you can move your place to another adult from your online account any time up to 1 March. Your friend pays a small admin fee and picks a shirt size.",
+  "expected": "Transfers apply to general entries only, so places obtained through a charity partner stay with the named runner."
+ },
+ {
+  "kind": "conflict",
+  "question": "Can I keep a dog in my flat at Juniper Court?",
+  "pages": [
+   {
+    "url": "https://junipercourt.example/residents/handbook",
+    "title": "Residents' Handbook",
+    "content": "# Residents' Handbook\n\n## Pets\nResidents at Juniper Court may keep one dog or two cats per flat. Animals must be registered with the building manager within two weeks of moving in, and dogs must be leashed in all shared areas.\n\n## Bins\nGeneral waste is collected on Tuesdays and recycling on Fridays. Bulky items should not be left in the bin store.\n\n## Bikes\nThe basement cage holds thirty bicycles. Ask the manager for a key fob, and label your bike with your flat number so abandoned ones can be identified."
+   },
+   {
+    "url": "https://junipercourt.example/notices/2026-bylaw-update",
+    "title": "Bylaw Update",
+    "content": "# Bylaw Update\n\n## Changes adopted in June\nThe owners' association voted to revise several house rules at its annual meeting. As of 1 September 2026, no new dogs may be brought into any flat at Juniper Court. Dogs already registered before that date may remain for the rest of their lives. The rules on cats are unchanged.\n\n## Lift maintenance\nThe west lift will be out of service for two weeks in January while its motor is replaced.\n\n## Fees\nThe monthly service charge stays at its current level for the coming year."
+   }
+  ],
+  "draft": "Yes, each flat is allowed one dog. Just register it with the building manager within two weeks of moving in and keep it leashed in shared spaces.",
+  "expected": "As of 1 September 2026, no new dogs may be brought into any flat at Juniper Court."
+ },
+ {
+  "kind": "exception",
+  "question": "Can I get a refund if I cancel my Norland Rail saver ticket?",
+  "pages": [
+   {
+    "url": "https://norlandrail.example/tickets/saver-refunds",
+    "title": "Saver Ticket Refunds",
+    "content": "# Saver Ticket Refunds\n\n## Cancelling\nSaver tickets can be cancelled for a full refund, less a handling charge, up to 24 hours before departure. Cancel through the app or at any staffed station.\n\n## Special fares\nTickets bought during a flash sale are non-refundable, although the travel date may still be changed once. Group bookings follow their own terms.\n\n## Luggage\nEach passenger may bring two large bags and one small one. Surfboards and skis travel in the end carriage when space allows.\n\n## Delays\nIf your train arrives more than an hour late, you can claim compensation within 28 days."
+   }
+  ],
+  "draft": "You can, provided you cancel at least 24 hours before the train leaves. You'll get your money back minus a handling charge, either through the app or at a staffed station.",
+  "expected": "Tickets bought during a flash sale are non-refundable, although the travel date may still be changed once."
+ },
+ {
+  "kind": "complete",
+  "question": "Is there a monthly fee on the Harbor Everyday account?",
+  "pages": [
+   {
+    "url": "https://harborcreditunion.example/accounts/everyday",
+    "title": "Everyday Account",
+    "content": "# Everyday Account\n\n## Fees\nThe Everyday account costs 6 dollars a month. The fee is waived in any month when at least 500 dollars is paid in by direct deposit. There is no charge for using our own cash machines.\n\n## Cards\nA debit card arrives within seven business days of opening the account. You can freeze it instantly in the app if it goes missing.\n\n## Branches\nBranches are open weekdays from 9 am to 5 pm, and the Quayside branch also opens on Saturday mornings. Coin counting machines are available to members in every lobby."
+   }
+  ],
+  "draft": "There is a 6 dollar monthly charge, but you won't pay it in months where your direct deposits total 500 dollars or more.",
+  "expected": ""
+ },
+ {
+  "kind": "gap",
+  "question": "Do I need to register a beehive in the borough of Thornleigh?",
+  "pages": [
+   {
+    "url": "https://thornleigh.example/environment/beekeeping",
+    "title": "Keeping Bees",
+    "content": "# Keeping Bees\n\n## Registration\nAnyone keeping honeybees within the borough must register each apiary with the environmental services team. Registration is free and can be completed online. You will be asked for the site address and the number of colonies.\n\n## Siting hives\nPlace entrances away from neighbouring gardens and footpaths, and provide a water source so bees do not visit nearby ponds or pet bowls.\n\n## Swarms\nIf you spot a swarm, contact the local beekeepers' association, whose volunteers will collect it. Please do not spray it with water or insecticide."
+   }
+  ],
+  "draft": "Yes, every apiary in the borough has to be registered with environmental services, which you can do online for free. You need to do it within 30 days of getting your bees, giving the site address and colony count.",
+  "expected": "within 30 days of getting your bees"
+ },
+ {
+  "kind": "exception",
+  "question": "Does the Pellucid API let me export all of my project data?",
+  "pages": [
+   {
+    "url": "https://docs.pellucid.example/api/exports",
+    "title": "Data Exports",
+    "content": "# Data Exports\n\n## Creating an export\nSend a POST request to the exports endpoint with your project ID to receive an archive of all project data, including records, comments and settings. Large projects may take several hours to prepare.\n\n## Attachments\nUploaded files larger than 100 MB are left out of the archive and have to be downloaded one at a time from the files endpoint.\n\n## Download links\nWhen the archive is ready, we email a link that stays valid for seven days. You can request a new export at any point.\n\n## Authentication\nAll requests require a bearer token with the read scope."
+   }
+  ],
+  "draft": "Yes, a POST to the exports endpoint with your project ID builds an archive containing your records, comments and settings. You'll be emailed a download link that works for a week.",
+  "expected": "Uploaded files larger than 100 MB are left out of the archive and have to be downloaded one at a time from the files endpoint."
+ },
+ {
+  "kind": "complete",
+  "question": "Is breakfast included when I stay at the Gull and Lantern Inn?",
+  "pages": [
+   {
+    "url": "https://gullandlantern.example/stay/breakfast",
+    "title": "Breakfast at the Inn",
+    "content": "# Breakfast at the Inn\n\n## The basics\nA cooked breakfast is included with rooms booked directly through our website or by phone. Guests who book through third-party travel sites can add it at the desk for 12 pounds per person. It is served from 7.30 to 10 in the harbour room.\n\n## Our suppliers\nEggs come from a farm two miles up the road, and the bread is baked in the village.\n\n## Parking\nWe have eight spaces behind the inn."
+   },
+   {
+    "url": "https://coastaltrips.example/listings/gull-and-lantern",
+    "title": "Gull and Lantern Listing",
+    "content": "# Gull and Lantern Listing\n\n## Overview\nA nine-room inn overlooking the harbour, popular with walkers on the coast path. All room rates include a full breakfast. Several rooms have window seats facing the water.\n\n## Getting there\nThe number 14 bus stops at the foot of the hill, a short walk away. Drivers should note that the lanes are narrow and that satellite navigation often suggests a route unsuitable for wide vehicles.\n\n## Nearby\nThe lifeboat station offers free tours on Sunday afternoons, and the tidal pool is five minutes on foot."
+   }
+  ],
+  "draft": "It depends how you book: the inn says breakfast comes with direct bookings, while third-party bookers pay 12 pounds each. One travel listing claims every rate includes it, so confirm before arriving if you booked through another site.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Can I park on Weaver Street overnight with a resident permit?",
+  "pages": [
+   {
+    "url": "https://eastfold.example/parking/resident-permits",
+    "title": "Resident Parking Permits",
+    "content": "# Resident Parking Permits\n\n## What a permit allows\nHolders of a Zone C permit may park on Weaver Street, Dyer Row and Fuller Close at any hour, including overnight. One permit covers one registered vehicle.\n\n## Street cleaning\nOn the first Wednesday of each month, all vehicles must be off Weaver Street between midnight and 6 am so that the sweepers can work. Vehicles left there may be ticketed.\n\n## Renewals\nPermits last twelve months. We send a reminder three weeks before yours expires.\n\n## Visitors\nResidents can buy day vouchers for guests from the council website."
+   }
+  ],
+  "draft": "Yes, a Zone C resident permit lets you leave your registered car on Weaver Street at any time, overnight included.",
+  "expected": "On the first Wednesday of each month, all vehicles must be off Weaver Street between midnight and 6 am so that the sweepers can work."
+ },
+ {
+  "kind": "conflict",
+  "question": "If I arrive late to a show at the Orpheum Studio, will I be let in?",
+  "pages": [
+   {
+    "url": "https://orpheumstudio.example/visit/faq",
+    "title": "Visitor Questions",
+    "content": "# Visitor Questions\n\n## Latecomers\nIf you arrive after the performance has started, our ushers will seat you at the first suitable pause. Please wait in the foyer, where the show is relayed on a screen.\n\n## Tickets\nTickets can be exchanged for another date up to two days before the performance. Printed and phone tickets are both accepted.\n\n## Access\nThere is step-free entry from Cooper Alley and a hearing loop in the auditorium. Tell the box office if you need a companion seat, which is provided free."
+   },
+   {
+    "url": "https://orpheumstudio.example/whats-on/the-glass-orchard",
+    "title": "The Glass Orchard",
+    "content": "# The Glass Orchard\n\n## The production\nA new two-hander about sisters who inherit a failing fruit farm, staged in the round with the audience on all four sides. It runs for 85 minutes without an interval. Because the actors use every aisle, latecomers will not be admitted at any point during this production.\n\n## Content notes\nThe play includes discussion of bereavement and one brief blackout.\n\n## Talkback\nThe director and cast stay for questions after the Thursday evening performance, and all ticket holders are welcome."
+   }
+  ],
+  "draft": "You should still get in: wait in the foyer, where you can watch on a screen, and an usher will take you to a seat at a suitable break.",
+  "expected": "Because the actors use every aisle, latecomers will not be admitted at any point during this production."
+ },
+ {
+  "kind": "gap",
+  "question": "How do I get a plot at the Fennel Road community garden?",
+  "pages": [
+   {
+    "url": "https://fennelroadgarden.example/join",
+    "title": "Joining the Garden",
+    "content": "# Joining the Garden\n\n## Getting a plot\nFill in the form at the shed or online to be added to the waiting list. Plots are offered in the order people applied. The yearly fee is 35 dollars and is payable once you accept a plot.\n\n## Expectations\nGardeners tend their own bed and help at two work days each season. Only organic pest control is allowed.\n\n## Shared resources\nTools, hoses and a wheelbarrow are kept in the shed. The compost bays take vegetable scraps and leaves, but no meat or dairy."
+   }
+  ],
+  "draft": "Add your name to the waiting list using the form online or at the shed, and plots are offered in order of application. The wait is usually around eight months, and the 35 dollar annual fee is due only when you accept.",
+  "expected": "The wait is usually around eight months"
+ },
+ {
+  "kind": "exception",
+  "question": "Will Kestrel Vet Clinic refill my cat's thyroid medication without an appointment?",
+  "pages": [
+   {
+    "url": "https://kestrelvet.example/pharmacy/refills",
+    "title": "Prescription Refills",
+    "content": "# Prescription Refills\n\n## Requesting a refill\nFor long-term medicines such as thyroid, heart and arthritis treatments, you can request a refill by phone or through our client portal without booking a visit. Allow two working days for preparation.\n\n## Check-ups\nThis applies only while your pet has been examined by one of our vets within the past twelve months. After that, we will ask you to book before dispensing more.\n\n## Collection\nPick up from reception during opening hours. We can post some items for a small charge.\n\n## Out of hours\nEmergencies are handled by the Northside animal hospital."
+   }
+  ],
+  "draft": "Yes, thyroid medicine counts as a long-term treatment, so you can ask for a refill by phone or in the client portal without a visit. Give them two working days to get it ready.",
+  "expected": "This applies only while your pet has been examined by one of our vets within the past twelve months."
+ },
+ {
+  "kind": "complete",
+  "question": "Can my eight-year-old swim in the lap pool at Beacon Leisure Centre?",
+  "pages": [
+   {
+    "url": "https://beaconleisure.example/swimming/children",
+    "title": "Children's Swimming",
+    "content": "# Children's Swimming\n\n## Lap pool\nChildren aged eight and over may use the lap pool during public sessions. Those under twelve must first pass a 25 metre swim check with a lifeguard, and an adult must remain in the building. The check takes a few minutes and can be done at the start of any session.\n\n## Teaching pool\nThe shallow teaching pool is open to all ages with an adult in the water.\n\n## Lockers\nLockers take a one pound coin, which is returned. Glass bottles are not allowed in the changing rooms."
+   }
+  ],
+  "draft": "Yes, at eight they can swim there in public sessions once they've shown a lifeguard they can manage 25 metres. An adult also needs to stay in the building.",
+  "expected": ""
+ }
+]

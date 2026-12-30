@@ -1,0 +1,9 @@
+{
+  "revision": "near-miss-r1",
+  "frozenOn": "2026-12-30",
+  "note": "Written without seeing Aaryan's near-miss questions, and frozen before the engine was run on them.",
+  "sha256": {
+    "requests.json": "5d7791ac01fa055d878c9d16f1044975c2b8d511d3c7e5409faf8b922026613b",
+    "keys.json": "7e442f4cec94ea4f4661b802de5c89880b11c8f5b4ee65d5d9b03b277541277b"
+  }
+}

@@ -325,3 +325,24 @@ export function sanitizeMarkdown(md: string): { text: string; report: HiddenRepo
   text += md.slice(at);
   return { text: stripInvisible(text), report };
 }
+
+/** Tags that need no closing tag, so leaving them open does not nest anything. */
+const NEVER_NESTS = new Set("area base br col embed hr img input link meta param source track wbr p li td tr th dt dd option optgroup thead tbody tfoot colgroup rt rp".split(" "));
+const MAX_DEPTH = 1500;
+const MAX_TAGS = 100_000;
+
+/**
+ * A page built to exhaust the parser: thousands of tags inside each other, or far more tags than any real page.
+ * Parsing takes time that grows with the square of either, and nothing can interrupt it. Checked in one pass.
+ */
+export function tooComplex(html: string): boolean {
+  let [depth, tags, end] = [0, 0, -1];
+  for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)/gi)) {
+    if (++tags > MAX_TAGS * 2) return true; // opening and closing
+    if (end !== Infinity && end < m.index) end = html.indexOf(">", m.index) === -1 ? Infinity : html.indexOf(">", m.index);
+    if (NEVER_NESTS.has(m[2].toLowerCase()) || (end !== Infinity && html[end - 1] === "/")) continue;
+    if (m[1]) depth = Math.max(0, depth - 1);
+    else if (++depth > MAX_DEPTH) return true;
+  }
+  return false;
+}

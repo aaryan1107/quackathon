@@ -89,6 +89,7 @@ test("each corruption of the sample fails for its own reason", () => {
   const id = "c01-handoff-sample";
   expect(id, (b) => { b.evidence[0].quote = "The free plan includes exports."; }, ["quote_not_in_source", "required_passage_missing"]);
   expect(id, (b) => { b.evidence[0].quote = "include exports."; }, ["required_passage_missing"]);
+  expect(id, (b) => { b.evidence[0].after = "Exports are free."; }, ["quote_not_in_source", "required_passage_missing"]);
   expect(id, (b) => { b.evidence[0].snapshot = "s9"; }, ["broken_source_id", "required_passage_missing"]);
   expect(id, (b) => { b.questions[0].candidates = ["e9"]; }, ["broken_evidence_id", "required_passage_missing"]);
   expect(id, (b) => { b.sources[0].url = "https://example.org/other"; }, ["required_passage_missing", "unknown_source_url"]);

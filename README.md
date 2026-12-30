@@ -1,38 +1,61 @@
 # QuackLens
 
-A search engine for agents. Retrieve the relevant passage, open its source and show what remains unknown.
+QuackLens reads pages so an agent does not have to. It returns the exact sentences for each question, and says what it could not confirm.
 
-**[Tirth and returning agents, start with the handoff](HANDOFF.md)** · [Shared Notion logs](https://app.notion.com/p/44614ca4c1a681b3bc7ad784e6b90eba) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md)
+On 14 real articles with 112 human-written questions, Sonnet 5.6 answered 98 to 99 correctly from QuackLens and 98 to 101 from the whole article, using 73% fewer source tokens. [Method and limits](bench/real/README.md)
 
-## Run the current baseline
+[Submission text and demo](docs/SUBMISSION.md) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Tests](bench/evaluation/README.md) · [Team handoff](HANDOFF.md)
 
-Use Node 24 and npm. From the repository root, run these checks without a provider key.
+## Try it
+
+Use npm and Node 24 or later. It was tested on Node 26.13.
 
 ```sh
 npm ci
-npm test
-node --import tsx bench/resilience.ts
-npx tsc --noEmit
-npm run build
-```
-
-For live search, copy .env.example to .env if absent and set PRODUCK_API_KEY locally. Live calls may consume credits.
-
-```sh
 cp -n .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173 and search for GitHub REST API rate limits. Select a result to inspect its outline and open a passage to compare the quote with its source. The local API listens on 127.0.0.1:3001.
+Open http://localhost:5173 and choose **Two pasted sources, offline**. It needs no key. Live search needs `PRODUCK_API_KEY` in `.env` and may use credits.
 
-| Endpoint | Current role |
-|---|---|
-| POST /api/find | Rank results with optional specialist discovery |
-| POST /api/inspect | Return an outline, warnings and slice identifiers |
-| POST /api/open | Open a selected section, table or available media context |
-| POST /api/watch | Compare supplied snapshots |
-| GET /api/health | Check service status |
+## Use it from an agent
 
-The integrated baseline uses React, Vite, Express and TypeScript. The next milestone is POST /api/research with a compact Evidence Map. Its contract is in the handoff. The application and independent evaluator ship on separate branches.
+Start the server, then add the MCP server to Claude Code from this folder:
 
-See [benchmark instructions](bench/README.md) before using npm run bench. Fresh clones do not include private recordings. QUACK_CACHE_MODE=replay prevents live calls on cache misses. Local disk replay is separate from a saved Produck workflow. See [Produck integration notes](PRODUCK_HANDOFF.md) for provider details.
+```sh
+npm run dev:server
+claude mcp add --scope user quacklens -- "$PWD/node_modules/.bin/tsx" "$PWD/server/mcp.ts"
+```
+
+| MCP tool | HTTP | What it does |
+| --- | --- | --- |
+| `research` | POST /api/research | Finds the passages for up to eight questions, within a budget |
+| `check_answer` | POST /api/research/check | Compares a draft answer with the pages read (experimental) |
+| `open_evidence` | POST /api/research/open | Opens the section around a quote |
+| `find`, `inspect`, `open` | POST /api/find, /api/inspect, /api/open | Work with one search or page |
+
+```json
+{"query": "Free plan export policy", "questions": ["Can Free export?"], "inputs": [{"kind": "url", "url": "https://example.org/plans"}], "budget": {"maxCalls": 2}}
+```
+
+In the result:
+
+- `candidates` state the kind of fact asked for. They still need reading.
+- `near` passages are related but unconfirmed. One may answer in other words.
+- `before` and `after` are the neighbouring sentences.
+- `gaps` say what is missing, and whether the page was read to the end.
+
+`budget.maxCalls: 0` makes no outside call. If [Ollama](https://ollama.com) runs locally with `nomic-embed-text`, passages are also ranked by meaning.
+
+## Check the code
+
+```sh
+npm test
+npx tsc --noEmit
+npm run build
+node --import tsx bench/resilience.ts
+node --test bench/evaluation/test/*.test.mjs
+node bench/evaluation/failures.mjs
+```
+
+See [Produck integration notes](PRODUCK_HANDOFF.md) for provider details and [bench/README.md](bench/README.md) for the earlier slice benchmark.

@@ -112,6 +112,7 @@ const WALLS = new Set(["login_wall"]);
 function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string): Doc {
   const page = parsePage(raw);
   if (page.warnings.some((w) => WALLS.has(w.code))) throw new ReadError("access_restricted");
+  if (page.warnings.some((w) => w.code === "too_complex")) throw new ReadError("too_complex");
   if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
     throw new ReadError("empty_page");
   if (isErrorPage(page.slices.filter((s) => !s.chrome).map((s) => s.text).join("\n"))) throw new ReadError("error_page");

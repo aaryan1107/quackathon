@@ -98,7 +98,7 @@ function scoreQuestion(key, body, sourceText) {
     else {
       const known = Object.keys(sourceText).find((url) => sameUrl(url, source.url));
       if (!known) fail("unknown_source_url", source.url);
-      else if (!quoteIsVerbatim(evidence.quote, sourceText[known])) fail("quote_not_in_source", evidence.quote.slice(0, 160));
+      else if (![evidence.quote, evidence.before, evidence.after].every((t) => t === undefined || quoteIsVerbatim(t, sourceText[known]))) fail("quote_not_in_source", evidence.quote.slice(0, 160));
       else {
         result.citations.valid++;
         return { ...evidence, url: source.url, valid: true };

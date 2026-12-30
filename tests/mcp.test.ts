@@ -22,7 +22,7 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
       }),
     );
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["find", "inspect", "open", "open_evidence", "research"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["check_answer", "find", "inspect", "open", "open_evidence", "research"]);
     assert(!JSON.stringify(tools).includes('"project"'));
     const call = async (name: string, args: Record<string, unknown>) => {
       const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
@@ -37,6 +37,8 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
     const opened = await call("open_evidence", { task: map.data.trace, id: "e1" });
     assert(opened.data.content.includes("does not include exports"));
     assert.equal((await call("open_evidence", { task: map.data.trace, id: "e9" })).isError, true);
+    const checked = await call("check_answer", { task: map.data.trace, draft: "Free allows 30 exports per month." });
+    assert.deepEqual(checked.data.missing.map((m: any) => m.type), ["gap"]);
   } finally {
     await client.close();
     server.close();

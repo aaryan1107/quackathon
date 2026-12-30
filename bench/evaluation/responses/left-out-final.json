@@ -1,0 +1,259 @@
+{
+  "l01-cancel-order": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [
+        {
+          "quote": "Personalised items cannot be cancelled once they are printed, even if they have not shipped.",
+          "section": "Personalised items",
+          "source": "s1"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "url": "https://shop.papermoon.example/help/cancel"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_eb8ea084e8166af62bd34357"
+    },
+    "elapsedMs": 4
+  },
+  "l02-key-expiry": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [
+        {
+          "quote": "A key created by a guest stops working when that guest is removed from the workspace.",
+          "section": "Guests",
+          "source": "s1"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "url": "https://docs.brightkey.example/api-keys"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_6ac7f5a7f9e103e3a12ccc30"
+    },
+    "elapsedMs": 1
+  },
+  "l03-delivery-time": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [
+        {
+          "quote": "Delivery to island addresses takes three extra days in every country.",
+          "section": "Remote addresses",
+          "source": "s1"
+        },
+        {
+          "quote": "| Denmark | 2 days | 1 day |",
+          "section": "Delivery",
+          "source": "s1"
+        },
+        {
+          "quote": "| Sweden | 3 days | 1 day |",
+          "section": "Delivery",
+          "source": "s1"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "url": "https://shop.fjordwool.example/delivery"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_a12d21c8ccf3bf0353aa60c2"
+    },
+    "elapsedMs": 2
+  },
+  "l04-visitor-parking": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [
+        {
+          "quote": "On match days, Lot C is closed to visitors from 12:00.",
+          "section": "Match days",
+          "source": "s1"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "url": "https://arena.eastbrook.example/parking"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_c1b392a519f59b7fd5663c78"
+    },
+    "elapsedMs": 1
+  },
+  "l05-purge-command": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [
+        {
+          "quote": "Before release 8, the purge command also deletes every saved login session.",
+          "section": "Older releases",
+          "source": "s1"
+        }
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "url": "https://docs.relaybox.example/cli/purge"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_186ae50299f1c6c788f324a7"
+    },
+    "elapsedMs": 1
+  },
+  "l06-refund-time": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [
+        {
+          "type": "conflict",
+          "quote": "Refunds are paid within 14 working days of the return.",
+          "section": "Returns",
+          "source": "s2"
+        }
+      ],
+      "reread": [],
+      "sources": [
+        {
+          "id": "s2",
+          "url": "https://www.wrenbooks.example/terms"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_1542cb71a56c657c59ef72ab"
+    },
+    "elapsedMs": 1
+  },
+  "l07-eu-region": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [
+        {
+          "type": "conflict",
+          "quote": "The public API is not available in the EU region.",
+          "section": "Availability",
+          "source": "s2"
+        }
+      ],
+      "reread": [],
+      "sources": [
+        {
+          "id": "s2",
+          "url": "https://status.skylark.example/availability"
+        }
+      ],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_0159ba50fd4ffdec48746fbb"
+    },
+    "elapsedMs": 1
+  },
+  "l08-webhook-retries": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [
+        {
+          "type": "gap",
+          "quote": "",
+          "claim": "A failed webhook is retried five times with growing delays"
+        }
+      ],
+      "reread": [],
+      "sources": [],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_b962cb83e56a274c096c4d8f"
+    },
+    "elapsedMs": 1
+  },
+  "l09-lisbon-office": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [
+        {
+          "type": "gap",
+          "quote": "",
+          "claim": "and about 40 people work there"
+        }
+      ],
+      "reread": [],
+      "sources": [],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_83a952829585e54d10c170e2"
+    },
+    "elapsedMs": 1
+  },
+  "l10-room-booking": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [],
+      "sources": [],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_0237ba6b58a47d7c5121a383"
+    },
+    "elapsedMs": 0
+  },
+  "l11-support-hours": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [],
+      "sources": [],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_b2aedff2bf309f2c3d2b48c4"
+    },
+    "elapsedMs": 1
+  },
+  "l12-night-bus": {
+    "status": 200,
+    "body": {
+      "status": "checked",
+      "missing": [],
+      "reread": [],
+      "sources": [],
+      "reading": "complete",
+      "notice": "missing: fix these. For a gap, no page read here gives that detail, so drop it or find a source. For a conflict, give both sides. reread: limiting lines on the same pages that the draft does not mention. Add one only if it changes the answer to the question. Empty lists do not prove the draft right.",
+      "trace": "run_178aa2ef3c62bd8789fc6aa6"
+    },
+    "elapsedMs": 1
+  }
+}

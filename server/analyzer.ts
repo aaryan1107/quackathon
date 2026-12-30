@@ -7,7 +7,7 @@ export interface WarningItem {
     | "prompt_injection"
     | "hidden_text"
     | "login_wall"
-    | "blank_shell"
+    | "blank_shell"| "too_complex"
     | "http_error"
     | "empty_page"
     | "partial_page"

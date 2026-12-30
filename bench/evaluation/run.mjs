@@ -10,17 +10,19 @@ const HELP = `Usage: node bench/evaluation/run.mjs (--url <endpoint> | --respons
 
   --url <endpoint>     Local server, such as http://127.0.0.1:3001/api/research
   --responses <file>   Score saved responses, with no server
+  --set <name>         core (default) or near-miss
   --case <id>          One case only. Repeatable
   --out <file>         Write the Markdown scorecard here as well
   --save <file>        Save raw responses, to score again later
   --timeout <ms>       Per request. Default 35000
+  --local-model        Ask the server to rank with its local embedding model as well
 
 Exit codes: 0 all passed, 1 something failed, 2 could not run`;
 
 try {
   const { values } = parseArgs({ options: {
-    url: { type: "string" }, responses: { type: "string" }, case: { type: "string", multiple: true },
-    out: { type: "string" }, save: { type: "string" }, timeout: { type: "string", default: "35000" }, help: { type: "boolean" },
+    url: { type: "string" }, responses: { type: "string" }, case: { type: "string", multiple: true }, set: { type: "string", default: "core" },
+    out: { type: "string" }, save: { type: "string" }, timeout: { type: "string", default: "35000" }, help: { type: "boolean" }, "local-model": { type: "boolean" },
   } });
   if (values.help) {
     console.log(HELP);
@@ -31,13 +33,14 @@ try {
   if (!Number.isInteger(timeout) || timeout < 1) throw new Error("--timeout needs a whole number of milliseconds");
   if (values.url) assertLocal(values.url);
 
-  const { cases, keys, pending, revision } = loadFixtures();
+  if (["left-out", "failures"].includes(values.set)) throw new Error(`Use bench/evaluation/${values.set}.mjs for that set.`);
+  const { cases, keys, pending, revision } = loadFixtures(values.set);
   const unknown = (values.case ?? []).filter((id) => !cases.some((c) => c.id === id));
   if (unknown.length) throw new Error(`Unknown case ${unknown.join(", ")}. Cases: ${cases.map((c) => c.id).join(", ")}`);
   const selected = values.case ? cases.filter((c) => values.case.includes(c.id)) : cases;
 
   const saved = values.responses ? JSON.parse(readFileSync(values.responses, "utf8")) : {};
-  if (values.url) for (const testCase of selected) saved[testCase.id] = await runCase(values.url, testCase, timeout);
+  if (values.url) for (const testCase of selected) saved[testCase.id] = await runCase(values.url, testCase, timeout, values["local-model"] ? { localModel: true } : {});
   if (values.save) writeFileSync(values.save, JSON.stringify(saved, null, 2) + "\n");
 
   const results = selected.map((c) => scoreCase(c, keys[c.id], saved[c.id]));

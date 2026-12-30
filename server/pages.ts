@@ -9,7 +9,7 @@ import {
 } from "./analyzer.js";
 import { scrapeBody } from "./produck.js";
 import { cachedCall, DIRECT } from "./cache.js";
-import { sanitizeHtml, sanitizeMarkdown, type HiddenReport } from "./sanitize.js";
+import { sanitizeHtml, sanitizeMarkdown, tooComplex, type HiddenReport } from "./sanitize.js";
 import { countTokens, sliceHtml, sliceMarkdown, type Slice } from "./slices.js";
 
 export interface RawPage {
@@ -98,7 +98,8 @@ function hiddenWarning(hidden: HiddenReport): WarningItem[] {
 /** Pure: no network, so planted benchmark pages take the same path as real ones. */
 export function parsePage(raw: RawPage): Page {
   const status = raw.status ?? 200;
-  const html = raw.html ?? "";
+  const refused = !!raw.html && tooComplex(raw.html);
+  const html = refused ? "" : (raw.html ?? "");
   let format: Page["format"] = "html";
   const $ = cheerio.load(html);
   let hidden = sanitizeHtml($);
@@ -131,6 +132,8 @@ export function parsePage(raw: RawPage): Page {
   if (wall) warnings.push(wall);
   else if (status >= 400)
     warnings.push({ code: "http_error", severity: "high", message: `The site answered HTTP ${status}.` });
+  else if (refused && !slices.length)
+    warnings.push({ code: "too_complex", severity: "high", message: "The page has far more nested tags than a normal page, so it was not read." });
   else if (!slices.length)
     warnings.push({
       code: "empty_page",
