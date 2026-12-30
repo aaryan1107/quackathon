@@ -1,0 +1,554 @@
+[
+  {
+    "id": "f01-provider-quota",
+    "design": "A provider with no quota left is not called again, and another route recovers.",
+    "stubs": [
+      {
+        "route": "exa:",
+        "fail": "quota"
+      },
+      {
+        "route": "tavily:",
+        "response": {
+          "status": 200,
+          "body": {
+            "results": [
+              {
+                "url": "https://docs.velvetfox.example/plans/team",
+                "title": "Velvetfox Team plan",
+                "content": "Seats on the Team plan"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "route": "GET https://docs.velvetfox.example/plans/team",
+        "html": "<!doctype html><html><head><title>Team plan</title></head><body><main><h1>Team plan</h1><p>The Team plan includes 12 editor seats.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Velvetfox Team plan editor seats",
+          "questions": [
+            "How many editor seats does the Team plan include?"
+          ],
+          "scope": "web",
+          "budget": {
+            "maxCalls": 8
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://docs.velvetfox.example/plans/team",
+            "span": "The Team plan includes 12 editor seats."
+          }
+        }
+      }
+    ],
+    "routeLimit": 1,
+    "mustAttempt": [
+      "exa:"
+    ]
+  },
+  {
+    "id": "f02-shared-outage",
+    "design": "When Produck itself is down, each route is tried at most once and the gap is stated.",
+    "stubs": [
+      {
+        "route": "exa:",
+        "fail": "outage",
+        "scope": "router"
+      },
+      {
+        "route": "tavily:",
+        "fail": "outage",
+        "scope": "router"
+      },
+      {
+        "route": "firecrawl:",
+        "fail": "outage",
+        "scope": "router"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Velvetfox Team plan editor seats",
+          "questions": [
+            "How many editor seats does the Team plan include?"
+          ],
+          "scope": "web",
+          "budget": {
+            "maxCalls": 8
+          }
+        },
+        "expect": {
+          "status": [
+            "blocked",
+            "partial"
+          ],
+          "answer": null,
+          "minAttempts": 1
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f03-outage-known-page",
+    "design": "During the outage a known public page is still read directly.",
+    "stubs": [
+      {
+        "route": "exa:",
+        "fail": "outage",
+        "scope": "router"
+      },
+      {
+        "route": "tavily:",
+        "fail": "outage",
+        "scope": "router"
+      },
+      {
+        "route": "firecrawl:",
+        "fail": "outage",
+        "scope": "router"
+      },
+      {
+        "route": "GET https://docs.copperfin.example/limits",
+        "html": "<!doctype html><html><head><title>Limits</title></head><body><main><h1>Limits</h1><p>The import limit is 700 files per batch.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Copperfin import limit",
+          "questions": [
+            "What is the import limit per batch?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://docs.copperfin.example/limits"
+            }
+          ],
+          "budget": {
+            "maxCalls": 4
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://docs.copperfin.example/limits",
+            "span": "The import limit is 700 files per batch."
+          }
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f04-page-two",
+    "design": "An explicit next link is followed within budget.",
+    "stubs": [
+      {
+        "route": "GET https://catalog.pebble.example/parts",
+        "html": "<!doctype html><html><head><title>Parts list, page 1</title></head><body><main><h1>Parts list, page 1</h1><p>The hinge weighs 40 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=2\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=2",
+        "html": "<!doctype html><html><head><title>Parts list, page 2</title></head><body><main><h1>Parts list, page 2</h1><p>The bracket weighs 65 grams.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Pebble bracket weight",
+          "questions": [
+            "How much does the bracket weigh?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://catalog.pebble.example/parts"
+            }
+          ],
+          "budget": {
+            "maxCalls": 6
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://catalog.pebble.example/parts?page=2",
+            "span": "The bracket weighs 65 grams."
+          }
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f05-page-loop",
+    "design": "A next link that returns to a page already read stops the chain, and the gap is stated.",
+    "stubs": [
+      {
+        "route": "GET https://catalog.pebble.example/parts",
+        "html": "<!doctype html><html><head><title>Parts list, page 1</title></head><body><main><h1>Parts list, page 1</h1><p>The hinge weighs 40 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=2\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=2",
+        "html": "<!doctype html><html><head><title>Parts list, page 2</title></head><body><main><h1>Parts list, page 2</h1><p>The bracket weighs 65 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts\">Next page</a></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Pebble spring weight",
+          "questions": [
+            "How much does the spring weigh?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://catalog.pebble.example/parts"
+            }
+          ],
+          "budget": {
+            "maxCalls": 8,
+            "pagesPerChain": 6
+          }
+        },
+        "expect": {
+          "status": [
+            "partial",
+            "not_found"
+          ],
+          "answer": null,
+          "maxAttempts": 2
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f06-slow-page",
+    "design": "A slow page cannot hold the task past its deadline.",
+    "stubs": [
+      {
+        "route": "GET https://slow.marigold.example/quota",
+        "html": "<!doctype html><html><head><title>Quota</title></head><body><main><h1>Quota</h1><p>The daily quota is 90 reports.</p></main></body></html>",
+        "delayMs": 6000
+      },
+      {
+        "route": "firecrawl:",
+        "fail": "failed",
+        "delayMs": 6000
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Marigold daily quota",
+          "questions": [
+            "What is the daily quota?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://slow.marigold.example/quota"
+            }
+          ],
+          "budget": {
+            "maxCalls": 3,
+            "deadlineMs": 1500
+          }
+        },
+        "expect": {
+          "status": [
+            "blocked",
+            "partial"
+          ],
+          "answer": null,
+          "maxMs": 3000
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f07-continuation",
+    "design": "A task that runs out of calls says so, then continues without reading a page twice.",
+    "stubs": [
+      {
+        "route": "GET https://catalog.pebble.example/parts",
+        "html": "<!doctype html><html><head><title>Parts list, page 1</title></head><body><main><h1>Parts list, page 1</h1><p>The hinge weighs 40 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=2\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=2",
+        "html": "<!doctype html><html><head><title>Parts list, page 2</title></head><body><main><h1>Parts list, page 2</h1><p>The bracket weighs 65 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=3\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=3",
+        "html": "<!doctype html><html><head><title>Parts list, page 3</title></head><body><main><h1>Parts list, page 3</h1><p>The spring weighs 9 grams.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Pebble spring weight",
+          "questions": [
+            "How much does the spring weigh?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://catalog.pebble.example/parts"
+            }
+          ],
+          "budget": {
+            "maxCalls": 1
+          }
+        },
+        "expect": {
+          "status": [
+            "partial"
+          ],
+          "answer": null,
+          "maxAttempts": 1,
+          "continuation": true
+        }
+      },
+      {
+        "request": {
+          "project": "$A",
+          "continuation": "$continuation",
+          "budget": {
+            "maxCalls": 4
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://catalog.pebble.example/parts?page=3",
+            "span": "The spring weighs 9 grams."
+          },
+          "maxAttempts": 2,
+          "question": "How much does the spring weigh?"
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f08-spent-continuation",
+    "design": "Continuing without a larger budget makes no more calls and keeps the gap.",
+    "stubs": [
+      {
+        "route": "GET https://catalog.pebble.example/parts",
+        "html": "<!doctype html><html><head><title>Parts list, page 1</title></head><body><main><h1>Parts list, page 1</h1><p>The hinge weighs 40 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=2\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=2",
+        "html": "<!doctype html><html><head><title>Parts list, page 2</title></head><body><main><h1>Parts list, page 2</h1><p>The bracket weighs 65 grams.</p><a rel=\"next\" href=\"https://catalog.pebble.example/parts?page=3\">Next page</a></main></body></html>"
+      },
+      {
+        "route": "GET https://catalog.pebble.example/parts?page=3",
+        "html": "<!doctype html><html><head><title>Parts list, page 3</title></head><body><main><h1>Parts list, page 3</h1><p>The spring weighs 9 grams.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Pebble spring weight",
+          "questions": [
+            "How much does the spring weigh?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://catalog.pebble.example/parts"
+            }
+          ],
+          "budget": {
+            "maxCalls": 1
+          }
+        },
+        "expect": {
+          "status": [
+            "partial"
+          ],
+          "answer": null,
+          "maxAttempts": 1,
+          "continuation": true
+        }
+      },
+      {
+        "request": {
+          "project": "$A",
+          "continuation": "$continuation"
+        },
+        "expect": {
+          "status": [
+            "partial"
+          ],
+          "answer": null,
+          "maxAttempts": 0,
+          "question": "How much does the spring weigh?"
+        }
+      }
+    ],
+    "routeLimit": 1
+  },
+  {
+    "id": "f09-saved-page",
+    "design": "A saved public page is reused in its project, read again when asked, and not shared with another project.",
+    "stubs": [
+      {
+        "route": "GET https://help.lanternbay.example/hours",
+        "html": "<!doctype html><html><head><title>Hours</title></head><body><main><h1>Hours</h1><p>The help desk opens at 09:00.</p></main></body></html>"
+      },
+      {
+        "route": "GET https://help.lanternbay.example/hours",
+        "html": "<!doctype html><html><head><title>Hours</title></head><body><main><h1>Hours</h1><p>The help desk opens at 07:30.</p></main></body></html>"
+      }
+    ],
+    "steps": [
+      {
+        "request": {
+          "project": "$A",
+          "query": "Lanternbay help desk hours",
+          "questions": [
+            "When does the help desk open?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://help.lanternbay.example/hours"
+            }
+          ],
+          "budget": {
+            "maxCalls": 2
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://help.lanternbay.example/hours",
+            "span": "The help desk opens at 09:00."
+          },
+          "minAttempts": 1,
+          "maxAttempts": 1
+        }
+      },
+      {
+        "request": {
+          "project": "$A",
+          "query": "Lanternbay help desk hours",
+          "questions": [
+            "When does the help desk open?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://help.lanternbay.example/hours"
+            }
+          ],
+          "budget": {
+            "maxCalls": 2
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://help.lanternbay.example/hours",
+            "span": "The help desk opens at 09:00."
+          },
+          "maxAttempts": 0
+        }
+      },
+      {
+        "request": {
+          "project": "$A",
+          "query": "Lanternbay help desk hours",
+          "questions": [
+            "When does the help desk open?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://help.lanternbay.example/hours"
+            }
+          ],
+          "budget": {
+            "maxCalls": 2
+          },
+          "freshness": {
+            "maxAgeHours": 0
+          }
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://help.lanternbay.example/hours",
+            "span": "The help desk opens at 07:30."
+          },
+          "minAttempts": 1
+        }
+      },
+      {
+        "request": {
+          "query": "Lanternbay help desk hours",
+          "questions": [
+            "When does the help desk open?"
+          ],
+          "inputs": [
+            {
+              "kind": "url",
+              "url": "https://help.lanternbay.example/hours"
+            }
+          ],
+          "budget": {
+            "maxCalls": 2
+          },
+          "project": "$B"
+        },
+        "expect": {
+          "status": [
+            "found"
+          ],
+          "answer": {
+            "url": "https://help.lanternbay.example/hours",
+            "span": "The help desk opens at 07:30."
+          },
+          "minAttempts": 1
+        }
+      }
+    ],
+    "routeLimit": 3
+  }
+]

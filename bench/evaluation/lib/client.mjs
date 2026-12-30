@@ -6,12 +6,12 @@ export function assertLocal(endpoint) {
     throw new Error(`Refusing ${endpoint}. The evaluator only calls a server on this machine.`);
 }
 
-/** "$A" becomes a fresh project name, the same one throughout a case. Nothing from the key is sent. */
+/** "$A" becomes a fresh project name, the same one throughout a case. Other names are kept. Nothing from the key is sent. */
 export function payloads(testCase, budget = {}) {
   const names = {};
   return testCase.steps.map((step) => ({
     ...step,
-    ...(step.project ? { project: (names[step.project] ??= `eval-${randomUUID()}`) } : {}),
+    ...(step.project?.startsWith("$") ? { project: (names[step.project] ??= `eval-${randomUUID()}`) } : {}),
     budget: { ...step.budget, ...budget },
   }));
 }

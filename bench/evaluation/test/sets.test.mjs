@@ -43,6 +43,7 @@ test("the local model option changes only the budget", () => {
   const [sent] = payloads(near.cases[0], { localModel: true });
   assert.deepEqual(sent.budget, { maxCalls: 0, localModel: true });
   assert.deepEqual(near.cases[0].steps[0].budget, { maxCalls: 0 });
+  assert.equal(payloads({ steps: [{ project: "eval-a-1" }] })[0].project, "eval-a-1");
 });
 
 test("the left-out set has the agreed mix, and each expected sentence is on its page but not in the draft", () => {

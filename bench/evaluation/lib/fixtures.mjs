@@ -6,6 +6,7 @@ export const SETS = {
   core: { dir: "", files: ["requests.json", "keys.json"] },
   "near-miss": { dir: "near-miss/", files: ["requests.json", "keys.json"] },
   "left-out": { dir: "left-out/", files: ["cases.json", "keys.json"] },
+  failures: { dir: "failures/", files: ["scenarios.json"] },
 };
 const read = (name) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
 const sha = (text) => createHash("sha256").update(text).digest("hex");

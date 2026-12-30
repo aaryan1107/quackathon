@@ -33,7 +33,7 @@ try {
   if (!Number.isInteger(timeout) || timeout < 1) throw new Error("--timeout needs a whole number of milliseconds");
   if (values.url) assertLocal(values.url);
 
-  if (values.set === "left-out") throw new Error("Use bench/evaluation/left-out.mjs for the left-out set.");
+  if (["left-out", "failures"].includes(values.set)) throw new Error(`Use bench/evaluation/${values.set}.mjs for that set.`);
   const { cases, keys, pending, revision } = loadFixtures(values.set);
   const unknown = (values.case ?? []).filter((id) => !cases.some((c) => c.id === id));
   if (unknown.length) throw new Error(`Unknown case ${unknown.join(", ")}. Cases: ${cases.map((c) => c.id).join(", ")}`);

@@ -1,0 +1,8 @@
+{
+  "revision": "failures-r1",
+  "frozenOn": "2026-12-30",
+  "note": "Expected behaviour comes from the approved design and was frozen before the first run.",
+  "sha256": {
+    "scenarios.json": "7b61a818af870423507d57ef6979b1030b0db424a6e6a92f5297fa19161f3f71"
+  }
+}
