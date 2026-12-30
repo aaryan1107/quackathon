@@ -980,6 +980,9 @@ test("check: figures are read once, list numbers are not facts, and only a rival
   assert.deepEqual(await check(["The Kestrel fund holds $2,000,000."], "The Kestrel fund holds 2 million dollars."), []);
   assert.deepEqual(await check(["The Kestrel fund holds 25,000 shares."], "The Kestrel fund holds twenty five thousand shares."), []);
   assert.deepEqual(await check(["Open Settings. Then choose Export."], "1. Open Settings.\n2. Choose Export."), []);
+  assert.deepEqual(await check(["The Kestrel fund sends 20 letters. It holds shares."], "The Kestrel fund sends letters for $20 a month."), ["gap"]);
+  assert.deepEqual(await check(["The Kestrel fund charges a thirty-two-dollar fee."], "The Kestrel fund charges $32."), []);
+  assert.deepEqual(await check(["| Plan | Price in dollars |\n| --- | --- |\n| Pro | 29 |"], "The Pro plan is $29."), []);
   assert.deepEqual(await check(["The free plan stores 100 documents."], "The free plan stores 500 documents."), ["gap"]);
   assert.deepEqual(
     await check(["Members get free entry to the museum. Adult tickets cost $12.", "Members over 65 get free entry to the museum."], "Members get free entry to the museum. Adult tickets cost $12."),

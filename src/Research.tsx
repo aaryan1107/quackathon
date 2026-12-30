@@ -249,8 +249,15 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
               <ul className="mt-3 space-y-5">
                 {main.slice(0, 2).map((e) => show(e))}
                 {limits.map((e) => show(e, "May limit the answer above"))}
-                {near.map((e) => show(e, "Related, not confirmed. Check that it states the answer"))}
+                {!main.length && near.map((e) => show(e, "Related, not confirmed. Check that it states the answer"))}
               </ul>
+              {main.length > 0 && near.length > 0 && (
+                <div className="mt-3">
+                  <Fold title={plural(near.length, "related passage")}>
+                    <ul className="space-y-5">{near.map((e) => show(e))}</ul>
+                  </Fold>
+                </div>
+              )}
               {main.length > 2 && (
                 <div className="mt-3">
                   <Fold title={plural(main.length - 2, "more candidate passage")}>

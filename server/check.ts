@@ -39,28 +39,29 @@ function valueOf(token: string): number | null {
   return n >= 0 ? n : (TENS[token] ?? null);
 }
 export function figuresIn(text: string): Figure[] {
-  const tokens = [...text.toLowerCase().matchAll(/\d[\d,]*(?:\.\d+)?|\p{L}+/gu)].map((m) => ({ t: m[0].replace(/,$/, ""), at: m.index }));
+  const tokens = [...text.toLowerCase().matchAll(/\d[\d,]*(?:\.\d+)?|\p{L}+/gu)].map((m) => ({ t: m[0].replace(/,$/, ""), at: m.index, end: m.index + m[0].replace(/,$/, "").length }));
   const out: Figure[] = [];
-  tokens.forEach(({ t, at }, i) => {
+  tokens.forEach(({ t, at, end }, i) => {
     let value = valueOf(t);
-    const [next, after] = [tokens[i + 1]?.t ?? "", tokens[i + 2]?.t ?? ""];
+    const next = tokens[i + 1]?.t ?? "";
     if (value === null && /^an?$/.test(t) && UNIT.test(next)) value = 1; // "a week"
     if (value === null) return;
     const before = i ? tokens[i - 1].t : "";
     const tens = (w: string) => /^\p{L}+ty$/u.test(w) && valueOf(w) !== null; // twenty to ninety
     // "forty five" and "2 million" are each read once, from their first word.
     if ((tens(before) && value < 10) || (SCALE.test(t) && valueOf(before) !== null)) return;
-    let scale = next;
-    if (tens(t) && valueOf(next) !== null && valueOf(next)! < 10) (value += valueOf(next)!), (scale = after);
-    if (SCALE.test(scale)) value *= TENS[scale];
-    const unit = [next, after].find((w) => UNIT.test(w))?.replace(/s$/, "");
+    let last = i;
+    if (tens(t) && valueOf(next) !== null && valueOf(next)! < 10) value += valueOf(tokens[++last].t)!;
+    if (SCALE.test(tokens[last + 1]?.t ?? "")) value *= TENS[tokens[++last].t];
+    if (last > i) end = tokens[last].end;
+    const unit = [tokens[last + 1]?.t ?? "", tokens[last + 2]?.t ?? ""].find((w) => UNIT.test(w))?.replace(/s$/, "");
     const lower = text.toLowerCase();
-    const around = lower.slice(Math.max(0, at - 14), at) + "#" + lower.slice(at + t.length, at + t.length + 14);
+    const around = lower.slice(Math.max(0, at - 14), at) + "#" + lower.slice(end, end + 14);
     const kind =
-      /[$€£₹¥]\s?#|#[\d.,]*\s*(hundred |thousand |million )?(dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr)\b/.test(around) ? "money"
+      /[$€£₹¥]\s?#|#[\s-]*(dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr)\b/.test(around) ? "money"
       : /#(:\d\d|\s?(am|pm|a\.m|p\.m)\b)|\d:#/.test(around) ? "clock"
       : new RegExp(`\\b(${MONTH})[a-z]*\\.?\\s(the\\s)?#|#(st|nd|rd|th)?\\s(of\\s)?(${MONTH})`).test(around) || (value >= 1900 && value < 2100 && /^\d{4}$/.test(t)) ? "date"
-      : /#\s?(%|percent|per cent)/.test(around) ? "percent"
+      : /#[\s-]*(%|percent|per cent)/.test(around) ? "percent"
       : unit && IN_HOURS[unit] ? "time" : "plain";
     out.push({ value, kind, at, text: t, ...(unit && IN_HOURS[unit] ? { hours: value * IN_HOURS[unit] } : {}) });
   });
@@ -162,13 +163,15 @@ export function compare({ question, terms, draft, units, cited, reread = 4 }: Ch
   const missing: Missing[] = best(conflicts, 2).map((unit) => ({ type: "conflict", quote: unit.text, unit }));
 
   // Numbers and names in the draft that neither a page nor the question gives.
-  const known = [...units.flatMap((u) => [...figuresIn(u.text), ...figuresIn(u.columns ?? "")]), ...figuresIn(question)];
+  // A price needs a price behind it. A table cell gets its meaning from its column, so any kind will do there.
+  const known = [...units.flatMap((u) => [...figuresIn(u.text), ...figuresIn(u.columns ?? "")].map((f) => ({ ...f, any: !!u.columns }))), ...figuresIn(question).map((f) => ({ ...f, any: true }))];
+  const backed = (f: Figure) => known.some((k) => sameFigure(f, k) && (k.any || (f.kind !== "money" && f.kind !== "percent") || k.kind === f.kind));
   const vocabulary = new Set(units.flatMap((u) => [...u.terms, ...u.context, ...u.title]).concat([...termsOf(question)]));
   for (const sentence of sentences) {
-    const odd = figuresIn(sentence).find((f) => f.value > 1 && !(f.value <= 5 && ABOUT_SOURCES.test(sentence.slice(f.at))) && !known.some((k) => sameFigure(f, k)));
+    const odd = figuresIn(sentence).find((f) => f.value > 1 && !(f.value <= 5 && ABOUT_SOURCES.test(sentence.slice(f.at))) && !backed(f));
     const name = [...sentence.matchAll(/(?<=[\p{L},]\s)\p{Lu}[\p{L}\d]{2,}/gu)].find((m) => [...termsOf(m[0])].every((t) => !vocabulary.has(t)));
     // A reason no page gives.
-    const reason = sentence.match(/\b(?:because(?: of)?|due to|owing to|thanks to)\s+(.+?)(?=[,;.]|$)/i);
+    const reason = sentence.match(/\b(?:because(?: of)?|due to|owing to|thanks to)\s+(.+?)(?=[,;.](?!\d)|$)/i);
     const invented = reason && !units.some((u) => share(termsOf(reason[1]), u.terms) >= 0.5) && questionTerms(reason[1], "").some((t) => t.length >= 4 && !LOOSE.has(t) && !vocabulary.has(t));
     if (invented && !odd && !name) {
       missing.push({ type: "gap", quote: "", claim: reason[0].trim() });
