@@ -21,10 +21,19 @@ const TUNNEL6 = new BlockList();
 TUNNEL6.addSubnet("2001::", 23, "ipv6");
 TUNNEL6.addSubnet("2001:db8::", 32, "ipv6");
 TUNNEL6.addSubnet("2002::", 16, "ipv6");
-export const isPublicAddress = (address: string) =>
-  isIP(address) === 4
-    ? !PRIVATE.check(address, "ipv4")
-    : isIP(address) === 6 && GLOBAL6.check(address, "ipv6") && !TUNNEL6.check(address, "ipv6");
+const NAT64 = new BlockList();
+NAT64.addSubnet("64:ff9b::", 96, "ipv6");
+/** On an IPv6-only network a site's IPv4 address arrives inside 64:ff9b::/96. The address inside is the one that counts. */
+function insideNat64(address: string): string {
+  const [high, low] = ["0", "0", ...new URL(`http://[${address}]`).hostname.slice(1, -1).split("::")[1].split(":").filter(Boolean)].slice(-2).map((h) => parseInt(h, 16));
+  return [high >> 8, high & 255, low >> 8, low & 255].join(".");
+}
+export function isPublicAddress(address: string): boolean {
+  if (isIP(address) === 4) return !PRIVATE.check(address, "ipv4");
+  if (isIP(address) !== 6 || address.includes("%")) return false;
+  if (NAT64.check(address, "ipv6")) return !PRIVATE.check(insideNat64(address), "ipv4");
+  return GLOBAL6.check(address, "ipv6") && !TUNNEL6.check(address, "ipv6");
+}
 
 /** Names that can only mean this machine or a private network. */
 export function isPublicHost(hostname: string): boolean {

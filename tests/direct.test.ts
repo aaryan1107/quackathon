@@ -27,3 +27,9 @@ test("a broken redirect is an error, not a crash, and private names are refused 
   const error = await new Promise<Error | null>((resolve) => publicLookup("localhost", {}, (e) => resolve(e)));
   assert(refused(error));
 });
+
+test("an IPv4 site reached through NAT64 is public, and a private address inside one is not", () => {
+  for (const a of ["64:ff9b::4ba:9dc0", "64:ff9b::8.8.8.8", "64:FF9B::808:808", "64:ff9b:0:0:0:0:808:808"]) assert.equal(isPublicAddress(a), true, a);
+  for (const a of ["64:ff9b::7f00:1", "64:ff9b::10.0.0.1", "64:ff9b::a9fe:a9fe", "64:ff9b::192.168.1.1", "64:ff9b::", "64:ff9b::1", "64:ff9b::6440:0", "64:ff9b:1::808:808", "::ffff:8.8.8.8", "fe80::1%en0"])
+    assert.equal(isPublicAddress(a), false, a);
+});
