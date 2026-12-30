@@ -11,3 +11,7 @@ The two passes measure local retrieval in one Node process. They share runtime w
 Firecrawl initially truncated seven of eight envelopes and the original Brandur URL returned a 404. The final run uses the seven HTML controls including a replacement Brandur article and the complete Markdown field of the recorded PDF. Raw pages and provider responses stay off Git. Fresh recordings can change. Coverage means a nonempty outline, not fidelity to every page element. The Express pair tests declared version ordering only. The provenance check covers an exact match and a negative case. Query-term matches do not prove entailment.
 
 This does not measure an independent agent, saved Produck workflow reuse, browser speedup or authenticated reads. No login cookies are used. The watch endpoint compares two supplied snapshot URLs. It does not subscribe to changes.
+
+## Browser control
+
+With Playwright and Chromium available, run `node --import tsx bench/browser.ts`. Optional PLAYWRIGHT_MODULE and CHROMIUM_PATH select an existing installation. Both paths parse the same local HTML using the same slicer. The browser path serializes the DOM first. Seven URLs run once for warm-up and three measured times each, alternating path order. Browser launch, remote resources and page JavaScript are excluded. This comparison cannot predict live-site latency.

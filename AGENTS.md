@@ -136,3 +136,12 @@ Branch: `claude/project-thread-3rfef9`, cut from `claude/slice-engine`. Steps 1 
 - **API changes:** `provenance` is now `backing: string[]`, `structuredTable` is gone (tables are Markdown in `content`), video slices have `tokens: null`. A failed transcript is an error; the scraped page shell no longer stands in for one.
 - **Known Issues:** Ranking is by words only: "Workers paid plan requests included per month" puts the Workflows table above the Workers one. Express 5x and 4x API pages are now short index pages (about 430 tokens), so they no longer serve as the long page or a useful version pair. The brandur.org URL tried was a 404. `freshness` searches use today's date, so a replay after midnight UTC misses the cache.
 - **Overlap:** Codex is on `codex/quacklens-compat` with its own `server/slices.ts` and the benchmark. The two engines need to become one before the bench numbers are quoted.
+
+### Codex integration after CC 4806150
+
+Use codex/quacklens-integrated. It includes codex/quacklens-compat and codex/quacklens-bench, plus the CC slice engine merged at d2526f9. Main and CC's checkout were left alone. The older 1404958 branch is a source of selected changes only. Do not apply it wholesale.
+
+- Checks on the combined tree included 29 tests, TypeScript, production build, six API failure cases and Chromium replay at 1440 and 390 pixels. See bench/results.json and bench/browser-results.json for measurements and bench/README.md for scope.
+- For this nested worktree use QUACK_CACHE_DIR="$PWD/../../.cache/produck" from its root. Demo with QUACK_CACHE_MODE=replay. No key is needed in replay. Public HTML controls live under the worktree's ignored .cache/public.
+- Live Exa and Tavily returned eight combined results. Supadata returned 502 and its job route required a connection. The video fallback recovered the page heading only. Successful transcript, job and Reel cases were tested with simulated inputs. Optional specialist execution was tested with mocks. Authenticated reading, full live role chains and a saved Produck workflow replay remain unverified.
+- Produck reported untrusted Codex hooks. Verify capture in the portal before claiming workflow reuse. Never treat disk replay as agent reuse.

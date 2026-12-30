@@ -19,11 +19,11 @@
     "pass": 12,
     "total": 12,
     "fixtureLoads": 30,
-    "wallMs": 477,
-    "inspectP50": 12.2,
-    "inspectP95": 112.22,
+    "wallMs": 453,
+    "inspectP50": 11.25,
+    "inspectP95": 113.63,
     "medianRead": 22,
-    "medianPage": 440,
+    "medianPage": 436,
     "referenceTokens": [
       13,
       39933
@@ -37,7 +37,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.163Z",
         "recordedNetworkMs": null,
-        "inspectMs": 35.99,
+        "inspectMs": 27.37,
         "status": "ok",
         "tokens": 436,
         "outlineDigest": "923f7fbe79802eb2649e87707a4d5340b9699a5483634a41b75a74bcdc135627"
@@ -48,7 +48,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.563Z",
         "recordedNetworkMs": null,
-        "inspectMs": 12.2,
+        "inspectMs": 11.25,
         "status": "ok",
         "tokens": 440,
         "outlineDigest": "714bdaa658e745a78ccb320a0645f0b0b350fcb4502c5120f8f051bdd07e1c58"
@@ -59,7 +59,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.598Z",
         "recordedNetworkMs": null,
-        "inspectMs": 26.34,
+        "inspectMs": 28.19,
         "status": "ok",
         "tokens": 2747,
         "outlineDigest": "a2b2edabf4b6b58a52470cb1fc07afefbcff1b8b147351fe7815711f78cdd740"
@@ -70,7 +70,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.683Z",
         "recordedNetworkMs": null,
-        "inspectMs": 58.27,
+        "inspectMs": 54.15,
         "status": "ok",
         "tokens": 9309,
         "outlineDigest": "96a29f773a1dbfb30b7a36c3b91db6b3bee642a1e510b4c6c84fa6d90734c72a"
@@ -81,7 +81,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T14:58:48.041Z",
         "recordedNetworkMs": 2753,
-        "inspectMs": 24.23,
+        "inspectMs": 24.1,
         "status": "ok",
         "tokens": 11445,
         "outlineDigest": "50f03e046229aa12792d2d43cb01c1062c05b9b83f4b08b74ee522c7808c4fd4"
@@ -92,7 +92,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.151Z",
         "recordedNetworkMs": null,
-        "inspectMs": 20.99,
+        "inspectMs": 18.5,
         "status": "ok",
         "tokens": 6830,
         "outlineDigest": "a02ceb3055e73469104d7b75ee51a546437b4dc529aa148aadc707fbb3076549"
@@ -103,7 +103,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:47.851Z",
         "recordedNetworkMs": null,
-        "inspectMs": 14.95,
+        "inspectMs": 13.64,
         "status": "ok",
         "tokens": 2838,
         "outlineDigest": "85036b6368db54b4dd2fe878243c52a3442e9317cef158f61a6639506dc0e181"
@@ -114,7 +114,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.722Z",
         "recordedNetworkMs": null,
-        "inspectMs": 112.22,
+        "inspectMs": 113.63,
         "status": "ok",
         "tokens": 21963,
         "outlineDigest": "502fc7500c2f38c9aea007b05a221dce7e80cb01cb7904aa5188a10dc25d6986"
@@ -125,7 +125,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.74,
+        "inspectMs": 1.38,
         "status": "ok",
         "tokens": 9,
         "outlineDigest": "aa26cec438ca02e5b472b53f17b19031be2ac61997a38ab5de1207cd60f1d0ea"
@@ -136,7 +136,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.94,
+        "inspectMs": 1.06,
         "status": "blocked",
         "tokens": 4,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -147,7 +147,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.32,
+        "inspectMs": 1.05,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -158,7 +158,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.03,
+        "inspectMs": 1.12,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -169,7 +169,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.94,
+        "inspectMs": 1.08,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -180,7 +180,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.88,
+        "inspectMs": 0.92,
         "status": "ok",
         "tokens": 13,
         "outlineDigest": "efe3bc4cc530af209bb85ac436d7727f48a445d613edb75df1bf554ccf08b41e"
@@ -191,7 +191,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.93,
+        "inspectMs": 2.08,
         "status": "ok",
         "tokens": 48,
         "outlineDigest": "fa1a50dc76e0cc8eecab0cbe895c129fa5f59e77d190b979f4acab6fd715897a"
@@ -202,7 +202,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 35.22,
+        "inspectMs": 30.33,
         "status": "ok",
         "tokens": 39933,
         "outlineDigest": "e875376bbef9856b674da5bd8cb9a0aab9328fa985a4dbeff890163079a699d9"
@@ -213,7 +213,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1,
+        "inspectMs": 0.74,
         "status": "empty",
         "tokens": 0,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -224,7 +224,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.47,
+        "inspectMs": 0.32,
         "status": "error",
         "tokens": null,
         "outlineDigest": null
@@ -249,11 +249,11 @@
     "pass": 12,
     "total": 12,
     "fixtureLoads": 0,
-    "wallMs": 428,
-    "inspectP50": 9.84,
-    "inspectP95": 104.85,
+    "wallMs": 501,
+    "inspectP50": 8.33,
+    "inspectP95": 98.59,
     "medianRead": 22,
-    "medianPage": 440,
+    "medianPage": 436,
     "referenceTokens": [
       13,
       39933
@@ -267,7 +267,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.163Z",
         "recordedNetworkMs": null,
-        "inspectMs": 9.84,
+        "inspectMs": 8.33,
         "status": "ok",
         "tokens": 436,
         "outlineDigest": "923f7fbe79802eb2649e87707a4d5340b9699a5483634a41b75a74bcdc135627"
@@ -278,7 +278,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.563Z",
         "recordedNetworkMs": null,
-        "inspectMs": 10.1,
+        "inspectMs": 8.55,
         "status": "ok",
         "tokens": 440,
         "outlineDigest": "714bdaa658e745a78ccb320a0645f0b0b350fcb4502c5120f8f051bdd07e1c58"
@@ -289,7 +289,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.598Z",
         "recordedNetworkMs": null,
-        "inspectMs": 21.15,
+        "inspectMs": 20.67,
         "status": "ok",
         "tokens": 2747,
         "outlineDigest": "a2b2edabf4b6b58a52470cb1fc07afefbcff1b8b147351fe7815711f78cdd740"
@@ -300,7 +300,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:45.683Z",
         "recordedNetworkMs": null,
-        "inspectMs": 51.57,
+        "inspectMs": 40.8,
         "status": "ok",
         "tokens": 9309,
         "outlineDigest": "96a29f773a1dbfb30b7a36c3b91db6b3bee642a1e510b4c6c84fa6d90734c72a"
@@ -311,7 +311,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T14:58:48.041Z",
         "recordedNetworkMs": 2753,
-        "inspectMs": 21.04,
+        "inspectMs": 15.73,
         "status": "ok",
         "tokens": 11445,
         "outlineDigest": "50f03e046229aa12792d2d43cb01c1062c05b9b83f4b08b74ee522c7808c4fd4"
@@ -322,7 +322,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.151Z",
         "recordedNetworkMs": null,
-        "inspectMs": 15.44,
+        "inspectMs": 15.86,
         "status": "ok",
         "tokens": 6830,
         "outlineDigest": "a02ceb3055e73469104d7b75ee51a546437b4dc529aa148aadc707fbb3076549"
@@ -333,7 +333,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:47.851Z",
         "recordedNetworkMs": null,
-        "inspectMs": 13.56,
+        "inspectMs": 10.38,
         "status": "ok",
         "tokens": 2838,
         "outlineDigest": "85036b6368db54b4dd2fe878243c52a3442e9317cef158f61a6639506dc0e181"
@@ -344,7 +344,7 @@
         "synthetic": false,
         "fetched_at": "2026-12-30T15:01:46.722Z",
         "recordedNetworkMs": null,
-        "inspectMs": 104.85,
+        "inspectMs": 98.59,
         "status": "ok",
         "tokens": 21963,
         "outlineDigest": "502fc7500c2f38c9aea007b05a221dce7e80cb01cb7904aa5188a10dc25d6986"
@@ -355,7 +355,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.76,
+        "inspectMs": 0.95,
         "status": "ok",
         "tokens": 9,
         "outlineDigest": "aa26cec438ca02e5b472b53f17b19031be2ac61997a38ab5de1207cd60f1d0ea"
@@ -366,7 +366,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.65,
+        "inspectMs": 0.5,
         "status": "blocked",
         "tokens": 4,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -377,7 +377,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.01,
+        "inspectMs": 0.62,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -388,7 +388,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.84,
+        "inspectMs": 0.62,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -399,7 +399,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.77,
+        "inspectMs": 0.63,
         "status": "ok",
         "tokens": 22,
         "outlineDigest": "410190cd41d5648e79658e29bce2cfa745087e79d02813bc70030a5d90027e34"
@@ -410,7 +410,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.86,
+        "inspectMs": 0.76,
         "status": "ok",
         "tokens": 13,
         "outlineDigest": "efe3bc4cc530af209bb85ac436d7727f48a445d613edb75df1bf554ccf08b41e"
@@ -421,7 +421,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.99,
+        "inspectMs": 2.75,
         "status": "ok",
         "tokens": 48,
         "outlineDigest": "fa1a50dc76e0cc8eecab0cbe895c129fa5f59e77d190b979f4acab6fd715897a"
@@ -432,7 +432,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 40.92,
+        "inspectMs": 56.45,
         "status": "ok",
         "tokens": 39933,
         "outlineDigest": "e875376bbef9856b674da5bd8cb9a0aab9328fa985a4dbeff890163079a699d9"
@@ -443,7 +443,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 1.17,
+        "inspectMs": 1.19,
         "status": "empty",
         "tokens": 0,
         "outlineDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
@@ -454,7 +454,7 @@
         "synthetic": true,
         "fetched_at": null,
         "recordedNetworkMs": null,
-        "inspectMs": 0.16,
+        "inspectMs": 0.26,
         "status": "error",
         "tokens": null,
         "outlineDigest": null

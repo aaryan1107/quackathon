@@ -1,0 +1,157 @@
+{
+  "summary": {
+    "pairs": 21,
+    "identical": 21,
+    "httpMedianMs": 9.31,
+    "chromiumMedianMs": 17.82
+  },
+  "rows": [
+    {
+      "url": "https://expressjs.com/en/5x/api.html",
+      "round": 1,
+      "http": 6.93,
+      "chromium": 14.95,
+      "identical": true
+    },
+    {
+      "url": "https://expressjs.com/en/4x/api.html",
+      "round": 1,
+      "http": 5.75,
+      "chromium": 13.54,
+      "identical": true
+    },
+    {
+      "url": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+      "round": 1,
+      "http": 13.06,
+      "chromium": 29.86,
+      "identical": true
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/pricing/",
+      "round": 1,
+      "http": 25.91,
+      "chromium": 49.74,
+      "identical": true
+    },
+    {
+      "url": "https://danluu.com/input-lag/",
+      "round": 1,
+      "http": 9.04,
+      "chromium": 17.24,
+      "identical": true
+    },
+    {
+      "url": "https://brandur.org/http-transactions",
+      "round": 1,
+      "http": 8.58,
+      "chromium": 13.58,
+      "identical": true
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Moore%27s_law",
+      "round": 1,
+      "http": 81.94,
+      "chromium": 126.93,
+      "identical": true
+    },
+    {
+      "url": "https://expressjs.com/en/5x/api.html",
+      "round": 2,
+      "http": 5.56,
+      "chromium": 16.43,
+      "identical": true
+    },
+    {
+      "url": "https://expressjs.com/en/4x/api.html",
+      "round": 2,
+      "http": 5.56,
+      "chromium": 12.96,
+      "identical": true
+    },
+    {
+      "url": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+      "round": 2,
+      "http": 15.36,
+      "chromium": 27.17,
+      "identical": true
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/pricing/",
+      "round": 2,
+      "http": 25.07,
+      "chromium": 50.47,
+      "identical": true
+    },
+    {
+      "url": "https://danluu.com/input-lag/",
+      "round": 2,
+      "http": 12.27,
+      "chromium": 17.82,
+      "identical": true
+    },
+    {
+      "url": "https://brandur.org/http-transactions",
+      "round": 2,
+      "http": 6.38,
+      "chromium": 13.47,
+      "identical": true
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Moore%27s_law",
+      "round": 2,
+      "http": 124.84,
+      "chromium": 130.22,
+      "identical": true
+    },
+    {
+      "url": "https://expressjs.com/en/5x/api.html",
+      "round": 3,
+      "http": 5.51,
+      "chromium": 14.62,
+      "identical": true
+    },
+    {
+      "url": "https://expressjs.com/en/4x/api.html",
+      "round": 3,
+      "http": 5.54,
+      "chromium": 13.76,
+      "identical": true
+    },
+    {
+      "url": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+      "round": 3,
+      "http": 13.82,
+      "chromium": 29.45,
+      "identical": true
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/pricing/",
+      "round": 3,
+      "http": 27.69,
+      "chromium": 48.84,
+      "identical": true
+    },
+    {
+      "url": "https://danluu.com/input-lag/",
+      "round": 3,
+      "http": 9.31,
+      "chromium": 18.35,
+      "identical": true
+    },
+    {
+      "url": "https://brandur.org/http-transactions",
+      "round": 3,
+      "http": 6.52,
+      "chromium": 14.88,
+      "identical": true
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Moore%27s_law",
+      "round": 3,
+      "http": 81.13,
+      "chromium": 122.59,
+      "identical": true
+    }
+  ]
+}
