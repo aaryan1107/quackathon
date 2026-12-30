@@ -1,0 +1,66 @@
+const PRODUCK_BASE = "https://agentic.tryproduck.com/api/v1";
+
+function getApiKey(): string {
+  const key = process.env.PRODUCK_API_KEY?.trim();
+  if (!key) {
+    throw new Error("PRODUCK_API_KEY is not set in .env");
+  }
+  return key;
+}
+
+export async function callProduck<T = unknown>(
+  routeId: string,
+  payload: {
+    body?: Record<string, unknown>;
+    query?: Record<string, string | number | boolean>;
+    path_params?: Record<string, string>;
+  }
+): Promise<T> {
+  const key = getApiKey();
+  const res = await fetch(`${PRODUCK_BASE}/call`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      route_id: routeId,
+      ...payload,
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Produck ${routeId} failed (${res.status}): ${text.slice(0, 300)}`);
+  }
+
+  return (await res.json()) as T;
+}
+
+export async function checkProduckHealth(): Promise<{ ok: boolean; servicesCount?: number; error?: string }> {
+  try {
+    const key = getApiKey();
+    const res = await fetch(`${PRODUCK_BASE}/services`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data.services || [];
+    return { ok: true, servicesCount: list.length };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export function extractProduckBody<T = Record<string, unknown>>(raw: unknown): T {
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if (obj.body && typeof obj.body === "object") return obj.body as T;
+    if (obj.data && typeof obj.data === "object") return obj.data as T;
+  }
+  return raw as T;
+}
