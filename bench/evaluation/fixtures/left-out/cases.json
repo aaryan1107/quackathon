@@ -1,0 +1,161 @@
+[
+  {
+    "id": "l01-cancel-order",
+    "question": "Until when can I cancel an order for free?",
+    "pages": [
+      {
+        "url": "https://shop.papermoon.example/help/cancel",
+        "title": "Cancelling an order",
+        "content": "# Cancelling an order\n\nOrders can be cancelled free of charge until they ship. Open the order and select Cancel.\n\n## Personalised items\n\nPersonalised items cannot be cancelled once they are printed, even if they have not shipped."
+      }
+    ],
+    "draft": "You can cancel any order free of charge until it ships. Open the order and select Cancel."
+  },
+  {
+    "id": "l02-key-expiry",
+    "question": "Do API keys expire?",
+    "pages": [
+      {
+        "url": "https://docs.brightkey.example/api-keys",
+        "title": "API keys",
+        "content": "# API keys\n\nAPI keys do not expire. Store them in a secret manager and rotate them when a teammate leaves.\n\n## Guests\n\nGuests can create keys for the projects they are invited to. A key created by a guest stops working when that guest is removed from the workspace."
+      }
+    ],
+    "draft": "No. API keys do not expire. Store them in a secret manager and rotate them when a teammate leaves."
+  },
+  {
+    "id": "l03-delivery-time",
+    "question": "How long does standard delivery to Norway take?",
+    "pages": [
+      {
+        "url": "https://shop.fjordwool.example/delivery",
+        "title": "Delivery",
+        "content": "# Delivery\n\n| Country | Standard | Express |\n| --- | --- | --- |\n| Denmark | 2 days | 1 day |\n| Norway | 4 days | 2 days |\n| Sweden | 3 days | 1 day |\n\nParcels are sent every weekday.\n\n## Remote addresses\n\nDelivery to island addresses takes three extra days in every country."
+      }
+    ],
+    "draft": "Standard delivery to Norway takes 4 days."
+  },
+  {
+    "id": "l04-visitor-parking",
+    "question": "Can visitors park in Lot C?",
+    "pages": [
+      {
+        "url": "https://arena.eastbrook.example/parking",
+        "title": "Parking",
+        "content": "# Parking\n\nVisitors can park in Lot C for free. Staff use Lots A and B.\n\n## Match days\n\nOn match days, Lot C is closed to visitors from 12:00."
+      }
+    ],
+    "draft": "Yes. Visitors can park in Lot C for free."
+  },
+  {
+    "id": "l05-purge-command",
+    "question": "Is it safe to run relaybox purge on a live server?",
+    "pages": [
+      {
+        "url": "https://docs.relaybox.example/cli/purge",
+        "title": "relaybox purge",
+        "content": "# relaybox purge\n\nThe purge command clears the page cache. It is safe to run on a live server and finishes in a few seconds.\n\n## Older releases\n\nBefore release 8, the purge command also deletes every saved login session."
+      }
+    ],
+    "draft": "Yes. The purge command only clears the page cache and is safe to run on a live server."
+  },
+  {
+    "id": "l06-refund-time",
+    "question": "How quickly are refunds paid?",
+    "pages": [
+      {
+        "url": "https://help.wrenbooks.example/refunds",
+        "title": "Refunds",
+        "content": "# Refunds\n\nRefunds are paid within 5 working days of the return."
+      },
+      {
+        "url": "https://www.wrenbooks.example/terms",
+        "title": "Terms of sale",
+        "content": "# Terms of sale\n\n## Returns\n\nRefunds are paid within 14 working days of the return."
+      }
+    ],
+    "draft": "Refunds are paid within 5 working days of the return."
+  },
+  {
+    "id": "l07-eu-region",
+    "question": "Is the public API available in the EU region?",
+    "pages": [
+      {
+        "url": "https://docs.skylark.example/regions",
+        "title": "Regions",
+        "content": "# Regions\n\nThe public API is available in the US and EU regions."
+      },
+      {
+        "url": "https://status.skylark.example/availability",
+        "title": "Availability",
+        "content": "# Availability\n\nThe dashboard is available in all regions. The public API is not available in the EU region."
+      }
+    ],
+    "draft": "Yes. The public API is available in the EU region."
+  },
+  {
+    "id": "l08-webhook-retries",
+    "question": "How many times is a failed webhook retried?",
+    "pages": [
+      {
+        "url": "https://docs.pingwell.example/webhooks",
+        "title": "Webhooks",
+        "content": "# Webhooks\n\nA failed webhook is retried with growing delays. Each delivery carries a signature header."
+      }
+    ],
+    "draft": "A failed webhook is retried five times with growing delays."
+  },
+  {
+    "id": "l09-lisbon-office",
+    "question": "When did the Lisbon office open, and how many people work there?",
+    "pages": [
+      {
+        "url": "https://www.larkspur.example/offices/lisbon",
+        "title": "Lisbon office",
+        "content": "# Lisbon office\n\nThe Lisbon office opened in March 2021. It is home to the design and support teams."
+      }
+    ],
+    "draft": "The Lisbon office opened in March 2021, and about 40 people work there."
+  },
+  {
+    "id": "l10-room-booking",
+    "question": "How far ahead can I book a room?",
+    "pages": [
+      {
+        "url": "https://intranet.millrace.example/rooms",
+        "title": "Room booking",
+        "content": "# Room booking\n\nMeeting rooms can be booked up to 60 days ahead.\n\n## Auditorium\n\nThe auditorium can only be booked up to 14 days ahead."
+      }
+    ],
+    "draft": "You can book a meeting room as early as 60 days in advance. The auditorium is different: its limit is 14 days."
+  },
+  {
+    "id": "l11-support-hours",
+    "question": "When does phone support close?",
+    "pages": [
+      {
+        "url": "https://help.copperpan.example/hours",
+        "title": "Support hours",
+        "content": "# Support hours\n\nPhone support closes at 18:00."
+      },
+      {
+        "url": "https://www.copperpan.example/contact",
+        "title": "Contact",
+        "content": "# Contact\n\nCall us any weekday. Phone support closes at 20:00."
+      }
+    ],
+    "draft": "The two pages disagree. The help page says phone support closes at 18:00, and the contact page says 20:00."
+  },
+  {
+    "id": "l12-night-bus",
+    "question": "How often does the night bus run, and what does a ticket cost?",
+    "pages": [
+      {
+        "url": "https://transit.gullport.example/night-bus",
+        "title": "Night bus",
+        "content": "# Night bus\n\nThe night bus runs every 30 minutes between midnight and 05:00.\n\n## On board\n\nBicycles are not allowed on the night bus."
+      }
+    ],
+    "draft": "The night bus runs every 30 minutes between midnight and 05:00. The page does not give a ticket price."
+  }
+]

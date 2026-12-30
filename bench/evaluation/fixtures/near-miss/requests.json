@@ -1,0 +1,278 @@
+[
+  {
+    "id": "n01-topic-without-the-value",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Attachments",
+        "questions": [
+          "What is the attachment size limit?",
+          "How long does the virus scan take?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://help.cloverdesk.example/attachments",
+            "content": "# Attachments\n\nAttachments have a size limit that depends on your workspace. Files above the limit are rejected before the upload starts.\n\nEvery attachment is scanned for viruses, which takes up to 20 seconds."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n02-value-of-another-plan",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Inkwell plans",
+        "questions": [
+          "How much does the Solo plan cost?",
+          "How long does the Solo plan keep version history?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://www.inkwell.example/plans",
+            "content": "# Inkwell plans\n\nThe Studio plan keeps version history for 90 days.\n\nThe Solo plan costs $8 per month."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n03-missing-who",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Incident 42",
+        "questions": [
+          "Who approved the incident review?",
+          "When was the incident review approved?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://wiki.fernhill.example/incident-42",
+            "content": "# Incident 42\n\nThe incident review was approved on 12 August after a second meeting. It lists six follow-up tasks."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n04-missing-where",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "User conference",
+        "questions": [
+          "What do conference tickets include?",
+          "In which city does the annual user conference take place?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://events.marlow.example/conference",
+            "content": "# User conference\n\nThe annual user conference takes place over two days in October. Tickets include lunch and all workshops."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n05-missing-when",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Importers",
+        "questions": [
+          "On what date does support for the legacy importer end?",
+          "Which file types does the new importer read?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://docs.stackmill.example/importers",
+            "content": "# Importers\n\nSupport for the legacy importer will end. Customers should move to the new importer, which reads CSV and XLSX files."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n06-cost-of-a-related-action",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Domains",
+        "questions": [
+          "How long does a domain transfer take?",
+          "How much does it cost to transfer a domain to another registrar?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://help.nameport.example/domains",
+            "content": "# Domains\n\nRenewing a domain costs $14 per year. A transfer to another registrar is started from the Domains page and takes five days."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n07-different-kind-of-person",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Leave and invoices",
+        "questions": [
+          "How many days of paid leave do contractors receive?",
+          "When do contractors submit an invoice?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://people.oakline.example/leave",
+            "content": "# Leave and invoices\n\nFull-time staff receive 25 days of paid leave per year. Contractors submit an invoice on the last working day of each month."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n08-a-different-count",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Export jobs",
+        "questions": [
+          "How many rows can one export job contain?",
+          "How many export jobs can run at the same time?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://docs.quarry.example/exports",
+            "content": "# Export jobs\n\nThe export service handled 4,000 jobs in its first week. Each job can contain up to 250 rows."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n09-current-value-future-question",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Harbor plan pricing",
+        "questions": [
+          "What will the Harbor plan cost after the price change?",
+          "What does the Harbor plan cost now?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://news.harborline.example/pricing",
+            "content": "# Harbor plan pricing\n\nThe team is considering a price change for the Harbor plan. The Harbor plan currently costs $30 per month."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n10-missing-why",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Mobile app",
+        "questions": [
+          "When was the mobile app removed from the store?",
+          "Why was the mobile app removed from the store?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://blog.tidepool.example/mobile",
+            "content": "# Mobile app\n\nThe mobile app was removed from the store on 3 June. A web version remains available at the same address."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n11-value-of-another-platform",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Requirements",
+        "questions": [
+          "How much memory does the desktop app need on Linux?",
+          "How much memory does the desktop app need on Windows?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://docs.lathe.example/requirements",
+            "content": "# Requirements\n\nOn Windows, the desktop app needs 8 GB of memory. On Linux, the desktop app is installed with a single command."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "n12-comparison-without-the-value",
+    "steps": [
+      {
+        "project": "$A",
+        "query": "Version 5",
+        "questions": [
+          "When was version 5 released?",
+          "How many seconds does version 5 take to start?"
+        ],
+        "inputs": [
+          {
+            "kind": "markdown",
+            "url": "https://docs.kestrel.example/releases/5",
+            "content": "# Version 5\n\nVersion 5 starts twice as fast as version 4. Version 5 was released on 9 September."
+          }
+        ],
+        "budget": {
+          "maxCalls": 0
+        }
+      }
+    ]
+  }
+]

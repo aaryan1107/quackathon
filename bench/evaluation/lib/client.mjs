@@ -7,10 +7,13 @@ export function assertLocal(endpoint) {
 }
 
 /** "$A" becomes a fresh project name, the same one throughout a case. Nothing from the key is sent. */
-export function payloads(testCase) {
+export function payloads(testCase, budget = {}) {
   const names = {};
-  return testCase.steps.map((step) =>
-    step.project ? { ...step, project: (names[step.project] ??= `eval-${randomUUID()}`) } : step);
+  return testCase.steps.map((step) => ({
+    ...step,
+    ...(step.project ? { project: (names[step.project] ??= `eval-${randomUUID()}`) } : {}),
+    budget: { ...step.budget, ...budget },
+  }));
 }
 
 async function post(endpoint, payload, timeoutMs) {
@@ -34,8 +37,8 @@ async function post(endpoint, payload, timeoutMs) {
 }
 
 /** One try per step. A failed attempt is recorded, never retried. */
-export async function runCase(endpoint, testCase, timeoutMs) {
+export async function runCase(endpoint, testCase, timeoutMs, budget) {
   const attempts = [];
-  for (const payload of payloads(testCase)) attempts.push(await post(endpoint, payload, timeoutMs));
+  for (const payload of payloads(testCase, budget)) attempts.push(await post(endpoint, payload, timeoutMs));
   return attempts;
 }

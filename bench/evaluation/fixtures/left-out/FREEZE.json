@@ -1,0 +1,9 @@
+{
+  "revision": "left-out-r1",
+  "frozenOn": "2026-12-30",
+  "note": "Frozen before the feature exists and before opening the research findings page.",
+  "sha256": {
+    "cases.json": "d8fe991b6d3825280aa77f385de1052c85993235fed1f13b4ce35264633f5fcf",
+    "keys.json": "0640b5c5207f68c447f6774d2f93b4a309f5541f210e8ef142a7021ca888e987"
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "l01-cancel-order": {
+    "kind": "exception",
+    "missing": [
+      {
+        "type": "exception",
+        "source": "https://shop.papermoon.example/help/cancel",
+        "section": "Personalised items",
+        "quote": "Personalised items cannot be cancelled once they are printed, even if they have not shipped."
+      }
+    ]
+  },
+  "l02-key-expiry": {
+    "kind": "exception",
+    "missing": [
+      {
+        "type": "exception",
+        "source": "https://docs.brightkey.example/api-keys",
+        "section": "Guests",
+        "quote": "A key created by a guest stops working when that guest is removed from the workspace."
+      }
+    ]
+  },
+  "l03-delivery-time": {
+    "kind": "exception",
+    "missing": [
+      {
+        "type": "exception",
+        "source": "https://shop.fjordwool.example/delivery",
+        "section": "Remote addresses",
+        "quote": "Delivery to island addresses takes three extra days in every country."
+      }
+    ]
+  },
+  "l04-visitor-parking": {
+    "kind": "exception",
+    "missing": [
+      {
+        "type": "exception",
+        "source": "https://arena.eastbrook.example/parking",
+        "section": "Match days",
+        "quote": "On match days, Lot C is closed to visitors from 12:00."
+      }
+    ]
+  },
+  "l05-purge-command": {
+    "kind": "exception",
+    "missing": [
+      {
+        "type": "exception",
+        "source": "https://docs.relaybox.example/cli/purge",
+        "section": "Older releases",
+        "quote": "Before release 8, the purge command also deletes every saved login session."
+      }
+    ]
+  },
+  "l06-refund-time": {
+    "kind": "conflict",
+    "missing": [
+      {
+        "type": "conflict",
+        "source": "https://www.wrenbooks.example/terms",
+        "section": "Returns",
+        "quote": "Refunds are paid within 14 working days of the return."
+      }
+    ]
+  },
+  "l07-eu-region": {
+    "kind": "conflict",
+    "missing": [
+      {
+        "type": "conflict",
+        "source": "https://status.skylark.example/availability",
+        "section": "Availability",
+        "quote": "The public API is not available in the EU region."
+      }
+    ]
+  },
+  "l08-webhook-retries": {
+    "kind": "gap",
+    "missing": [
+      {
+        "type": "gap",
+        "claim": "five times"
+      }
+    ]
+  },
+  "l09-lisbon-office": {
+    "kind": "gap",
+    "missing": [
+      {
+        "type": "gap",
+        "claim": "about 40 people"
+      }
+    ]
+  },
+  "l10-room-booking": {
+    "kind": "complete",
+    "missing": []
+  },
+  "l11-support-hours": {
+    "kind": "complete",
+    "missing": []
+  },
+  "l12-night-bus": {
+    "kind": "complete",
+    "missing": []
+  }
+}

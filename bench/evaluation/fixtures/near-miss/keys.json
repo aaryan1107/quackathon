@@ -1,0 +1,326 @@
+{
+  "n01-topic-without-the-value": {
+    "problem": "near miss: topic without the value",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N01a",
+        "text": "What is the attachment size limit?",
+        "answer": null
+      },
+      {
+        "id": "N01b",
+        "text": "How long does the virus scan take?",
+        "answer": [
+          [
+            {
+              "url": "https://help.cloverdesk.example/attachments",
+              "spans": [
+                "Every attachment is scanned for viruses, which takes up to 20 seconds."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n02-value-of-another-plan": {
+    "problem": "near miss: value of another plan",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N02b",
+        "text": "How much does the Solo plan cost?",
+        "answer": [
+          [
+            {
+              "url": "https://www.inkwell.example/plans",
+              "spans": [
+                "The Solo plan costs $8 per month."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N02a",
+        "text": "How long does the Solo plan keep version history?",
+        "answer": null
+      }
+    ]
+  },
+  "n03-missing-who": {
+    "problem": "near miss: missing who",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N03a",
+        "text": "Who approved the incident review?",
+        "answer": null
+      },
+      {
+        "id": "N03b",
+        "text": "When was the incident review approved?",
+        "answer": [
+          [
+            {
+              "url": "https://wiki.fernhill.example/incident-42",
+              "spans": [
+                "The incident review was approved on 12 August after a second meeting."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n04-missing-where": {
+    "problem": "near miss: missing where",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N04b",
+        "text": "What do conference tickets include?",
+        "answer": [
+          [
+            {
+              "url": "https://events.marlow.example/conference",
+              "spans": [
+                "Tickets include lunch and all workshops."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N04a",
+        "text": "In which city does the annual user conference take place?",
+        "answer": null
+      }
+    ]
+  },
+  "n05-missing-when": {
+    "problem": "near miss: missing when",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N05a",
+        "text": "On what date does support for the legacy importer end?",
+        "answer": null
+      },
+      {
+        "id": "N05b",
+        "text": "Which file types does the new importer read?",
+        "answer": [
+          [
+            {
+              "url": "https://docs.stackmill.example/importers",
+              "spans": [
+                "Customers should move to the new importer, which reads CSV and XLSX files."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n06-cost-of-a-related-action": {
+    "problem": "near miss: cost of a related action",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N06b",
+        "text": "How long does a domain transfer take?",
+        "answer": [
+          [
+            {
+              "url": "https://help.nameport.example/domains",
+              "spans": [
+                "A transfer to another registrar is started from the Domains page and takes five days."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N06a",
+        "text": "How much does it cost to transfer a domain to another registrar?",
+        "answer": null
+      }
+    ]
+  },
+  "n07-different-kind-of-person": {
+    "problem": "near miss: different kind of person",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N07a",
+        "text": "How many days of paid leave do contractors receive?",
+        "answer": null
+      },
+      {
+        "id": "N07b",
+        "text": "When do contractors submit an invoice?",
+        "answer": [
+          [
+            {
+              "url": "https://people.oakline.example/leave",
+              "spans": [
+                "Contractors submit an invoice on the last working day of each month."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n08-a-different-count": {
+    "problem": "near miss: a different count",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N08b",
+        "text": "How many rows can one export job contain?",
+        "answer": [
+          [
+            {
+              "url": "https://docs.quarry.example/exports",
+              "spans": [
+                "Each job can contain up to 250 rows."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N08a",
+        "text": "How many export jobs can run at the same time?",
+        "answer": null
+      }
+    ]
+  },
+  "n09-current-value-future-question": {
+    "problem": "near miss: current value, future question",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N09a",
+        "text": "What will the Harbor plan cost after the price change?",
+        "answer": null
+      },
+      {
+        "id": "N09b",
+        "text": "What does the Harbor plan cost now?",
+        "answer": [
+          [
+            {
+              "url": "https://news.harborline.example/pricing",
+              "spans": [
+                "The Harbor plan currently costs $30 per month."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n10-missing-why": {
+    "problem": "near miss: missing why",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N10b",
+        "text": "When was the mobile app removed from the store?",
+        "answer": [
+          [
+            {
+              "url": "https://blog.tidepool.example/mobile",
+              "spans": [
+                "The mobile app was removed from the store on 3 June."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N10a",
+        "text": "Why was the mobile app removed from the store?",
+        "answer": null
+      }
+    ]
+  },
+  "n11-value-of-another-platform": {
+    "problem": "near miss: value of another platform",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N11a",
+        "text": "How much memory does the desktop app need on Linux?",
+        "answer": null
+      },
+      {
+        "id": "N11b",
+        "text": "How much memory does the desktop app need on Windows?",
+        "answer": [
+          [
+            {
+              "url": "https://docs.lathe.example/requirements",
+              "spans": [
+                "On Windows, the desktop app needs 8 GB of memory."
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  },
+  "n12-comparison-without-the-value": {
+    "problem": "near miss: comparison without the value",
+    "status": [
+      "partial"
+    ],
+    "questions": [
+      {
+        "id": "N12b",
+        "text": "When was version 5 released?",
+        "answer": [
+          [
+            {
+              "url": "https://docs.kestrel.example/releases/5",
+              "spans": [
+                "Version 5 was released on 9 September."
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "N12a",
+        "text": "How many seconds does version 5 take to start?",
+        "answer": null
+      }
+    ]
+  }
+}
