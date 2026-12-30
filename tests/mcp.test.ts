@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { createApp } from "../server/app.js";
+
+test("MCP: an agent gets the same map over stdio and opens a quote; the project is fixed by the host", async () => {
+  process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-mcp-"));
+  const server = createApp().listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  const client = new Client({ name: "test", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ["--import", "tsx", "server/mcp.ts"],
+        env: { PATH: process.env.PATH!, QUACK_API_ORIGIN: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, QUACK_PROJECT: "mcp-test" },
+      }),
+    );
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["find", "inspect", "open", "open_evidence", "research"]);
+    assert(!JSON.stringify(tools).includes('"project"'));
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
+      return { isError: r.isError, data: JSON.parse(r.content[0].text) };
+    };
+    const map = await call("research", {
+      query: "Can Free export?",
+      inputs: [{ kind: "markdown", url: "https://example.org/plans", content: "# Plans\n\nThe free plan does not include exports." }],
+      budget: { maxCalls: 0 },
+    });
+    assert.equal(map.data.evidence[0].quote, "The free plan does not include exports.");
+    const opened = await call("open_evidence", { task: map.data.trace, id: "e1" });
+    assert(opened.data.content.includes("does not include exports"));
+    assert.equal((await call("open_evidence", { task: map.data.trace, id: "e9" })).isError, true);
+  } finally {
+    await client.close();
+    server.close();
+  }
+});

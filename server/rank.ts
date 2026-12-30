@@ -8,10 +8,16 @@ const STOP = new Set(
 
 /** Enough stemming for "limits"/"limited"/"limit" to meet. */
 const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, "") : w.replace(/s$/, "")).replace(/e$/, "");
-const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(stem);
+export const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(stem);
 export const queryTerms = (query: string) => [
   ...new Set((query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !STOP.has(w)).map(stem)),
 ];
+
+/** The sentence denies or restricts something, so it must not be read as a plain yes. */
+export const isNegated = (text: string) =>
+  /\b(not|no|never|none|cannot|without|neither|nor|excludes?|excluding|unsupported|unavailable)\b|n['’]t\b/i.test(
+    text.replace(/\b(no|not) (more|less|fewer|later|earlier|longer) than\b|\bnot only\b/gi, ""), // a limit, not a denial
+  );
 
 const K1 = 1.2;
 const B = 0.75;

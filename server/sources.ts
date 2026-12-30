@@ -1,0 +1,389 @@
+// Turns whatever a source gave us (a page, an upload, a transcript, records) into one shape with
+// addressable slices. Everything in here is untrusted text.
+import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
+import { cachedCall, CallError, DIRECT } from "./cache.js";
+import type { DirectResponse } from "./direct.js";
+import { canReadDirectly } from "./direct.js";
+import { transcript } from "./engine.js";
+import { parsePage, readScrape, type RawPage } from "./pages.js";
+import { countTokens, hash, sliceId, type Slice } from "./slices.js";
+
+export interface Segment {
+  text: string;
+  start: number;
+  end: number;
+}
+export interface DocSlice extends Slice {
+  /** PDF page, when the source marks page breaks. */
+  page?: number;
+  segments?: Segment[];
+}
+export type DocKind = "page" | "structured" | "timed_transcript" | "transcript" | "page_description";
+
+export interface Doc {
+  url: string;
+  title: string;
+  kind: DocKind;
+  via: "direct" | "produck" | "snapshot" | "upload";
+  /** The tool a caller says an upload came from. */
+  tool?: string;
+  publishedAt: string | null;
+  fetchedAt: string;
+  version: string | null;
+  language?: string;
+  /** The source was cut short. */
+  partial: boolean;
+  /** Older than the caller's freshness limit, used because it could not be refreshed. */
+  stale?: boolean;
+  slices: DocSlice[];
+  media: MediaSlice[];
+  tokens: number;
+  next: string | null;
+  /** Position in a pagination chain, from 1. */
+  chainPage?: number;
+  contentHash: string;
+  snapshotId?: string;
+  hiddenInstructions: number;
+}
+
+export type Input =
+  | { kind: "url"; url: string }
+  | { kind: "snapshot"; id: string }
+  | { kind: "search_results"; results: Array<{ url: string; title?: string }> }
+  | Upload;
+
+export interface Upload {
+  kind: "html" | "markdown" | "text" | "pdf_text" | "transcript" | "structured";
+  url: string;
+  title?: string;
+  content?: string;
+  data?: unknown;
+  segments?: Array<{ text: string; startSeconds?: number; endSeconds?: number }>;
+  language?: string;
+  publishedAt?: string;
+  version?: string;
+  truncated?: boolean;
+  tool?: string;
+}
+
+/** A source could not be read. The reason is a code: provider text is never passed on. */
+export class ReadError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+  }
+}
+
+/** Only versions a source states about itself: a /v5/ or /5x/ path segment, or "v5" / "version 5" in the title. */
+export function statedVersion(url: string, title: string): string | null {
+  const path = URL.parse(url)?.pathname ?? "";
+  const inPath = path.match(/\/(?:v(\d+(?:\.\d+)*)|(\d+(?:\.\d+)*)\.?x)(?=\/|$)/i);
+  return inPath?.[1] ?? inPath?.[2] ?? title.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
+}
+
+const isoDate = (value?: string | null) => value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
+
+function finish(doc: Omit<Doc, "contentHash" | "tokens" | "version"> & { version?: string | null }): Doc {
+  return {
+    ...doc,
+    title: doc.title.slice(0, 200),
+    version: doc.version ?? statedVersion(doc.url, doc.title),
+    contentHash: hash(doc.slices.map((s) => s.text).join("\n")),
+    tokens: doc.slices.reduce((n, s) => n + s.tokens, 0),
+  };
+}
+
+const slice = (text: string, title: string, extra: Partial<DocSlice> = {}): DocSlice => ({
+  id: sliceId("section", text),
+  kind: "section",
+  title,
+  path: [],
+  text,
+  tokens: countTokens(text),
+  chrome: false,
+  ...extra,
+});
+
+/** Short text that opens with an error is a failed read that some tool saved, whatever its status code was. */
+const ERROR_PAGE = /^\W*(error\W+)?((4\d\d|5\d\d)\b|too many requests|rate limit exceeded|service unavailable|bad gateway|gateway time-?out|internal server error|page not found|just a moment)/i;
+const isErrorPage = (text: string) => ERROR_PAGE.test(text) && text.split(/\s+/).length < 60;
+const WALLS = new Set(["login_wall"]);
+
+function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string): Doc {
+  const page = parsePage(raw);
+  if (page.warnings.some((w) => WALLS.has(w.code))) throw new ReadError("access_restricted");
+  if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
+    throw new ReadError("empty_page");
+  if (isErrorPage(page.slices.filter((s) => !s.chrome).map((s) => s.text).join("\n"))) throw new ReadError("error_page");
+  return finish({
+    url: raw.url,
+    title: page.title,
+    kind: "page",
+    via,
+    publishedAt: page.date,
+    fetchedAt,
+    partial: !!raw.partial,
+    slices: page.slices,
+    media: page.media,
+    next: page.next,
+    hiddenInstructions: page.hidden.instructions,
+  });
+}
+
+/** Records become a table, so a value is always quoted next to its field names. */
+function fromRecords(url: string, data: unknown, via: Doc["via"], fetchedAt: string, title = url): Doc {
+  const rows = (Array.isArray(data) ? data : [data]).filter((r) => r && typeof r === "object").slice(0, 200) as Record<
+    string,
+    unknown
+  >[];
+  if (!rows.length) throw new ReadError("empty_page");
+  const cell = (v: unknown) =>
+    (typeof v === "string" ? v : v === undefined ? "" : JSON.stringify(v)).replace(/\s+/g, " ").replace(/\|/g, "\\|").slice(0, 600);
+  const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))].slice(0, 20);
+  const line = (values: string[]) => `| ${values.join(" | ")} |`;
+  const text = [line(keys.map(cell)), line(keys.map(() => "---")), ...rows.map((r) => line(keys.map((k) => cell(r[k]))))].join("\n");
+  return finish({
+    url, title, kind: "structured", via, publishedAt: null, fetchedAt, partial: false, media: [], next: null, hiddenInstructions: 0,
+    slices: [{ ...slice(text, title), id: sliceId("table", text), kind: "table" }],
+  });
+}
+
+const clock = (t: string) => t.replace(",", ".").split(":").reduce((n, part) => n * 60 + Number(part), 0);
+/** WebVTT and SRT. */
+function parseCaptions(text: string): Segment[] {
+  return text.split(/\r?\n\s*\r?\n/).flatMap((block) => {
+    const lines = block.trim().split(/\r?\n/);
+    const at = lines.findIndex((l) => l.includes("-->"));
+    const time = lines[at]?.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
+    const said = lines.slice(at + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    return time && said ? [{ text: said, start: clock(time[1]), end: clock(time[2]) }] : [];
+  });
+}
+
+/** Captions break mid-sentence. Join them until the sentence ends, a pause, or twenty seconds. */
+function joinSegments(segments: Segment[]): Segment[] {
+  const out: Segment[] = [];
+  let open: Segment | null = null;
+  for (const s of segments) {
+    if (open && (s.start - open.end > 1.5 || s.end - open.start > 20)) open = null;
+    if (open) {
+      open.text += ` ${s.text}`;
+      open.end = s.end;
+    } else out.push((open = { ...s }));
+    if (/[.?!]["')\]]?$/.test(s.text)) open = null;
+  }
+  return out;
+}
+
+function fromTranscript(
+  meta: { url: string; title: string; language?: string; publishedAt?: string | null; tool?: string; partial?: boolean },
+  segments: Segment[] | null,
+  plain: string,
+  via: Doc["via"],
+  fetchedAt: string,
+): Doc {
+  const slices: DocSlice[] = [];
+  if (segments) {
+    const lines = joinSegments(segments.map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() })).filter((s) => s.text));
+    // About two minutes of speech per slice, so opening a quote shows its surroundings and no more.
+    for (let i = 0; i < lines.length; i += 12) {
+      const part = lines.slice(i, i + 12);
+      slices.push(slice(part.map((s) => s.text).join("\n"), meta.title, { segments: part }));
+    }
+  } else slices.push(...parsePage({ url: meta.url, markdown: plain, title: meta.title }).slices);
+  if (!slices.length) throw new ReadError("speech_unavailable");
+  return finish({
+    url: meta.url, title: meta.title, kind: segments ? "timed_transcript" : "transcript", via, tool: meta.tool,
+    language: meta.language, publishedAt: isoDate(meta.publishedAt), fetchedAt, partial: !!meta.partial,
+    slices, media: [], next: null, hiddenInstructions: 0,
+  });
+}
+
+/** True when a Markdown table stops in the middle of a row. */
+function endsMidTable(content: string): boolean {
+  const lines = content.trimEnd().split("\n");
+  const last = lines.at(-1)!.trim();
+  const above = lines.at(-2)?.trim() ?? "";
+  return last.startsWith("|") && above.startsWith("|") && last.split("|").length < above.split("|").length;
+}
+
+export function fromUpload(input: Upload): Doc {
+  const fetchedAt = new Date().toISOString();
+  const { url, content = "" } = input;
+  const title = input.title ?? url;
+  let doc: Doc;
+  if (input.kind === "structured") doc = fromRecords(url, input.data, "upload", fetchedAt, title);
+  else if (input.kind === "transcript") {
+    const timed = input.segments?.filter((s) => typeof s.startSeconds === "number") ?? [];
+    const segments = input.segments
+      ? timed.length === input.segments.length
+        ? timed.map((s) => ({ text: s.text.trim(), start: s.startSeconds!, end: s.endSeconds ?? s.startSeconds! }))
+        : null
+      : parseCaptions(content);
+    const plain = input.segments?.map((s) => s.text).join("\n") ?? content;
+    doc = fromTranscript(
+      { url, title, language: input.language, publishedAt: input.publishedAt, partial: input.truncated },
+      segments?.length ? segments : null, plain, "upload", fetchedAt,
+    );
+  } else if (input.kind === "pdf_text") {
+    const slices = content.split("\f").flatMap((text, i) =>
+      parsePage({ url, markdown: text, title }).slices.map((s): DocSlice => ({ ...s, page: i + 1 })),
+    );
+    if (!slices.length) throw new ReadError("empty_page");
+    doc = finish({
+      url, title, kind: "page", via: "upload", publishedAt: null, fetchedAt, partial: false, slices, media: [], next: null, hiddenInstructions: 0,
+    });
+  } else {
+    const partial = !!input.truncated || (input.kind === "markdown" && endsMidTable(content));
+    const raw = { url, title: input.title, partial };
+    doc = fromPage(input.kind === "html" ? { ...raw, html: content } : { ...raw, markdown: content }, "upload", fetchedAt);
+  }
+  return {
+    ...doc,
+    tool: input.tool,
+    language: input.language ?? doc.language,
+    partial: doc.partial || !!input.truncated,
+    publishedAt: isoDate(input.publishedAt) ?? doc.publishedAt,
+    version: input.version ?? doc.version,
+  };
+}
+
+const SCRAPE = "firecrawl:post:/scrape";
+const isPdf = (url: string) => /\.pdf$/i.test(URL.parse(url)?.pathname ?? "");
+
+/** Failures a second route might not share. A refusal, a missing page or a spent budget is final. */
+function recoverable(err: unknown): boolean {
+  if (err instanceof ReadError) return ["empty_page", "error_page", "not_text", "source_failed"].includes(err.reason);
+  if (!(err instanceof CallError)) return true;
+  if (err.scope === "local") return err.kind === "replay_miss";
+  return !(err.scope === "site" && err.status && err.status < 500);
+}
+
+async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
+  let at = url;
+  for (let hop = 0; hop <= 3; hop++) {
+    const call = await cachedCall(DIRECT, { query: { url: at } });
+    const { location, body } = call.response as DirectResponse;
+    if (location) {
+      if (!canReadDirectly(location)) throw new ReadError("redirect_refused");
+      if (sameOriginOnly && new URL(location).origin !== new URL(url).origin) throw new ReadError("redirect_refused");
+      at = location;
+      continue;
+    }
+    if (typeof body.html === "string")
+      return { ...fromPage({ url: at, html: body.html, partial: body.truncated }, "direct", call.fetchedAt), url };
+    if (typeof body.text !== "string") throw new ReadError("not_text");
+    if (/json$/.test(body.type ?? "")) {
+      const data = JSON.parse(body.text);
+      const list = Object.values(data ?? {}).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
+      const doc = fromRecords(url, Array.isArray(data) ? data : (list ?? data), "direct", call.fetchedAt);
+      const next = [data?.next, data?.next_url, data?.links?.next, data?.paging?.next].find((n) => typeof n === "string");
+      const to = next ? URL.parse(next, at) : null;
+      return { ...doc, next: to && to.origin === new URL(at).origin ? to.href : null };
+    }
+    return { ...fromPage({ url: at, markdown: body.text, partial: body.truncated }, "direct", call.fetchedAt), url };
+  }
+  throw new ReadError("redirect_loop");
+}
+
+async function readScraped(url: string): Promise<Doc> {
+  // One representation: the hidden-text check needs HTML, and a PDF has none.
+  const call = await cachedCall(SCRAPE, {
+    body: { url, formats: [isPdf(url) ? "markdown" : "rawHtml"], onlyMainContent: false },
+  });
+  const { scrape, truncated } = readScrape(call.response);
+  const status = scrape.metadata?.statusCode ?? 200;
+  if (status === 401 || status === 403) throw new ReadError("access_restricted");
+  if (status >= 400) throw new ReadError(status < 500 ? "page_missing" : "source_failed");
+  const title = scrape.metadata?.title;
+  return fromPage(
+    { url, html: scrape.rawHtml, markdown: scrape.markdown, partial: truncated, title: Array.isArray(title) ? title[0] : title },
+    "produck",
+    call.fetchedAt,
+  );
+}
+
+/** The site first, then one recovery through Produck. */
+export async function readUrl(url: string, options: { sameOriginOnly?: boolean } = {}): Promise<Doc> {
+  if (isDirectVideoOrSocialUrl(url)) return readMedia(url, url);
+  if (isPdf(url) || !canReadDirectly(url)) return readScraped(url);
+  let first: unknown;
+  try {
+    return await readDirect(url, !!options.sameOriginOnly);
+  } catch (err) {
+    if (!recoverable(err)) throw err;
+    first = err;
+  }
+  try {
+    return await readScraped(url);
+  } catch (err) {
+    // A route that was never tried says nothing about the page, so keep the reason that does.
+    if (err instanceof CallError && err.scope === "local" && !["call_budget", "deadline"].includes(err.kind)) throw first;
+    throw err;
+  }
+}
+
+export async function readMedia(url: string, title: string): Promise<Doc> {
+  const got = await transcript({ mediaUrl: url, mediaKind: classifyMediaKind(url) }).catch((err) => {
+    if (err?.status === 503) throw new ReadError("transcript_pending");
+    if (err instanceof CallError) throw err;
+    throw new ReadError("speech_unavailable");
+  });
+  const fetchedAt = new Date().toISOString();
+  if (got.warnings.length)
+    return finish({
+      url, title, kind: "page_description", via: "produck", publishedAt: null, fetchedAt, partial: false,
+      slices: [slice(got.content, title)], media: [], next: null, hiddenInstructions: 0,
+    });
+  const raw = got.videoMeta.segments;
+  const timed = raw?.length && raw.every((s) => typeof s.offsetMs === "number");
+  return fromTranscript(
+    { url, title, language: got.videoMeta.language },
+    timed
+      ? raw.map((s) => ({ text: s.text.trim(), start: s.offsetMs! / 1000, end: (s.offsetMs! + (s.durationMs ?? 0)) / 1000 }))
+      : null,
+    got.content,
+    "produck",
+    fetchedAt,
+  );
+}
+
+/** Records a specialist API returned are evidence themselves; fetching their web pages would pay twice. */
+export function fromSpecialist(engine: string, response: any, fetchedAt: string): Doc[] {
+  const body = response?.body ?? response;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const doc = (url: string, title: string, markdown: string, publishedAt?: string) =>
+    ({ ...fromPage({ url, title, markdown }, "produck", fetchedAt), kind: "structured" as const, title, publishedAt: isoDate(publishedAt) });
+  if (engine === "osv")
+    return (body.vulns ?? []).slice(0, 5).map((v: any) => {
+      const fixed = (v.affected ?? []).flatMap((a: any) => a.ranges ?? []).flatMap((r: any) => r.events ?? []).map((e: any) => e.fixed).filter(Boolean);
+      const title = text(v.summary) || String(v.id);
+      return doc(
+        `https://osv.dev/vulnerability/${encodeURIComponent(v.id)}`,
+        title,
+        [`# ${title}`, `Advisory ${v.id}${v.aliases?.length ? ` (${v.aliases.join(", ")})` : ""}.`, fixed.length ? `Fixed in version ${[...new Set(fixed)].join(", ")}.` : "", text(v.details)].filter(Boolean).join("\n\n"),
+        v.published,
+      );
+    });
+  if (engine === "github")
+    return (body.items ?? []).slice(0, 3).map((r: any) =>
+      doc(r.html_url, String(r.full_name), [`# ${r.full_name}`, text(r.description), `The repository has ${r.stargazers_count} stars and its main language is ${r.language}.`].filter(Boolean).join("\n\n"), r.updated_at),
+    );
+  if (engine === "gleif")
+    return (body.data ?? []).slice(0, 3).map((r: any) => {
+      const e = r.attributes?.entity ?? {};
+      return doc(`https://search.gleif.org/#/record/${encodeURIComponent(r.id)}`, text(e.legalName?.name) || r.id, `# ${e.legalName?.name}\n\nThe legal entity identifier (LEI) of ${e.legalName?.name} is ${r.id}.\n\nThe legal entity status is ${e.status}, registered in ${e.jurisdiction}.`);
+    });
+  return (body.results ?? []).slice(0, 3).map((r: any) =>
+    doc(r.doi || r.id, text(r.display_name), `# ${r.display_name}\n\nThis paper was published on ${r.publication_date} and has ${r.cited_by_count} citations.`, r.publication_date),
+  );
+}
+
+const lines = (doc: Doc) =>
+  doc.slices.filter((s) => !s.chrome).flatMap((s) => s.text.split("\n")).map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l && !/^\|[\s|-]+$/.test(l));
+
+/** A full copy may replace a cut-off one only if it repeats what the cut-off one said. */
+export function sameVersion(cut: Doc, full: Doc): boolean {
+  const kept = lines(cut).slice(0, -1); // the last line is where it was cut
+  const whole = new Set(lines(full));
+  return kept.length >= 2 && kept.filter((l) => whole.has(l)).length / kept.length >= 0.9;
+}

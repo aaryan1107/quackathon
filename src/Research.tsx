@@ -1,0 +1,498 @@
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowUpRight, ChevronRight, CircleHelp, LoaderCircle, Plus, X } from "lucide-react";
+import type { Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
+import { count, hostOf, plural, post, webLink } from "./api";
+import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
+
+type Passage = Awaited<ReturnType<typeof openEvidence>>;
+type Trace = Awaited<ReturnType<typeof readTrace>>;
+interface Paste {
+  url: string;
+  kind: "markdown" | "html" | "transcript";
+  content: string;
+}
+
+const STATUS = {
+  found: "Every question has a candidate passage.",
+  partial: "Part of this is still open.",
+  blocked: "Nothing could be read.",
+  not_found: "Nothing in the pages read answers this.",
+};
+
+const cells = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+
+export function Research() {
+  const [query, setQuery] = useState("");
+  const [questions, setQuestions] = useState("");
+  const [urls, setUrls] = useState("");
+  const [pastes, setPastes] = useState<Paste[]>([]);
+  const [maxCalls, setMaxCalls] = useState("8");
+  const [mapTokens, setMapTokens] = useState("1500");
+  const [project, setProject] = useState("workbench");
+  const [version, setVersion] = useState("");
+  const [enumerate, setEnumerate] = useState(false);
+  const [outage, setOutage] = useState(false);
+
+  const [map, setMap] = useState<EvidenceMap | null>(null);
+  const [ran, setRan] = useState({ project: "workbench", maxCalls: 8 });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const result = useRef<HTMLDivElement>(null);
+
+  async function run(request: Record<string, unknown>, settings: typeof ran) {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await post<EvidenceMap>("/api/research", request);
+      setMap(next);
+      setRan(settings);
+      requestAnimationFrame(() => result.current?.focus({ preventScroll: matchMedia("(min-width: 1024px)").matches }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const calls = Number(maxCalls);
+    const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+    const inputs = [...lines(urls).map((url) => ({ kind: "url", url })), ...pastes.filter((p) => p.content.trim())];
+    void run(
+      {
+        query,
+        project,
+        ...(lines(questions).length ? { questions: lines(questions) } : {}),
+        ...(inputs.length ? { inputs } : {}),
+        ...(version.trim() ? { freshness: { version: version.trim() } } : {}),
+        ...(enumerate ? { enumerate } : {}),
+        ...(outage ? { simulate: "produck_outage" } : {}),
+        budget: { maxCalls: calls, mapTokens: Number(mapTokens) },
+      },
+      { project, maxCalls: calls },
+    );
+  }
+
+  function more() {
+    const calls = Math.min(50, Math.max(ran.maxCalls, map!.usage.outboundAttempts) + 8);
+    void run({ continuation: map!.continuation, project: ran.project, budget: { maxCalls: calls } }, { ...ran, maxCalls: calls });
+  }
+
+  function fill(example: Example) {
+    setQuery(example.query);
+    setQuestions(example.questions.join("\n"));
+    setUrls(example.urls.join("\n"));
+    setPastes(example.pastes);
+    setMaxCalls(String(example.maxCalls));
+    setVersion("");
+    setEnumerate(false);
+    setOutage(false);
+  }
+
+  const setPaste = (i: number, change: Partial<Paste>) => setPastes(pastes.map((p, j) => (j === i ? { ...p, ...change } : p)));
+
+  return (
+    <div className="lg:grid lg:min-h-[calc(100dvh-3.25rem)] lg:grid-cols-[24rem_minmax(0,1fr)]">
+      <form onSubmit={submit} className="space-y-5 border-line bg-panel p-4 max-lg:border-b sm:p-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r">
+        <Field label="What are you researching?">
+          <textarea className="field" rows={2} required maxLength={1000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="GitHub REST API rate limits" />
+        </Field>
+        <Field label="Questions to answer" hint="One fact per line, up to 8. Leave empty to use the topic itself.">
+          <textarea className="field" rows={4} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder={"How many requests per hour without a login?\nWhat happens after the limit?"} />
+        </Field>
+        <Field label="Pages to read" hint="One https address per line. Leave empty to search the web.">
+          <textarea className="field" rows={2} value={urls} onChange={(e) => setUrls(e.target.value)} placeholder="https://" inputMode="url" spellCheck={false} />
+        </Field>
+
+        {pastes.map((p, i) => (
+          <fieldset key={i} className="space-y-2 rounded-md border border-line bg-paper p-3">
+            <legend className="sr-only">Pasted text {i + 1}</legend>
+            <div className="flex gap-2">
+              <select aria-label="Format" className="field w-auto" value={p.kind} onChange={(e) => setPaste(i, { kind: e.target.value as Paste["kind"] })}>
+                <option value="markdown">Text</option>
+                <option value="html">HTML</option>
+                <option value="transcript">Transcript</option>
+              </select>
+              <input aria-label="Where it came from" className="field min-w-0" required value={p.url} onChange={(e) => setPaste(i, { url: e.target.value })} placeholder="https://example.com/page" spellCheck={false} />
+              <button type="button" aria-label={`Remove pasted text ${i + 1}`} className="shrink-0 rounded-md px-2 text-soft hover:text-gap" onClick={() => setPastes(pastes.filter((_, j) => j !== i))}>
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+            <textarea aria-label="Content" className="field font-serif" rows={4} value={p.content} onChange={(e) => setPaste(i, { content: e.target.value })} />
+          </fieldset>
+        ))}
+        <button type="button" className="btn-quiet w-full" onClick={() => setPastes([...pastes, { url: "", kind: "markdown", content: "" }])}>
+          <Plus className="size-4" aria-hidden /> Paste text you already have
+        </button>
+
+        <Field label="Outside calls allowed" hint="Pages, searches and retries all count. 0 stays offline.">
+          <input type="number" className="field" required min={0} max={50} value={maxCalls} onChange={(e) => setMaxCalls(e.target.value)} />
+        </Field>
+
+        <details className="group">
+          <summary className="flex list-none items-center gap-1 py-1 font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> More settings
+          </summary>
+          <div className="mt-3 space-y-4">
+            <Field label="Size of the result, in tokens">
+              <input type="number" className="field" required min={600} max={8000} step={100} value={mapTokens} onChange={(e) => setMapTokens(e.target.value)} />
+            </Field>
+            <Field label="Product version" hint="Skips passages about other versions.">
+              <input className="field" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="4.2" />
+            </Field>
+            <Field label="Project" hint="Saved pages are reused inside one project only.">
+              <input className="field" required pattern="[\w.\-]{1,64}" value={project} onChange={(e) => setProject(e.target.value)} />
+            </Field>
+            <Check checked={enumerate} onChange={setEnumerate}>Read every page of a list, within the call limit</Check>
+            <Check checked={outage} onChange={setOutage}>Simulate a Produck outage</Check>
+          </div>
+        </details>
+
+        <div className="sticky bottom-0 lg:-bottom-6 -mx-4 -mb-4 border-t border-line bg-panel p-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+          <button className="btn-main w-full" disabled={busy}>
+            {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+            {busy ? "Researching…" : "Research"}
+          </button>
+        </div>
+      </form>
+
+      <div ref={result} tabIndex={-1} aria-busy={busy} className="min-w-0 scroll-mt-4 p-4 outline-none sm:p-6 lg:px-10 lg:py-8">
+        <p role="status" className="sr-only">{busy ? "Researching…" : map ? STATUS[map.status] : ""}</p>
+        {error && (
+          <p role="alert" className="mb-6 max-w-3xl rounded-md bg-gap-bg px-4 py-3 text-gap">{error}</p>
+        )}
+        {busy && !map ? (
+          <Skeleton />
+        ) : map ? (
+          <div className={busy ? "opacity-50 transition-opacity" : "transition-opacity"}>
+            <Result key={`${map.trace}-${map.usage.outboundAttempts}-${map.usage.elapsedMs}`} map={map} project={ran.project} onMore={more} busy={busy} />
+          </div>
+        ) : (
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-semibold tracking-tight">Get the sentences that matter, and see what is missing</h2>
+            <p className="mt-3 text-soft">
+              Ask for a few facts. QuackLens reads the sources, keeps the exact words that bear on each question, and leaves a question open when nothing supports an answer.
+            </p>
+            <p className="mt-6">Fill the form with an example:</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {EXAMPLES.map((example) => (
+                <button key={example.label} type="button" className="btn-quiet" onClick={() => fill(example)}>{example.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="font-medium">{label}</span>
+      {hint && <span className="block text-sm text-soft">{hint}</span>}
+      <span className="mt-1.5 block">{children}</span>
+    </label>
+  );
+}
+function Check({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex items-start gap-2.5 py-1">
+      <input type="checkbox" className="mt-1 size-4" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
+  );
+}
+function Skeleton() {
+  return (
+    <div aria-hidden className="max-w-3xl animate-pulse space-y-4">
+      {["w-1/2", "w-full", "w-4/5", "w-2/5", "w-full", "w-3/5"].map((w, i) => (
+        <div key={i} className={`h-4 rounded bg-panel ${w}`} />
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------- result
+
+function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: string; onMore: () => void; busy: boolean }) {
+  const evidence = (ids: string[] = []) => ids.flatMap((id) => map.evidence.find((e) => e.id === id) ?? []);
+  const general = map.gaps.filter((g) => !g.question);
+  const left = Object.entries(map.omitted);
+  const show = (e: Evidence, note?: string) => (
+    <Quote key={e.id} evidence={e} note={note} source={map.sources.find((s) => s.id === e.snapshot)!} task={map.trace} project={project} />
+  );
+  return (
+    <div className="max-w-3xl">
+      <h2 className="text-2xl font-semibold tracking-tight">{STATUS[map.status]}</h2>
+      {map.usage.simulated && <p className="mt-2 font-medium text-gap">Produck was switched off for this run as a simulation.</p>}
+      <Reading usage={map.usage} />
+
+      <ol className="mt-8 divide-y divide-line border-y border-line">
+        {map.questions.map((q) => {
+          const main = evidence(q.candidates);
+          const limits = evidence(q.qualifiers).filter((e) => !main.includes(e));
+          const near = evidence(q.near).filter((e) => !main.includes(e) && !limits.includes(e));
+          const open = map.gaps.filter((g) => g.question === q.id);
+          const conflict = map.conflicts?.filter((c) => c.question === q.id) ?? [];
+          return (
+            <li key={q.id} className="py-6">
+              <h3 className="text-lg font-semibold">{q.text}</h3>
+              {open.map((g) => (
+                <p key={g.reason} className="mt-2 flex gap-2 text-gap">
+                  <CircleHelp className="mt-0.5 size-4.5 shrink-0" aria-hidden /> <span>{GAP_TEXT[g.reason] ?? g.reason}{g.reading && ` ${READING_TEXT[g.reading]}`}</span>
+                </p>
+              ))}
+              {conflict.length > 0 && <p className="mt-2 text-gap">Sources disagree on this. Compare the quotes before using one.</p>}
+              <ul className="mt-3 space-y-5">
+                {main.slice(0, 2).map((e) => show(e))}
+                {limits.map((e) => show(e, "May limit the answer above"))}
+                {near.map((e) => show(e, "Related, but does not clearly answer"))}
+              </ul>
+              {main.length > 2 && (
+                <div className="mt-3">
+                  <Fold title={plural(main.length - 2, "more candidate passage")}>
+                    <ul className="space-y-5">{main.slice(2).map((e) => show(e))}</ul>
+                  </Fold>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {(general.length > 0 || map.continuation) && (
+        <section className="mt-8">
+          <h3 className="text-lg font-semibold">What got in the way</h3>
+          <ul className="mt-2 space-y-1.5">
+            {general.map((g, i) => (
+              <GapLine key={i} gap={g} sources={map.sources} />
+            ))}
+          </ul>
+          {map.continuation && (
+            <button type="button" className="btn-quiet mt-4" onClick={onMore} disabled={busy}>
+              Continue with 8 more calls
+            </button>
+          )}
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h3 className="text-lg font-semibold">Sources read</h3>
+        {map.sources.length ? (
+          <ul className="mt-2 space-y-2">
+            {map.sources.map((s) => (
+              <li key={s.id} className="min-w-0">
+                <SourceLink source={s} full />
+                <span className="block text-sm text-soft">{sourceNotes(s)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-soft">None of the pages read are used in this result.</p>
+        )}
+        {left.length > 0 && (
+          <p className="mt-3 text-soft">Left out: {left.map(([reason, n]) => plural(n, ...(OMITTED_TEXT[reason] ?? [reason, reason]))).join(", ")}.</p>
+        )}
+      </section>
+
+      <div className="mt-8 divide-y divide-line border-y border-line">
+        <Steps task={map.trace} project={project} />
+        <Fold title="Exactly what the agent receives">
+          <pre tabIndex={0} aria-label="JSON result" className="max-h-96 overflow-auto rounded-md bg-panel p-3 font-mono text-xs leading-relaxed">{JSON.stringify(map, null, 2)}</pre>
+        </Fold>
+      </div>
+    </div>
+  );
+}
+
+/** What was read against what is handed over, drawn to scale. */
+function Reading({ usage }: { usage: EvidenceMap["usage"] }) {
+  const { sourceTokens: read, mapTokens: given } = usage;
+  const cost = [
+    usage.outboundAttempts ? plural(usage.outboundAttempts, "outside call") : "No outside calls",
+    usage.cacheHits + usage.snapshotsReused ? `${plural(usage.cacheHits + usage.snapshotsReused, "saved copy", "saved copies")} reused` : "",
+    `${(usage.elapsedMs / 1000).toFixed(1)} seconds`,
+    usage.providerCredits === null ? "Produck credits not reported" : "no credits spent",
+  ].filter(Boolean);
+  return (
+    <div className="mt-3">
+      {read > 0 && (
+        <p>
+          {given < read ? (
+            <>The sources hold {count(read)} tokens. The agent receives <mark>{count(given)}</mark>.</>
+          ) : (
+            <>The sources hold only {plural(read, "token")}, so this result, at {count(given)}, is longer than reading them.</>
+          )}
+        </p>
+      )}
+      {given < read && (
+        <div aria-hidden className="mt-2 h-3 overflow-hidden rounded-xs bg-line">
+          <div className="h-full min-w-1 bg-[#f2c200]" style={{ width: `${(given / read) * 100}%` }} />
+        </div>
+      )}
+      <p className="mt-2 text-sm text-soft">{cost.join(", ")}. {usage.ranking === "hybrid" ? "Matched by meaning and wording." : "Matched by wording only."}</p>
+    </div>
+  );
+}
+
+function sourceNotes(s: Source): string {
+  const via = { direct: "read directly", produck: "read through Produck", upload: "text you supplied", snapshot: "saved copy from this project" } as Record<string, string>;
+  return [
+    via[s.via] ?? s.via,
+    s.kind.replaceAll("_", " "),
+    s.publishedAt ? `published ${s.publishedAt}` : "",
+    s.partial ? "incomplete copy" : "",
+    s.stale ? "out of date" : "",
+    s.nextPage ? `page ${s.nextPage} not read` : "",
+  ].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase());
+}
+
+function SourceLink({ source, href, full }: { source: Source; href?: string; full?: boolean }) {
+  const link = webLink(href ?? source.url);
+  const text = full ? source.title ?? source.url : hostOf(source.url);
+  if (!link) return <span className="break-words">{text}</span>;
+  return (
+    <a className="textlink break-words" href={link} target="_blank" rel="noreferrer noopener">
+      {text}
+      <ArrowUpRight className="ml-0.5 inline size-3.5" aria-label="(opens in a new tab)" />
+    </a>
+  );
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function Quote({ evidence: e, source, task, project, note }: { evidence: Evidence; source: Source; task: string; project: string; note?: string }) {
+  const [passage, setPassage] = useState<Passage | null>(null);
+  const [shown, setShown] = useState(false);
+  const [error, setError] = useState("");
+  async function toggle() {
+    setShown(!shown);
+    if (shown || passage) return;
+    setError("");
+    try {
+      setPassage(await post<Passage>("/api/research/open", { task, id: e.id, project }));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  const heads = e.columns ? cells(e.columns) : [];
+  return (
+    <li>
+      {note && <p className="mb-1 text-sm text-soft">{note}</p>}
+      {heads.length ? (
+        <dl className="grid gap-x-4 gap-y-1 font-serif text-lg leading-snug grid-cols-[minmax(5rem,auto)_minmax(0,1fr)]">
+          {cells(e.quote).map((cell, i) => (
+            <div key={i} className="contents">
+              <dt className="text-soft">{heads[i] || "Row"}</dt>
+              <dd className="min-w-0 break-words"><mark>{cell || "empty"}</mark></dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <blockquote className="max-w-[68ch] font-serif text-lg leading-relaxed break-words"><mark>{e.quote}</mark></blockquote>
+      )}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-soft">
+        <span className="min-w-0">
+          <SourceLink source={source} href={e.link} />
+          {e.startSeconds !== undefined && ` at ${clock(e.startSeconds)}`}
+          {e.page ? ` page ${e.page}` : ""}
+          {e.section && ` under “${e.section}”`}
+        </span>
+        {e.negated && !heads.length && <span>Contains a “no” or “not”</span>}
+        {e.copies && <span>{plural(e.copies, "identical copy", "identical copies")} elsewhere</span>}
+        <button type="button" className="textlink py-1" aria-expanded={shown} onClick={toggle}>{shown ? "Hide surrounding text" : "Show surrounding text"}</button>
+      </p>
+      {shown && (
+        <div className="mt-2 rounded-md bg-panel p-4">
+          {error ? <p role="alert" className="text-gap">{error}</p> : passage ? <Around passage={passage} /> : <p role="status" className="text-soft">Opening the passage…</p>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Around({ passage: p }: { passage: Passage }) {
+  const at = p.content.indexOf(p.quote);
+  return (
+    <>
+      {p.superseded && <p className="mb-2 text-sm text-gap">The page has changed since this was quoted. This is the version that was cited.</p>}
+      <div tabIndex={0} role="region" aria-label="Surrounding text" className="max-h-80 overflow-auto font-serif leading-relaxed break-words whitespace-pre-wrap">
+        {at < 0 ? p.content : (
+          <>
+            {p.content.slice(0, at)}
+            <mark>{p.quote}</mark>
+            {p.content.slice(at + p.quote.length)}
+          </>
+        )}
+      </div>
+      <p className="mt-2 text-sm text-soft">This section is {plural(p.tokens, "token")} of a {count(p.sourceTokens)} token source.</p>
+    </>
+  );
+}
+
+function GapLine({ gap, sources }: { gap: Gap; sources: Source[] }) {
+  const about = gap.url ?? sources.find((s) => s.id === gap.source)?.url;
+  return (
+    <li className="break-words">
+      {GAP_TEXT[gap.reason] ?? gap.reason}
+      {gap.provider && ` (${gap.provider})`}
+      {about && <span className="block text-sm break-all text-soft">{about}</span>}
+    </li>
+  );
+}
+
+function Fold({ title, children, onOpen }: { title: string; children: ReactNode; onOpen?: () => void }) {
+  return (
+    <details className="group py-1.5" onToggle={(e) => e.currentTarget.open && onOpen?.()}>
+      <summary className="flex list-none items-center gap-1.5 py-1.5 font-medium [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> {title}
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
+function Steps({ task, project }: { task: string; project: string }) {
+  const [trace, setTrace] = useState<Trace | null>(null);
+  const [error, setError] = useState("");
+  const load = () => {
+    if (!trace) post<Trace>("/api/research/trace", { task, project }).then(setTrace, (e: Error) => setError(e.message));
+  };
+  return (
+    <Fold title="Steps taken" onOpen={load}>
+      {error && <p role="alert" className="text-gap">{error}</p>}
+      {trace && !trace.steps.length && <p className="text-soft">It only used the text you supplied. Nothing was called.</p>}
+      {trace && trace.steps.length > 0 && (
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Steps">
+          <table className="w-full min-w-xl text-left text-sm">
+            <thead className="text-soft">
+              <tr className="[&>th]:pr-4 [&>th]:pb-2 [&>th]:font-medium">
+                <th scope="col">Step</th>
+                <th scope="col">Outcome</th>
+                <th scope="col" className="text-right">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trace.steps.map((s, i) => (
+                <tr key={i} className="border-t border-line align-top [&>td]:py-2 [&>td]:pr-4">
+                  <td>
+                    {s.step === "call" || s.step === "skip" ? s.route : `${s.step}${s.route ? `, ${s.route}` : ""}`}
+                    {s.url && <span className="block max-w-md break-all text-soft">{s.url}</span>}
+                    {s.offered && <span className="block max-w-md break-words text-soft">Produck offered {s.offered.join(", ") || "nothing"}</span>}
+                  </td>
+                  <td className={s.ok ? "" : "text-gap"}>
+                    {s.step === "skip" ? "Not called. " : s.ok ? (s.cached ? "Saved copy" : "Done") : "Failed. "}
+                    {s.reason && (STEP_REASON[s.reason] ?? s.reason.replaceAll("_", " "))}
+                  </td>
+                  <td className="text-right whitespace-nowrap">{s.ms === undefined ? "" : `${count(s.ms)} ms`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Fold>
+  );
+}

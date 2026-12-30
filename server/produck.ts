@@ -6,10 +6,30 @@ export interface ProduckPayload {
   path_params?: Record<string, string>;
 }
 
+export type CallKind =
+  | "quota" | "outage" | "failed"
+  // Refused here, before anything was sent.
+  | "call_budget" | "deadline" | "unpriced_call" | "process_cap" | "replay_miss" | "provider_quota" | "produck_unavailable";
+
+/**
+ * Who failed decides what can still be tried. "router" is Produck itself, so every route through it is
+ * affected. "provider" is one service behind it. "site" is the page's own server. "local" was never sent.
+ */
+export class CallError extends Error {
+  constructor(
+    readonly scope: "router" | "provider" | "site" | "local",
+    readonly kind: CallKind,
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
 function getApiKey(): string {
   const key = process.env.PRODUCK_API_KEY?.trim();
   if (!key) {
-    throw new Error("PRODUCK_API_KEY is not set in .env");
+    throw new CallError("router", "outage", "PRODUCK_API_KEY is not set in .env");
   }
   return key;
 }
@@ -32,10 +52,16 @@ export async function callProduck<T = unknown>(routeId: string, payload: Produck
           },
     ),
     signal: AbortSignal.timeout(60000),
+  }).catch((err: Error) => {
+    if (err.name === "TimeoutError") throw new CallError("provider", "failed", `Produck ${routeId} timed out`);
+    throw new CallError("router", "outage", "Produck is unreachable");
   });
 
   if (!res.ok) {
-    throw new Error(`Produck ${routeId} failed (${res.status})`);
+    const message = `Produck ${routeId} failed (${res.status})`;
+    if ([402, 429].includes(res.status)) throw new CallError("router", "quota", message, res.status);
+    if ([401, 403].includes(res.status) || res.status >= 500) throw new CallError("router", "outage", message, res.status);
+    throw new CallError("provider", "failed", message, res.status);
   }
 
   const text = await res.text();

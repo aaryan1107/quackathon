@@ -7,6 +7,7 @@
     "dev": "concurrently \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch --env-file=.env server/index.ts",
     "dev:client": "vite",
+    "mcp": "node --import tsx server/mcp.ts",
     "build": "vite build",
     "test": "node --import tsx --test tests/*.test.ts",
     "bench": "node --import tsx bench/run.ts"
@@ -24,6 +25,9 @@
   },
   "homepage": "https://github.com/aaryan1107/quackathon#readme",
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "domhandler": "^6.0.1",
@@ -32,7 +36,8 @@
     "gpt-tokenizer": "^4.1.2",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

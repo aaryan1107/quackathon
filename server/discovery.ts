@@ -10,6 +10,24 @@ const profiles = {
 } as const;
 export type Specialist = (typeof profiles)[AgentRole][0];
 
+interface Card {
+  requiredParams?: { name: string; in?: string }[];
+  requestBody?: { required?: unknown };
+}
+/** Every input the route demands must be in the payload, in the place the route reads it from. */
+function canFill(card: Card | undefined, payload: ProduckPayload): boolean {
+  const places: Record<string, object> = {
+    query: payload.query ?? {},
+    path: payload.path_params ?? {},
+    body: payload.body ?? {},
+  };
+  const fields = card?.requestBody?.required;
+  return (
+    (card?.requiredParams ?? []).every((p) => Object.hasOwn(places[p.in ?? "query"] ?? {}, p.name)) &&
+    (!Array.isArray(fields) || fields.every((name) => Object.hasOwn(places.body, name)))
+  );
+}
+
 export async function discover(role: AgentRole, text: string, trace: FindSource[]) {
   const [engine, query, route] = profiles[role];
   const step: FindSource = { route: "discovery:" + engine, ok: false, cached: false, networkMs: 0, results: 0 };
@@ -30,13 +48,14 @@ export async function discover(role: AgentRole, text: string, trace: FindSource[
     step.cached = found.cached;
     step.networkMs = found.networkMs;
     const { candidates } = found.response as {
-      candidates: { routeId: string; auth_status: string; card?: { requiredParams?: { name: string }[] } }[];
+      candidates: { routeId: string; auth_status: string; card?: Card }[];
     };
+    step.offered = candidates.map((c) => c.routeId).slice(0, 10);
     const candidate = candidates.find((c) => c.routeId === route);
     if (
       !candidate ||
       !["public", "instant"].includes(candidate.auth_status) ||
-      candidate.card?.requiredParams?.some((p) => !Object.hasOwn(payload.query ?? {}, p.name))
+      !canFill(candidate.card, payload)
     ) {
       step.error = "Skipped unavailable route";
       return;

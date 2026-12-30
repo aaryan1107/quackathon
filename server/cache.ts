@@ -3,10 +3,14 @@
 // refresh: ignore what is cached, call Produck, overwrite the entry (the cold run). Once per request per
 //          process, so inspect() then open() on one page is still one call
 // replay:  cache only. A miss is an error, so a replay can never spend a credit.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { callProduck, type ProduckPayload } from "./produck.js";
+import { fetchDirect } from "./direct.js";
+import { CallError, callProduck, type ProduckPayload } from "./produck.js";
+
+export { CallError };
 
 export type CacheMode = "live" | "refresh" | "replay";
 
@@ -17,8 +21,25 @@ interface Entry {
   latencyMs: number;
   ok: boolean;
   error?: string;
+  scope?: CallError["scope"];
+  kind?: CallError["kind"];
+  status?: number;
   response?: unknown;
 }
+
+/** What a research task needs to know about the calls made on its behalf. */
+export interface CallMeter {
+  /** Recordings are kept per project, so one project cannot see what another fetched. */
+  namespace: string;
+  maxAgeMs: number;
+  /** Throws a local CallError when the call may not be made. Returns how to report its outcome. */
+  take(route: string, payload: ProduckPayload): (error: CallError | null, ms: number) => void;
+  cacheHit(route: string, payload: ProduckPayload): void;
+  remainingMs(): number;
+}
+const meters = new AsyncLocalStorage<CallMeter>();
+export const withMeter = <T>(meter: CallMeter, work: () => Promise<T>) => meters.run(meter, work);
+export const projectDir = (namespace: string) => path.join(cacheDir(), "projects", namespace);
 
 export interface CachedCall {
   response: unknown;
@@ -76,30 +97,6 @@ const inFlight = new Map<string, Promise<CachedCall>>();
 /** A plain GET, recorded like any other call. It does not go through Produck and costs no credits. */
 export const DIRECT = "http:get";
 
-async function fetchDirect(url: string): Promise<unknown> {
-  const target = new URL(url);
-  if (
-    target.protocol !== "https:" ||
-    target.port ||
-    ![
-      "expressjs.com",
-      "docs.github.com",
-      "developers.cloudflare.com",
-      "en.wikipedia.org",
-      "danluu.com",
-      "brandur.org",
-    ].includes(target.hostname)
-  )
-    throw Error("Direct fallback unavailable for this host");
-  const res = await fetch(url, {
-    redirect: "error",
-    headers: { "User-Agent": "QuackLens/1.0", Accept: "text/html,application/xhtml+xml" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!/html/.test(res.headers.get("content-type") ?? "")) throw new Error("not an HTML page");
-  return { status: res.status, body: { html: await res.text() } };
-}
-
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
 const network: Transport = (route, payload) =>
   route === DIRECT ? fetchDirect(String(payload.query?.url)) : callProduck(route, payload);
@@ -122,43 +119,70 @@ async function writeEntry(file: string, entry: Entry): Promise<void> {
   await rename(tmp, file);
 }
 
-async function run(route: string, payload: ProduckPayload, file: string): Promise<CachedCall> {
+/** Errors keep their class through the disk, so a replay takes the same recovery path. */
+function toCallError(route: string, err: unknown): CallError {
+  if (err instanceof CallError) return err;
+  const message = err instanceof Error ? err.message : String(err);
+  if (route === DIRECT) return new CallError("site", "failed", message);
+  return new CallError("provider", /\b(429|402)\b/.test(message) ? "quota" : "failed", message);
+}
+
+async function run(route: string, payload: ProduckPayload, dir: string, name: string): Promise<CachedCall> {
   const mode = cacheMode();
+  const meter = meters.getStore();
+  const file = path.join(dir, name);
   if (mode !== "refresh" || refreshed.has(file)) {
-    const hit = await readEntry(file);
+    // A replay may fall back on the shared recordings. A live project only ever sees its own.
+    const hit = (await readEntry(file)) ?? (mode === "replay" ? await readEntry(path.join(cacheDir(), name)) : null);
+    const expired = mode !== "replay" && !!meter && Date.now() - Date.parse(hit?.fetchedAt ?? "") >= meter.maxAgeMs;
     if (
       hit?.ok &&
+      !expired &&
       (mode === "replay" || route !== "supadata:get:/transcript/{jobId}" || (hit.response as any)?.body?.content)
-    )
+    ) {
+      meter?.cacheHit(route, payload);
       return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
+    }
     if (mode === "replay") {
-      throw new Error(
-        hit
-          ? `${route} failed when recorded: ${hit.error}`
-          : `${route} is not in the cache (replay mode makes no live calls)`,
-      );
+      if (!hit) throw new CallError("local", "replay_miss", `${route} is not in the cache (replay mode makes no live calls)`);
+      throw new CallError(hit.scope ?? "provider", hit.kind ?? "failed", `${route} failed when recorded: ${hit.error}`, hit.status);
     }
   }
 
+  const settle = meter?.take(route, payload);
   if (route !== DIRECT) {
     const cap = Number(process.env.QUACK_MAX_LIVE_CALLS ?? 12);
-    if (!Number.isSafeInteger(cap) || liveCalls >= cap)
-      throw new Error(`live call cap of ${cap} reached; ${route} not called`);
+    if (!Number.isSafeInteger(cap) || liveCalls >= cap) {
+      const capped = new CallError("local", "process_cap", `live call cap of ${cap} reached; ${route} not called`);
+      settle?.(capped, 0);
+      throw capped;
+    }
     liveCalls += 1;
   }
 
   refreshed.add(file);
   const started = Date.now();
   const entry: Entry = { route, payload, fetchedAt: new Date().toISOString(), latencyMs: 0, ok: false };
+  let failure: CallError | null = null;
   try {
     entry.response = await transport(route, payload);
-    const failure = upstreamError(entry.response);
-    entry.ok = !failure;
-    if (failure) entry.error = failure;
+    const upstream = upstreamError(entry.response);
+    if (upstream) {
+      const status = Number((entry.response as any)?.status ?? (entry.response as any)?.body?.statusCode) || undefined;
+      failure = new CallError(
+        route === DIRECT ? "site" : "provider",
+        status === 429 || status === 402 ? "quota" : "failed",
+        upstream,
+        status,
+      );
+    }
   } catch (err) {
-    entry.error = err instanceof Error ? err.message : String(err);
+    failure = toCallError(route, err);
   }
+  entry.ok = !failure;
+  if (failure) Object.assign(entry, { error: failure.message, scope: failure.scope, kind: failure.kind, status: failure.status });
   entry.latencyMs = Date.now() - started;
+  settle?.(failure, entry.latencyMs);
 
   // A failure is recorded so a replay reproduces it, but never replaces a good entry.
   if (entry.ok || !(await readEntry(file))?.ok) await writeEntry(file, entry);
@@ -166,15 +190,28 @@ async function run(route: string, payload: ProduckPayload, file: string): Promis
     path.join(cacheDir(), "ledger.jsonl"),
     `${JSON.stringify({ at: entry.fetchedAt, route, ok: entry.ok, ms: entry.latencyMs })}\n`,
   );
-  if (!entry.ok) throw new Error(`${route} failed: ${entry.error}`);
+  if (failure) throw new CallError(failure.scope, failure.kind, `${route} failed: ${failure.message}`, failure.status);
   return { response: entry.response, fetchedAt: entry.fetchedAt, networkMs: entry.latencyMs, cached: false };
 }
 
 export function cachedCall(route: string, payload: ProduckPayload): Promise<CachedCall> {
-  const key = cacheKey(route, payload);
-  const pending = inFlight.get(key);
-  if (pending) return pending;
-  const job = run(route, payload, path.join(cacheDir(), `${key}.json`)).finally(() => inFlight.delete(key));
-  inFlight.set(key, job);
-  return job;
+  const meter = meters.getStore();
+  const dir = meter ? path.join(projectDir(meter.namespace), "calls") : cacheDir();
+  const name = `${cacheKey(route, payload)}.json`;
+  const key = path.join(dir, name);
+  let job = inFlight.get(key);
+  if (!job) {
+    job = run(route, payload, dir, name).finally(() => inFlight.delete(key));
+    inFlight.set(key, job);
+  }
+  if (!meter) return job;
+  // Past the deadline the task stops waiting. The call was already paid for, so it still lands on disk.
+  let timer: NodeJS.Timeout;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new CallError("local", "deadline", "task deadline reached")),
+      Math.max(0, meter.remainingMs()),
+    );
+  });
+  return Promise.race([job, deadline]).finally(() => clearTimeout(timer));
 }

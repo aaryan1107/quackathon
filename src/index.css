@@ -1,1 +1,86 @@
 @import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/source-serif-4";
+
+/* The interface speaks in the sans. Source text is set in the serif. The marker colour appears only
+   behind words the agent receives, so yellow always means "this is in the result". */
+@theme {
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --color-paper: #ffffff;
+  --color-panel: #f1f5f4;
+  --color-line: #d3dcda;
+  --color-ink: #14211f;
+  --color-soft: #4c5d5a;
+  --color-action: #12463f;
+  --color-action-hover: #0c332e;
+  --color-marker: #ffe88a;
+  --color-gap: #8f3411;
+  --color-gap-bg: #fdf1ea;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    accent-color: var(--color-action);
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--color-action);
+    color: #fff;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+  }
+  mark {
+    background: var(--color-marker);
+    color: inherit;
+    padding: 0.08em 0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@utility field {
+  @apply min-h-10 w-full rounded-md border border-[#75867f] bg-paper px-3 py-2 text-ink placeholder:text-[#64736f] max-sm:text-base;
+}
+@utility btn {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 font-medium transition-colors duration-150 disabled:opacity-50;
+}
+@utility btn-main {
+  @apply btn bg-action text-white enabled:hover:bg-action-hover;
+}
+@utility btn-quiet {
+  @apply btn border border-line bg-paper text-ink enabled:hover:border-action enabled:hover:text-action;
+}
+@utility textlink {
+  @apply text-action underline decoration-action/40 underline-offset-3 hover:decoration-action;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

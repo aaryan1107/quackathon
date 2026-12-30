@@ -1,0 +1,122 @@
+// A plain HTTPS GET of a public page. Redirects are returned, not followed, so the caller can check
+// and count each hop. Private and loopback addresses are refused at connection time.
+import { lookup } from "node:dns";
+import { get } from "node:https";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
+
+const PRIVATE = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
+  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
+] as const)
+  PRIVATE.addSubnet(net, prefix, "ipv4");
+
+/** Only ordinary global addresses: for IPv6 that is 2000::/3 without the ranges that embed an IPv4 address. */
+const GLOBAL6 = new BlockList();
+GLOBAL6.addSubnet("2000::", 3, "ipv6");
+const TUNNEL6 = new BlockList();
+TUNNEL6.addSubnet("2001::", 23, "ipv6");
+TUNNEL6.addSubnet("2001:db8::", 32, "ipv6");
+TUNNEL6.addSubnet("2002::", 16, "ipv6");
+export const isPublicAddress = (address: string) =>
+  isIP(address) === 4
+    ? !PRIVATE.check(address, "ipv4")
+    : isIP(address) === 6 && GLOBAL6.check(address, "ipv6") && !TUNNEL6.check(address, "ipv6");
+
+/** Names that can only mean this machine or a private network. */
+export function isPublicHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  if (isIP(host)) return isPublicAddress(host);
+  return host.includes(".") && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/.test(host);
+}
+
+export function canReadDirectly(url: string): boolean {
+  const u = URL.parse(url);
+  return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && isPublicHost(u.hostname);
+}
+
+/** Checked when the socket is opened, so a name cannot pass a check and then point somewhere else. */
+export const publicLookup: LookupFunction = (hostname, options, done) =>
+  lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return done(err, "", 0);
+    if (!addresses.length || !addresses.every((a) => isPublicAddress(a.address)))
+      return done(new Error("Not a public address"), "", 0);
+    if ((options as { all?: boolean }).all) return (done as any)(null, addresses);
+    done(null, addresses[0].address, addresses[0].family);
+  });
+
+const MAX_BYTES = 5_000_000;
+
+export interface DirectResponse {
+  status: number;
+  location?: string;
+  body: { html?: string; text?: string; type?: string; truncated?: boolean };
+}
+
+export function fetchDirect(url: string): Promise<DirectResponse> {
+  if (!canReadDirectly(url)) return Promise.reject(new Error("Direct read is not allowed for this address"));
+  return new Promise((resolve, reject) => {
+    const req = get(
+      url,
+      {
+        lookup: publicLookup,
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          "User-Agent": "QuackLens/1.0",
+          Accept: "text/html,application/xhtml+xml,text/markdown,text/plain,application/json;q=0.8",
+          "Accept-Encoding": "gzip, br",
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.destroy();
+          return resolve({ status, location: new URL(res.headers.location, url).href, body: {} });
+        }
+        if (status >= 400) {
+          res.destroy();
+          return resolve({ status, body: { html: "" } });
+        }
+        if (!/html|^text\/(plain|markdown)$|json$/.test(type)) {
+          res.destroy();
+          return resolve({ status, body: { type } });
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        let truncated = false;
+        const finish = () => {
+          try {
+            const raw = Buffer.concat(chunks);
+            const encoding = res.headers["content-encoding"];
+            const options = { maxOutputLength: MAX_BYTES * 4 };
+            const plain =
+              encoding === "gzip" ? gunzipSync(raw, options)
+              : encoding === "br" ? brotliDecompressSync(raw, options)
+              : encoding === "deflate" ? inflateSync(raw, options)
+              : raw;
+            const text = new TextDecoder().decode(plain);
+            resolve({ status, body: /html/.test(type) ? { html: text, truncated } : { text, type, truncated } });
+          } catch {
+            reject(new Error("Unreadable response"));
+          }
+        };
+        res.on("data", (chunk: Buffer) => {
+          if (truncated) return;
+          size += chunk.length;
+          if (size > MAX_BYTES) {
+            truncated = true;
+            res.destroy();
+            return finish();
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => !truncated && finish());
+        res.on("error", (e) => !truncated && reject(e));
+      },
+    );
+    req.on("error", reject);
+  });
+}

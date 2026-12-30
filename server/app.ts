@@ -1,0 +1,157 @@
+import express from "express";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFile } from "node:fs/promises";
+import { deleteTask, openEvidence, readTrace, research } from "./research.js";
+import { watch } from "./watch.js";
+import { checkProduckHealth } from "./produck.js";
+import { find, inspect, open, AgentRole, Freshness } from "./engine.js";
+
+export function createApp() {
+  const app = express();
+  // The server reads pages and holds uploads on this machine's behalf: only answer to local names.
+  app.use((req, res, next) => {
+    if (!["localhost", "127.0.0.1", "[::1]"].includes((req.headers.host ?? "").replace(/:\d+$/, "")))
+      return res.status(403).json({ error: "Local use only" });
+    next();
+  });
+  app.use((req, res, next) => {
+    if (req.method === "POST" && !req.is("application/json"))
+      return res.status(415).json({ error: "JSON required" });
+    next();
+  });
+  app.use("/api/research", express.json({ limit: "5mb" }));
+  app.use(express.json({ limit: "1mb" }));
+
+  for (const [path, handler] of [
+    ["/api/research", research],
+    ["/api/research/open", openEvidence],
+    ["/api/research/trace", readTrace],
+    ["/api/research/delete", deleteTask],
+  ] as const)
+    app.post(path, async (req, res) => {
+      try {
+        res.json(await handler(req.body));
+      } catch (err) {
+        const status = (err as { status?: number }).status;
+        if (!status) console.error(`${path} failed:`, (err as Error).name);
+        res.status(status ?? 500).json({ error: status ? (err as Error).message : "Research failed" });
+      }
+    });
+
+  app.get("/api/health", async (_req, res) => {
+    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay" });
+    const health = await checkProduckHealth();
+    res.status(health.ok ? 200 : 500).json(health);
+  });
+
+  app.post("/api/find", async (req, res) => {
+    try {
+      if (
+        !req.body ||
+        ["url", "query", "slice_id"].some((k) => k in Object(req.body) && typeof req.body[k] !== "string")
+      )
+        return res.status(400).json({ error: "Invalid request" });
+      const { query, role, freshness } = req.body as {
+        query?: string;
+        role?: AgentRole;
+        freshness?: Freshness;
+      };
+      if (!query?.trim()) {
+        res.status(400).json({ error: "query is required" });
+        return;
+      }
+      const result = await find({ query: query.trim(), role, freshness, discover: req.body.discover === true });
+      res.json(result);
+    } catch (err) {
+      const e = err as { status?: number; available?: string[] };
+      res.status(e.status ?? 502).json({
+        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+        available: e.available,
+      });
+    }
+  });
+
+  app.post("/api/inspect", async (req, res) => {
+    try {
+      if (
+        !req.body ||
+        ["url", "query", "slice_id"].some((k) => k in Object(req.body) && typeof req.body[k] !== "string")
+      )
+        return res.status(400).json({ error: "Invalid request" });
+      const { url, query } = req.body as { url?: string; query?: string };
+      if (!url?.trim()) {
+        res.status(400).json({ error: "url is required" });
+        return;
+      }
+      const result = await inspect({ url: url.trim(), query });
+      res.json(result);
+    } catch (err) {
+      const e = err as { status?: number; available?: string[] };
+      res.status(e.status ?? 502).json({
+        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+        available: e.available,
+      });
+    }
+  });
+
+  app.post("/api/open", async (req, res) => {
+    try {
+      if (
+        !req.body ||
+        ["url", "query", "slice_id"].some((k) => k in Object(req.body) && typeof req.body[k] !== "string")
+      )
+        return res.status(400).json({ error: "Invalid request" });
+      const { url, slice_id, query } = req.body as {
+        url?: string;
+        slice_id?: string;
+        query?: string;
+      };
+      if (!url?.trim() || !slice_id?.trim()) {
+        res.status(400).json({ error: "url and slice_id are required" });
+        return;
+      }
+      const result = await open({ url: url.trim(), slice_id: slice_id.trim(), query });
+      res.json(result);
+    } catch (err) {
+      const e = err as { status?: number; available?: string[] };
+      res.status(e.status ?? 502).json({
+        error: e.status ? (err as Error).message : "Provider unavailable or cache miss",
+        available: e.available,
+      });
+    }
+  });
+
+  app.post("/api/watch", async (req, res) => {
+    const { before, after } = req.body ?? {};
+    if (typeof before !== "string" || typeof after !== "string")
+      return res.status(400).json({ error: "Two URLs required" });
+    try {
+      res.json({ changes: await watch(before, after) });
+    } catch {
+      res.status(422).json({ error: "Could not compare snapshots" });
+    }
+  });
+
+  let running: Promise<unknown> | undefined;
+  app.post("/api/benchmark", async (_req, res) => {
+    try {
+      running ??= promisify(execFile)(process.execPath, ["--import", "tsx", "bench/run.ts"], {
+        timeout: 60000,
+        env: { QUACK_BENCH_UI: "1", PATH: process.env.PATH, QUACK_CACHE_DIR: process.env.QUACK_CACHE_DIR },
+      }).finally(() => {
+        running = undefined;
+      });
+      await running;
+      res.json(JSON.parse(await readFile(".cache/results.json", "utf8")));
+    } catch {
+      res.status(500).json({ error: "Benchmark failed. Run npm run bench for details." });
+    }
+  });
+
+  // Malformed JSON and oversized bodies.
+  app.use((err: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(err.status ?? 500).json({ error: err.status === 413 ? "Request too large" : "Invalid request" });
+  });
+  return app;
+}
