@@ -16,3 +16,6 @@ build/
 __pycache__/
 *.pyc
 .venv/
+
+# Recorded Produck responses (third-party page content)
+.cache/

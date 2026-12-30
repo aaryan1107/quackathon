@@ -1,5 +1,11 @@
 const PRODUCK_BASE = "https://agentic.tryproduck.com/api/v1";
 
+export interface ProduckPayload {
+  body?: Record<string, unknown>;
+  query?: Record<string, string | number | boolean>;
+  path_params?: Record<string, string>;
+}
+
 function getApiKey(): string {
   const key = process.env.PRODUCK_API_KEY?.trim();
   if (!key) {
@@ -10,11 +16,7 @@ function getApiKey(): string {
 
 export async function callProduck<T = unknown>(
   routeId: string,
-  payload: {
-    body?: Record<string, unknown>;
-    query?: Record<string, string | number | boolean>;
-    path_params?: Record<string, string>;
-  }
+  payload: ProduckPayload
 ): Promise<T> {
   const key = getApiKey();
   const res = await fetch(`${PRODUCK_BASE}/call`, {
@@ -27,7 +29,7 @@ export async function callProduck<T = unknown>(
       route_id: routeId,
       ...payload,
     }),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(60000),
   });
 
   if (!res.ok) {

@@ -95,3 +95,34 @@ Copy this block when finishing a session:
 - **Files Changed:** `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `server/*`, `src/*`, `PRODUCK_HANDOFF.md`, `AGENTS.md`.
 - **Checks Run:** `npx tsc --noEmit`, `npm run build`, live smoke test of `find` / `inspect` / `open`.
 - **Next Up / Known Issues:** Add dynamic Produck discovery + multi-API role chains (`GitHub`, `OSV`, `OpenAlex`, `CompanyEnrich`, `Finnhub`, `GLEIF`) and live execution trace in the UI; verify Instagram Reel extraction on live URLs.
+
+### [2026-12-30 20:25 IST] — Claude (cloud chat), handing over to Claude Code
+Branch: `claude/slice-engine`. Spec: the slice-engine brief Aaryan pastes with this, plus the two Notion pages it names.
+
+**Coded and unit-tested (no network, no credits):**
+- `server/cache.ts`: disk cache keyed by route + payload (`.cache/produck/`, gitignored). Modes via `QUACK_CACHE_MODE`: `live`, `refresh` (cold run), `replay` (a miss is an error). `QUACK_MAX_LIVE_CALLS` caps spend. Live calls are logged to `ledger.jsonl`.
+- `server/sanitize.ts`: hidden-text stripper with counts per technique.
+- `tests/core.test.ts`: 10 passing. Run `node --import tsx --test tests/*.test.ts`.
+
+**Not wired in yet:** `server/engine.ts` still uses the old analyzer and calls Produck directly, uncached. Every `find()` through the running app spends credits until this is changed.
+
+**Problems in the old engine that the spec rules out:**
+1. Slice ids are positions (`sec-0`, `table-1`). They must be a hash of the slice's own text.
+2. `open()` with an unknown section id silently returns the first section. It must error and list the nearest slices.
+3. Injection warnings return the stripped text in `evidence`, and the UI prints it. That hands the order back to the agent. Report counts only.
+4. `findBackingSentences` calls anything over 25% word overlap "verified". Require a verbatim sentence, and return no backing when nothing qualifies.
+5. `find()` sorts by trust score alone and throws away the search engines' relevance order.
+6. Tokens are estimated as characters / 4. `gpt-tokenizer` is installed for real counts.
+7. Pages are fetched directly first; the spec says fetch through Firecrawl.
+8. Sections past 40, and text outside h1-h3/p/li/pre, are dropped.
+
+**Next, in order:**
+1. `server/slices.ts`: heading-bounded slices (h1-h6), tables whole, figures with caption, id = sha256 of the slice text. Test it in two separate processes.
+2. `server/pages.ts`: `firecrawl:post:/scrape` through `cachedCall` with `formats: ["rawHtml","markdown"]`, `onlyMainContent: false`. The route schema lists `rawHtml`; the stripper needs it. PDFs use the markdown.
+3. Rewrite `inspect` and `open`, then adapt `src/App.tsx` to the new response shapes.
+4. Video through supadata, only once 1-3 are green. The schema takes `url`, `lang`, `text`, `chunkSize`, `mode`, and can return a `jobId` to poll.
+5. `bench/`: 18 pages, six planted cases, nine checks, cold then replay.
+
+**Suggested real pages (8, plus 10 planted files = 18), none fetched yet:** Express 5x and 4x API pages (version pair, long page), GitHub REST rate limits, Cloudflare Workers pricing, a two-column arXiv PDF, danluu.com/input-lag, a brandur.org post, Wikipedia on Moore's law (figures).
+
+**Keep separate in the write-up:** the bench's cold vs cache replay measures cached retrieval. Produck's "reuse lift" is an agent doing the same task cold and then replaying a saved workflow. The bench number does not count as that.
