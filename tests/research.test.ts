@@ -995,3 +995,18 @@ test("near misses: a place or a person named at the start, or beside a deadline,
   ])
     assert.deepEqual(quotes(await offlineAsk(question, [md("https://k.example/w", `# Notes\n\n${text}`)])), [text], question);
 });
+
+test("check: an invented reason, another page's price or date, and wording such as blocked or outside", async () => {
+  const check = async (question: string, pages: string[], draft: string) => {
+    const map = await offlineAsk(question, pages.map((p, i) => md(`https://k${i}.example/f`, `# Kestrel Hall\n\n${p}`)));
+    return (await post("/api/research/check", { task: map.trace, draft })).body;
+  };
+  const why = await check("Why was the Kestrel gate closed?", ["The Kestrel gate was closed in May by the parks office."], "The Kestrel gate was closed in May because of rusted hinges.");
+  assert.deepEqual(why.missing.map((m: any) => [m.type, m.claim]), [["gap", "because of rusted hinges"]]);
+  const said = await check("Why was the Kestrel gate closed?", ["The Kestrel gate was closed in May after its hinges rusted."], "The Kestrel gate was closed in May because of rusted hinges.");
+  assert.deepEqual(said.missing, []);
+  const fare = await check("What is the Kestrel fare?", ["A Kestrel fare is $2.50.", "Since October the Kestrel fare is $3.00."], "A Kestrel fare is $2.50.");
+  assert.match(JSON.stringify([...fare.missing, ...fare.reread].map((m: any) => m.quote)), /3\.00/);
+  const renew = await check("Can I renew a Kestrel loan?", ["A Kestrel loan can be renewed twice online. A renewal is blocked once another member has asked for the item. The hall has a cafe."], "Yes, a Kestrel loan can be renewed twice online.");
+  assert.deepEqual(renew.reread.map((m: any) => m.quote), ["A renewal is blocked once another member has asked for the item."]);
+});
