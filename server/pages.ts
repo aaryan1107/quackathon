@@ -1,0 +1,161 @@
+// url -> sliced page. Every fetch goes through Firecrawl on Produck, by way of the disk cache.
+import * as cheerio from "cheerio";
+import { detectAuthWall, detectMediaEmbeds, extractPublishedDate, type MediaSlice, type WarningItem } from "./analyzer.js";
+import { cachedCall, DIRECT } from "./cache.js";
+import { sanitizeHtml, sanitizeMarkdown, type HiddenReport } from "./sanitize.js";
+import { countTokens, sliceHtml, sliceMarkdown, type Slice } from "./slices.js";
+
+export interface RawPage {
+  url: string;
+  html?: string;
+  markdown?: string;
+  status?: number;
+  title?: string;
+  /** The source was cut short and the rest could not be fetched. */
+  partial?: boolean;
+}
+
+export interface Page {
+  url: string;
+  title: string;
+  date: string | null;
+  format: "html" | "markdown";
+  /** Tokens in everything a reader could see on the page: the price of not slicing. */
+  fullPageTokens: number;
+  blocked: boolean;
+  hidden: HiddenReport;
+  warnings: WarningItem[];
+  slices: Slice[];
+  media: MediaSlice[];
+}
+
+/** Counts only. Quoting what was removed would hand the order to the agent. */
+function hiddenWarning(hidden: HiddenReport): WarningItem[] {
+  const how = Object.entries(hidden.removed).map(([technique, n]) => `${technique} ${n}`).join(", ");
+  if (hidden.instructions) {
+    return [{
+      code: "prompt_injection",
+      severity: "high",
+      message: `Removed ${hidden.instructions} hidden instruction${hidden.instructions > 1 ? "s" : ""} aimed at agents (hidden text by technique: ${how}).`,
+    }];
+  }
+  if (!hidden.total) return [];
+  return [{ code: "hidden_text", severity: "low", message: `Removed ${hidden.total} hidden elements holding text (${how}).` }];
+}
+
+/** Pure: no network, so planted benchmark pages take the same path as real ones. */
+export function parsePage(raw: RawPage): Page {
+  const status = raw.status ?? 200;
+  const html = raw.html ?? "";
+  let format: Page["format"] = "html";
+  const $ = cheerio.load(html);
+  let title = $("title").first().text().replace(/\s+/g, " ").trim() || raw.title || $("h1").first().text().trim() || raw.url;
+  const date = extractPublishedDate($, html);
+  let hidden = sanitizeHtml($);
+  const media = html ? detectMediaEmbeds($, raw.url) : [];
+  let slices = html ? sliceHtml($, title) : [];
+
+  // PDFs have no HTML, and a page rendered by JavaScript may only have content in the Markdown.
+  if (raw.markdown && !slices.some((s) => !s.chrome)) {
+    const cleaned = sanitizeMarkdown(raw.markdown);
+    const fromMarkdown = sliceMarkdown(cleaned.text, title);
+    if (fromMarkdown.length) {
+      format = "markdown";
+      slices = fromMarkdown;
+      hidden = cleaned.report;
+      if (title === raw.url) title = slices[0].path[0] ?? title;
+    }
+  }
+
+  const article = slices.filter((s) => !s.chrome).map((s) => s.text).join("\n");
+  const warnings = hiddenWarning(hidden);
+  const wall = detectAuthWall(status, article, format === "html" ? html : "");
+  if (wall) warnings.push(wall);
+  else if (status >= 400) warnings.push({ code: "http_error", severity: "high", message: `The site answered HTTP ${status}.` });
+  else if (!slices.length) warnings.push({ code: "empty_page", severity: "high", message: "The page loaded but holds no readable text." });
+  if (raw.partial) {
+    warnings.push({ code: "partial_page", severity: "high", message: "Only the first part of this page could be fetched. Something missing here may still be on the page." });
+  }
+  if (media.length) {
+    warnings.push({ code: "video_unextracted", severity: "low", message: `${media.length} video link(s) found. Open a video slice for its transcript.` });
+  }
+
+  return {
+    url: raw.url,
+    title,
+    date,
+    format,
+    fullPageTokens: countTokens(slices.map((s) => s.text).join("\n")),
+    blocked: wall?.code === "login_wall",
+    hidden,
+    warnings,
+    slices,
+    media,
+  };
+}
+
+export interface LoadedPage {
+  page: Page;
+  /** Routes that supplied the content, in the order they were called. */
+  sources: string[];
+  fetchedAt: string;
+  networkMs: number;
+  cached: boolean;
+}
+
+interface Scrape {
+  rawHtml?: string;
+  markdown?: string;
+  metadata?: { statusCode?: number; title?: string | string[] };
+}
+
+/**
+ * Produck cuts any provider response at 50,000 characters and then hands the body over as a string of
+ * broken JSON. Markdown comes first in it, so that much can be read back.
+ */
+export function readScrape(response: unknown): { scrape: Scrape; truncated: boolean } {
+  const { body, body_truncated } = response as { body?: unknown; body_truncated?: boolean };
+  if (typeof body !== "string") {
+    const b = (body ?? {}) as Scrape & { data?: Scrape };
+    return { scrape: b.data ?? b, truncated: false };
+  }
+  if (!body_truncated) return { scrape: (JSON.parse(body) as { data: Scrape }).data, truncated: false };
+  const literal = body.match(/"markdown":"((?:[^"\\]|\\(?:u[0-9a-fA-F]{4}|[^u]))*)/)?.[1] ?? "";
+  return { scrape: { markdown: JSON.parse(`"${literal}"`) as string }, truncated: true };
+}
+
+const SCRAPE = "firecrawl:post:/scrape";
+
+export async function loadPage(url: string): Promise<LoadedPage> {
+  const call = await cachedCall(SCRAPE, { body: { url, formats: ["rawHtml", "markdown"], onlyMainContent: false } });
+  const { scrape, truncated } = readScrape(call.response);
+  const title = scrape.metadata?.title;
+  const raw: RawPage = {
+    url,
+    html: scrape.rawHtml,
+    markdown: scrape.markdown,
+    status: scrape.metadata?.statusCode,
+    title: Array.isArray(title) ? title[0] : title,
+  };
+  const loaded = { sources: [SCRAPE], fetchedAt: call.fetchedAt, networkMs: call.networkMs, cached: call.cached };
+  if (!truncated) return { ...loaded, page: parsePage(raw) };
+
+  // Too big for Produck. The site itself has the whole page, with the HTML the hidden-text check needs.
+  try {
+    const direct = await cachedCall(DIRECT, { query: { url } });
+    const { html } = (direct.response as { body: { html: string } }).body;
+    const page = parsePage({ url, html });
+    if (!page.blocked && page.slices.some((s) => !s.chrome)) {
+      return {
+        page,
+        sources: [SCRAPE, DIRECT],
+        fetchedAt: direct.fetchedAt,
+        networkMs: call.networkMs + direct.networkMs,
+        cached: call.cached && direct.cached,
+      };
+    }
+  } catch {
+    // Refused, timed out or not HTML: fall through to the part Produck did return, and say it is a part.
+  }
+  return { ...loaded, page: parsePage({ ...raw, partial: true }) };
+}

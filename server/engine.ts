@@ -1,24 +1,14 @@
-import * as cheerio from "cheerio";
-import { callProduck, extractProduckBody } from "./produck.js";
-import {
-  classifyMediaKind,
-  detectAndStripHiddenInjections,
-  detectAuthWall,
-  detectMediaEmbeds,
-  estimateTokens,
-  extractPublishedDate,
-  extractSections,
-  extractTables,
-  findBackingSentences,
-  isDirectVideoOrSocialUrl,
-  MediaSlice,
-  SectionSlice,
-  TableSlice,
-  WarningItem,
-} from "./analyzer.js";
+import { classifyMediaKind, isDirectVideoOrSocialUrl, mediaId, type MediaSlice, type WarningItem } from "./analyzer.js";
+import { cachedCall } from "./cache.js";
+import { loadPage } from "./pages.js";
+import { extractProduckBody } from "./produck.js";
+import { backingSentences, relevance } from "./rank.js";
+import { countTokens, type SliceKind } from "./slices.js";
 
 export type AgentRole = "general" | "engineering" | "sales" | "security";
 export type Freshness = "any" | "day" | "week" | "month" | "year";
+
+export type Engine = "exa" | "tavily";
 
 export interface FindResult {
   url: string;
@@ -26,71 +16,59 @@ export interface FindResult {
   date: string | null;
   trustScore: number;
   whyItFits: string;
-  sourceEngine: "exa" | "tavily";
+  engines: Engine[];
   hasVideoHint: boolean;
 }
 
 export interface InspectOutlineItem {
   slice_id: string;
-  kind: "section" | "table" | "video";
+  kind: SliceKind | "video";
   title: string;
-  tokens: number;
+  path: string[];
+  /** Null for a video: its length is unknown until the transcript is fetched. */
+  tokens: number | null;
   relevance: number;
-  mediaUrl?: string;
-  mediaKind?: MediaSlice["kind"];
 }
 
 export interface InspectResult {
   url: string;
   title: string;
   date: string | null;
-  fetchMode: "fast_http" | "firecrawl" | "direct_media";
+  fetchedAt: string | null;
+  sources: string[];
+  cached: boolean;
   latencyMs: number;
+  /** How long the original fetch took, also when this answer came from the cache. */
+  networkMs: number;
   fullPageTokens: number;
   blocked: boolean;
   warnings: WarningItem[];
   outline: InspectOutlineItem[];
+  /** Slices on the page that the outline leaves out. */
+  omitted: number;
 }
 
 export interface OpenResult {
   url: string;
   slice_id: string;
-  kind: "section" | "table" | "video";
+  kind: SliceKind | "video";
   title: string;
+  path: string[];
   content: string;
-  structuredTable?: { headers: string[]; rows: string[][] };
-  videoMeta?: {
-    mediaUrl: string;
-    mediaKind: MediaSlice["kind"];
-    language?: string;
-    segments?: Array<{ text: string; offsetMs?: number; durationMs?: number }>;
-  };
-  fullPageTokens: number;
+  /** Sentences copied verbatim from content that match the query. Empty when none does. */
+  backing: string[];
   sliceTokens: number;
-  savingsPct: number;
-  provenance: {
-    verified: boolean;
-    backingSentences: string[];
-  };
+  /** Null for a video, which has no page to compare with. */
+  fullPageTokens: number | null;
+  savingsPct: number | null;
   warnings: WarningItem[];
 }
 
-interface CachedPage {
-  url: string;
-  title: string;
-  date: string | null;
-  fetchMode: InspectResult["fetchMode"];
-  fullPageTokens: number;
-  blocked: boolean;
-  warnings: WarningItem[];
-  sections: SectionSlice[];
-  tables: TableSlice[];
-  media: MediaSlice[];
-  cachedAt: number;
+export class SliceNotFound extends Error {
+  constructor(readonly slice_id: string, readonly nearest: Array<{ slice_id: string; title: string }>) {
+    super(`No slice ${slice_id} on this page. It may have changed since it was inspected.`);
+  }
 }
-
-const pageCache = new Map<string, CachedPage>();
-const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const ROLE_QUERY_AUGMENT: Record<AgentRole, string> = {
   general: "",
@@ -160,408 +138,229 @@ function computeTrustAndReason(
   };
 }
 
+/** Start of day, not "now": a timestamp to the millisecond would never hit the cache twice. */
 function freshnessToStartDate(freshness: Freshness): string | undefined {
   if (freshness === "any") return undefined;
-  const now = new Date();
-  const days = freshness === "day" ? 1 : freshness === "week" ? 7 : freshness === "month" ? 30 : 365;
-  now.setUTCDate(now.getUTCDate() - days);
-  return now.toISOString();
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - { day: 1, week: 7, month: 30, year: 365 }[freshness]);
+  return start.toISOString();
 }
 
-export async function find(params: {
+/** One page, however each engine writes its address. */
+function pageKey(url: string): string {
+  try {
+    const u = new URL(url);
+    for (const p of [...u.searchParams.keys()]) if (/^(utm_|ref$|fbclid|gclid)/.test(p)) u.searchParams.delete(p);
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`;
+  } catch {
+    return url;
+  }
+}
+
+export interface FindSource {
+  route: string;
+  ok: boolean;
+  cached: boolean;
+  networkMs: number;
+  results: number;
+  error?: string;
+}
+
+export interface FindResponse {
   query: string;
-  role?: AgentRole;
-  freshness?: Freshness;
-}): Promise<{ query: string; role: AgentRole; freshness: Freshness; latencyMs: number; results: FindResult[] }> {
+  role: AgentRole;
+  freshness: Freshness;
+  latencyMs: number;
+  sources: FindSource[];
+  results: FindResult[];
+}
+
+interface Hit {
+  url?: string;
+  title?: string;
+  publishedDate?: string;
+  published_date?: string;
+}
+
+/** Standard reciprocal rank fusion constant: a first place in one engine is not worth ten second places. */
+const RRF_K = 60;
+
+export async function find(params: { query: string; role?: AgentRole; freshness?: Freshness }): Promise<FindResponse> {
   const started = Date.now();
   const role: AgentRole = params.role || "general";
   const freshness: Freshness = params.freshness || "any";
-  const augmented = ROLE_QUERY_AUGMENT[role] ? `${params.query} ${ROLE_QUERY_AUGMENT[role]}` : params.query;
+  const query = `${params.query} ${ROLE_QUERY_AUGMENT[role]}`.trim();
   const startPublishedDate = freshnessToStartDate(freshness);
 
-  const [exaRes, tavilyRes] = await Promise.allSettled([
-    callProduck("exa:post:/search", {
-      body: {
-        query: augmented,
-        ...(startPublishedDate ? { startPublishedDate } : {}),
-      },
-    }),
-    callProduck("tavily:post:/search", {
-      body: {
-        query: augmented,
-        max_results: 6,
-        ...(freshness !== "any" ? { time_range: freshness } : {}),
-      },
-    }),
-  ]);
+  const calls: Array<{ engine: Engine; route: string; body: Record<string, unknown> }> = [
+    { engine: "exa", route: "exa:post:/search", body: { query, ...(startPublishedDate ? { startPublishedDate } : {}) } },
+    {
+      engine: "tavily",
+      route: "tavily:post:/search",
+      body: { query, max_results: 6, ...(freshness !== "any" ? { time_range: freshness } : {}) },
+    },
+  ];
+  const settled = await Promise.allSettled(calls.map((c) => cachedCall(c.route, { body: c.body })));
 
-  const seen = new Set<string>();
-  const merged: FindResult[] = [];
-
-  if (exaRes.status === "fulfilled") {
-    const body = extractProduckBody<{ results?: Array<Record<string, unknown>> }>(exaRes.value);
-    for (const item of body.results || []) {
-      const url = String(item.url || "");
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      const title = String(item.title || url);
-      const rawDate = item.publishedDate ? String(item.publishedDate).slice(0, 10) : null;
-      const { trustScore, whyItFits } = computeTrustAndReason(url, title, role, rawDate);
-      merged.push({
-        url,
-        title,
-        date: rawDate,
-        trustScore,
-        whyItFits,
-        sourceEngine: "exa",
-        hasVideoHint: isDirectVideoOrSocialUrl(url),
-      });
+  const sources: FindSource[] = [];
+  const merged = new Map<string, { url: string; title: string; date: string | null; engines: Engine[]; fused: number }>();
+  settled.forEach((outcome, i) => {
+    const { engine, route } = calls[i];
+    if (outcome.status === "rejected") {
+      sources.push({ route, ok: false, cached: false, networkMs: 0, results: 0, error: String(outcome.reason?.message ?? outcome.reason) });
+      return;
     }
-  }
-
-  if (tavilyRes.status === "fulfilled") {
-    const body = extractProduckBody<{ results?: Array<Record<string, unknown>> }>(tavilyRes.value);
-    for (const item of body.results || []) {
-      const url = String(item.url || "");
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      const title = String(item.title || url);
-      const rawDate = item.published_date ? String(item.published_date).slice(0, 10) : null;
-      const { trustScore, whyItFits } = computeTrustAndReason(url, title, role, rawDate);
-      merged.push({
-        url,
-        title,
-        date: rawDate,
-        trustScore,
-        whyItFits,
-        sourceEngine: "tavily",
-        hasVideoHint: isDirectVideoOrSocialUrl(url),
-      });
-    }
-  }
-
-  if (merged.length === 0 && exaRes.status === "rejected" && tavilyRes.status === "rejected") {
-    throw new Error(`Both search providers failed: ${exaRes.reason}`);
-  }
-
-  merged.sort((a, b) => b.trustScore - a.trustScore);
-
-  return {
-    query: params.query,
-    role,
-    freshness,
-    latencyMs: Date.now() - started,
-    results: merged.slice(0, 8),
-  };
-}
-
-async function fetchAndParsePage(url: string, query: string): Promise<CachedPage> {
-  if (isDirectVideoOrSocialUrl(url)) {
-    const kind = classifyMediaKind(url);
-    return {
-      url,
-      title: `Video / Social Media (${kind})`,
-      date: null,
-      fetchMode: "direct_media",
-      fullPageTokens: 1200,
-      blocked: false,
-      warnings: [
-        {
-          code: "video_unextracted",
-          severity: "low",
-          message: `Detected ${kind} URL. Open slice "video-0" to extract spoken transcript via Supadata.`,
-        },
-      ],
-      sections: [],
-      tables: [],
-      media: [
-        {
-          id: "video-0",
-          kind,
-          url,
-          title: `Spoken Transcript & Context (${kind})`,
-          estimatedTokens: 350,
-        },
-      ],
-      cachedAt: Date.now(),
-    };
-  }
-
-  let html = "";
-  let status = 200;
-  let fetchMode: CachedPage["fetchMode"] = "fast_http";
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "QuackLens-AgentSearch/1.0 (+https://github.com/aaryan1107/quackathon)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-    status = res.status;
-    html = await res.text();
-  } catch {
-    html = "";
-  }
-
-  const $initial = cheerio.load(html || "<html><body></body></html>");
-  const initialText = $initial("body").text().replace(/\s+/g, " ").trim();
-  const authOrShell = detectAuthWall(status, initialText, html);
-
-  // Fallback to Firecrawl if fast HTTP hit an empty JS shell or failed
-  if ((!html || authOrShell?.code === "blank_shell") && status < 400) {
-    try {
-      const fcRaw = await callProduck("firecrawl:post:/scrape", {
-        body: {
-          url,
-          formats: ["html", "markdown"],
-          onlyMainContent: true,
-        },
-      });
-      const fcBody = extractProduckBody<{
-        data?: { html?: string; markdown?: string; metadata?: Record<string, unknown> };
-        html?: string;
-        markdown?: string;
-      }>(fcRaw);
-      const fcHtml = fcBody.data?.html || fcBody.html || "";
-      if (fcHtml) {
-        html = fcHtml;
-        fetchMode = "firecrawl";
+    const hits = extractProduckBody<{ results?: Hit[] }>(outcome.value.response).results ?? [];
+    sources.push({ route, ok: true, cached: outcome.value.cached, networkMs: outcome.value.networkMs, results: hits.length });
+    hits.forEach((hit, rank) => {
+      if (!hit.url) return;
+      const key = pageKey(hit.url);
+      const date = (hit.publishedDate ?? hit.published_date)?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
+      const entry = merged.get(key) ?? { url: hit.url, title: hit.title || hit.url, date, engines: [], fused: 0 };
+      if (!entry.engines.includes(engine)) {
+        entry.engines.push(engine);
+        entry.fused += 1 / (RRF_K + rank + 1);
       }
-    } catch {
-      // Keep initial fast HTTP result if Firecrawl fails
-    }
-  }
-
-  const $ = cheerio.load(html || "<html><body></body></html>");
-  const warnings: WarningItem[] = [];
-
-  const injectionWarnings = detectAndStripHiddenInjections($);
-  warnings.push(...injectionWarnings);
-
-  const visibleText = $("body").text().replace(/\s+/g, " ").trim();
-  const fullPageTokens = estimateTokens(visibleText || html);
-
-  const finalAuth = detectAuthWall(status, visibleText, html);
-  const blocked = finalAuth?.code === "login_wall";
-  if (finalAuth) warnings.push(finalAuth);
-
-  const date = extractPublishedDate($, html);
-  const title = $("title").first().text().trim() || $("h1").first().text().trim() || url;
-  const tables = extractTables($);
-  const media = detectMediaEmbeds($, url);
-  const sections = extractSections($, query);
-
-  if (media.length > 0) {
-    warnings.push({
-      code: "video_unextracted",
-      severity: "low",
-      message: `Detected ${media.length} embedded video/social link(s). Open video-0 to extract spoken context.`,
+      entry.date ??= date;
+      merged.set(key, entry);
     });
-  }
+  });
+  if (sources.every((s) => !s.ok)) throw new Error(`Both search providers failed: ${sources.map((s) => s.error).join("; ")}`);
 
-  const cached: CachedPage = {
-    url,
-    title,
-    date,
-    fetchMode,
-    fullPageTokens,
-    blocked,
-    warnings,
-    sections,
-    tables,
-    media,
-    cachedAt: Date.now(),
-  };
+  // The engines' order leads. Trust scales it, so it settles near-ties and sinks spam without
+  // lifting an irrelevant page off the bottom.
+  const results = [...merged.values()]
+    .map((entry) => ({ entry, ...computeTrustAndReason(entry.url, entry.title, role, entry.date) }))
+    .sort((a, b) => b.entry.fused * b.trustScore - a.entry.fused * a.trustScore)
+    .slice(0, 8)
+    .map(({ entry, trustScore, whyItFits }) => ({
+      url: entry.url,
+      title: entry.title,
+      date: entry.date,
+      trustScore,
+      whyItFits: entry.engines.length > 1 ? `found by both engines; ${whyItFits}` : whyItFits,
+      engines: entry.engines,
+      hasVideoHint: isDirectVideoOrSocialUrl(entry.url),
+    }));
 
-  pageCache.set(url, cached);
-  return cached;
+  return { query: params.query, role, freshness, latencyMs: Date.now() - started, sources, results };
 }
+
+const OUTLINE_LIMIT = 20;
 
 export async function inspect(params: { url: string; query?: string }): Promise<InspectResult> {
   const started = Date.now();
-  const query = params.query || "";
-  const page = await fetchAndParsePage(params.url, query);
+  const query = params.query ?? "";
 
-  const outline: InspectOutlineItem[] = [
-    ...page.media.map((m) => ({
-      slice_id: m.id,
-      kind: "video" as const,
-      title: m.title,
-      tokens: m.estimatedTokens,
-      relevance: 1,
-      mediaUrl: m.url,
-      mediaKind: m.kind,
-    })),
-    ...page.tables.map((t) => ({
-      slice_id: t.id,
-      kind: "table" as const,
-      title: t.title,
-      tokens: t.tokens,
-      relevance: 0.9,
-    })),
-    ...page.sections.map((s) => ({
-      slice_id: s.id,
-      kind: "section" as const,
-      title: s.title,
-      tokens: s.tokens,
-      relevance: s.relevance,
-    })),
-  ];
+  if (isDirectVideoOrSocialUrl(params.url)) {
+    const kind = classifyMediaKind(params.url);
+    return {
+      url: params.url,
+      title: `Video (${kind})`,
+      date: null,
+      fetchedAt: null,
+      sources: [],
+      cached: false,
+      latencyMs: Date.now() - started,
+      networkMs: 0,
+      fullPageTokens: 0,
+      blocked: false,
+      warnings: [{ code: "video_unextracted", severity: "low", message: "This is a video. Open its slice to fetch the transcript." }],
+      outline: [{ slice_id: mediaId(params.url), kind: "video", title: `Transcript (${kind})`, path: [], tokens: null, relevance: 1 }],
+      omitted: 0,
+    };
+  }
 
-  outline.sort((a, b) => b.relevance - a.relevance);
+  const { page, sources, fetchedAt, networkMs, cached } = await loadPage(params.url);
+  const scores = relevance(page.slices, query);
+  const ranked = page.slices.map((s) => ({
+    slice_id: s.id,
+    kind: s.kind,
+    title: s.title,
+    path: s.path,
+    tokens: s.tokens,
+    relevance: scores.get(s.id) ?? 0,
+  }));
+  // Without a query there is nothing to rank by, so the outline stays in reading order.
+  if (query) ranked.sort((a, b) => b.relevance - a.relevance);
+  const videos = page.media.map((m) => ({ slice_id: m.id, kind: "video" as const, title: m.title, path: [], tokens: null, relevance: 0 }));
 
   return {
     url: page.url,
     title: page.title,
     date: page.date,
-    fetchMode: page.fetchMode,
+    fetchedAt,
+    sources,
+    cached,
     latencyMs: Date.now() - started,
+    networkMs,
     fullPageTokens: page.fullPageTokens,
     blocked: page.blocked,
     warnings: page.warnings,
-    outline: outline.slice(0, 20),
+    outline: [...ranked.slice(0, OUTLINE_LIMIT), ...videos],
+    omitted: Math.max(0, ranked.length - OUTLINE_LIMIT),
   };
 }
 
-export async function open(params: {
-  url: string;
-  slice_id: string;
-  query?: string;
-}): Promise<OpenResult> {
-  const query = params.query || "";
-  const cached = pageCache.get(params.url);
-  const page =
-    cached && Date.now() - cached.cachedAt < CACHE_TTL_MS
-      ? cached
-      : await fetchAndParsePage(params.url, query);
+export async function open(params: { url: string; slice_id: string; query?: string }): Promise<OpenResult> {
+  const query = params.query ?? "";
 
-  if (params.slice_id.startsWith("video-")) {
-    const media = page.media.find((m) => m.id === params.slice_id) || page.media[0];
-    if (!media) {
-      throw new Error(`Video slice ${params.slice_id} not found on ${params.url}`);
-    }
-    const raw = await callProduck<{ status?: number; body?: Record<string, unknown> }>("supadata:get:/transcript", {
-      query: { url: media.url },
-    });
-    const body = extractProduckBody<{
-      content?: string | Array<{ text: string; offset?: number; duration?: number }>;
-      lang?: string;
-      jobId?: string;
-      error?: string;
-    }>(raw);
-
-    let fullTranscript = "";
-    let segments: Array<{ text: string; offsetMs?: number; durationMs?: number }> = [];
-    const extraWarnings = [...page.warnings];
-
-    if (typeof body.content === "string") {
-      fullTranscript = body.content;
-    } else if (Array.isArray(body.content)) {
-      segments = body.content.map((seg) => ({
-        text: seg.text,
-        offsetMs: seg.offset,
-        durationMs: seg.duration,
-      }));
-      fullTranscript = body.content.map((s) => s.text).join(" ");
-    } else if (body.jobId) {
-      fullTranscript = `Transcript job queued on Supadata (jobId: ${body.jobId}). Retry in a few seconds.`;
-    } else {
-      // Fallback to Firecrawl page/metadata extraction if Supadata upstream returns an error
-      try {
-        const fcRaw = await callProduck("firecrawl:post:/scrape", {
-          body: { url: media.url, formats: ["markdown"], onlyMainContent: true },
-        });
-        const fcBody = extractProduckBody<{ data?: { markdown?: string }; markdown?: string }>(fcRaw);
-        const md = (fcBody.data?.markdown || fcBody.markdown || "").trim();
-        if (md) {
-          fullTranscript = md.slice(0, 4000);
-          extraWarnings.push({
-            code: "video_unextracted",
-            severity: "medium",
-            message: `Supadata transcript unavailable (${body.error || raw.status || "upstream error"}); fell back to page/metadata context via Firecrawl.`,
-          });
-        }
-      } catch {
-        // Ignore fallback error
-      }
-      if (!fullTranscript) {
-        fullTranscript = `Transcript unavailable (${body.error || `HTTP ${raw.status ?? "error"}`}).`;
-      }
-    }
-
-    const sliceTokens = estimateTokens(fullTranscript);
-    const provenance = findBackingSentences(fullTranscript, query);
-    const savingsPct = Math.max(
-      0,
-      Math.round(((page.fullPageTokens - sliceTokens) / Math.max(page.fullPageTokens, sliceTokens, 1)) * 100)
-    );
-
-    return {
-      url: page.url,
-      slice_id: media.id,
-      kind: "video",
-      title: media.title,
-      content: fullTranscript,
-      videoMeta: {
-        mediaUrl: media.url,
-        mediaKind: media.kind,
-        language: body.lang,
-        segments: segments.slice(0, 40),
-      },
-      fullPageTokens: page.fullPageTokens,
-      sliceTokens,
-      savingsPct,
-      provenance,
-      warnings: extraWarnings,
-    };
+  if (isDirectVideoOrSocialUrl(params.url)) {
+    const id = mediaId(params.url);
+    const kind = classifyMediaKind(params.url);
+    if (params.slice_id !== id) throw new SliceNotFound(params.slice_id, [{ slice_id: id, title: `Transcript (${kind})` }]);
+    return openVideo(params.url, { id, kind, url: params.url, title: `Transcript (${kind})` }, query);
   }
 
-  if (params.slice_id.startsWith("table-")) {
-    const table = page.tables.find((t) => t.id === params.slice_id);
-    if (!table) {
-      throw new Error(`Table slice ${params.slice_id} not found on ${params.url}`);
-    }
-    const provenance = findBackingSentences(table.markdown, query);
-    const savingsPct = Math.max(
-      0,
-      Math.round(((page.fullPageTokens - table.tokens) / Math.max(page.fullPageTokens, 1)) * 100)
-    );
-    return {
-      url: page.url,
-      slice_id: table.id,
-      kind: "table",
-      title: table.title,
-      content: table.markdown,
-      structuredTable: { headers: table.headers, rows: table.rows },
-      fullPageTokens: page.fullPageTokens,
-      sliceTokens: table.tokens,
-      savingsPct,
-      provenance,
-      warnings: page.warnings,
-    };
+  const { page } = await loadPage(params.url);
+  const media = page.media.find((m) => m.id === params.slice_id);
+  if (media) return openVideo(params.url, media, query);
+
+  const slice = page.slices.find((s) => s.id === params.slice_id);
+  if (!slice) {
+    const scores = relevance(page.slices, query);
+    const nearest = [...page.slices]
+      .sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0))
+      .slice(0, 3)
+      .map((s) => ({ slice_id: s.id, title: s.title }));
+    throw new SliceNotFound(params.slice_id, nearest);
   }
 
-  const section = page.sections.find((s) => s.id === params.slice_id) || page.sections[0];
-  if (!section) {
-    throw new Error(`Section slice ${params.slice_id} not found on ${params.url}`);
-  }
-  const provenance = findBackingSentences(section.text, query);
-  const savingsPct = Math.max(
-    0,
-    Math.round(((page.fullPageTokens - section.tokens) / Math.max(page.fullPageTokens, 1)) * 100)
-  );
   return {
     url: page.url,
-    slice_id: section.id,
-    kind: "section",
-    title: section.title,
-    content: section.text,
+    slice_id: slice.id,
+    kind: slice.kind,
+    title: slice.title,
+    path: slice.path,
+    content: slice.text,
+    backing: backingSentences(slice.text, [page.title, ...slice.path, slice.title], query),
+    sliceTokens: slice.tokens,
     fullPageTokens: page.fullPageTokens,
-    sliceTokens: section.tokens,
-    savingsPct,
-    provenance,
+    savingsPct: Number((100 * (1 - slice.tokens / page.fullPageTokens)).toFixed(1)),
     warnings: page.warnings,
+  };
+}
+
+/** A transcript or an error. A scraped page shell is not a transcript, so there is no fallback to one. */
+async function openVideo(pageUrl: string, media: MediaSlice, query: string): Promise<OpenResult> {
+  const { response } = await cachedCall("supadata:get:/transcript", { query: { url: media.url } });
+  const body = extractProduckBody<{ content?: string | Array<{ text: string }>; jobId?: string }>(response);
+  const content = Array.isArray(body.content) ? body.content.map((s) => s.text).join("\n") : body.content;
+  if (!content) {
+    throw new Error(body.jobId ? "The transcript is still being generated; polling for it is not built yet." : "No transcript came back for this video.");
+  }
+  return {
+    url: pageUrl,
+    slice_id: media.id,
+    kind: "video",
+    title: media.title,
+    path: [],
+    content,
+    backing: backingSentences(content, [media.title], query),
+    sliceTokens: countTokens(content),
+    fullPageTokens: null,
+    savingsPct: null,
+    warnings: [],
   };
 }

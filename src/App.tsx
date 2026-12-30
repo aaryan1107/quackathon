@@ -5,6 +5,7 @@ import {
   Clock,
   FileText,
   Film,
+  Image as ImageIcon,
   Layers,
   Search,
   ShieldAlert,
@@ -22,7 +23,7 @@ interface FindResult {
   date: string | null;
   trustScore: number;
   whyItFits: string;
-  sourceEngine: "exa" | "tavily";
+  engines: string[];
   hasVideoHint: boolean;
 }
 
@@ -30,50 +31,68 @@ interface WarningItem {
   code: string;
   severity: "high" | "medium" | "low";
   message: string;
-  evidence?: string;
+}
+
+type SliceKind = "section" | "table" | "figure" | "video";
+
+interface FindSource {
+  route: string;
+  ok: boolean;
+  cached: boolean;
+  networkMs: number;
+  results: number;
+  error?: string;
 }
 
 interface InspectOutlineItem {
   slice_id: string;
-  kind: "section" | "table" | "video";
+  kind: SliceKind;
   title: string;
-  tokens: number;
+  path: string[];
+  tokens: number | null;
   relevance: number;
-  mediaUrl?: string;
-  mediaKind?: string;
 }
 
 interface InspectResult {
   url: string;
   title: string;
   date: string | null;
-  fetchMode: string;
+  sources: string[];
+  cached: boolean;
   latencyMs: number;
+  networkMs: number;
   fullPageTokens: number;
   blocked: boolean;
   warnings: WarningItem[];
   outline: InspectOutlineItem[];
+  omitted: number;
 }
 
 interface OpenResult {
   url: string;
   slice_id: string;
-  kind: "section" | "table" | "video";
+  kind: SliceKind;
   title: string;
+  path: string[];
   content: string;
-  structuredTable?: { headers: string[]; rows: string[][] };
-  videoMeta?: {
-    mediaUrl: string;
-    mediaKind: string;
-    language?: string;
-    segments?: Array<{ text: string; offsetMs?: number; durationMs?: number }>;
-  };
-  fullPageTokens: number;
+  backing: string[];
   sliceTokens: number;
-  savingsPct: number;
-  provenance: { verified: boolean; backingSentences: string[] };
+  fullPageTokens: number | null;
+  savingsPct: number | null;
   warnings: WarningItem[];
 }
+
+/** open() returns a table as its caption followed by Markdown rows. */
+function parseTable(content: string) {
+  const rows = content
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) => line.replace(/^\|\s?|\s?\|$/g, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|")));
+  return { headers: rows[0] ?? [], rows: rows.slice(2) };
+}
+
+const SLICE_ICON = { section: FileText, table: TableIcon, figure: ImageIcon, video: Film };
+const SLICE_COLOUR = { section: "text-zinc-400", table: "text-sky-400", figure: "text-amber-400", video: "text-purple-400" };
 
 const PRESETS = [
   {
@@ -108,7 +127,7 @@ export default function App() {
   const [freshness, setFreshness] = useState<Freshness>("any");
   const [directUrl, setDirectUrl] = useState("");
 
-  const [findData, setFindData] = useState<{ latencyMs: number; results: FindResult[] } | null>(null);
+  const [findData, setFindData] = useState<{ latencyMs: number; sources: FindSource[]; results: FindResult[] } | null>(null);
   const [inspectData, setInspectData] = useState<InspectResult | null>(null);
   const [openData, setOpenData] = useState<OpenResult | null>(null);
 
@@ -324,6 +343,16 @@ export default function App() {
               <p className="text-xs text-zinc-500">Run a search to see role-ranked, trust-scored links.</p>
             )}
 
+            {findData && (
+              <div className="space-y-0.5 font-mono text-[10px] text-zinc-500">
+                {findData.sources.map((s) => (
+                  <div key={s.route} className={s.ok ? "" : "text-red-300"}>
+                    {s.route} · {s.ok ? `${s.results} results · ${s.cached ? "from cache" : `${s.networkMs}ms`}` : s.error}
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-2">
               {findData?.results.map((r) => (
                 <button
@@ -339,7 +368,7 @@ export default function App() {
                   </div>
                   <div className="truncate text-[11px] text-zinc-500">{r.url}</div>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] text-zinc-400">
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.sourceEngine}</span>
+                    <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.engines.join(" + ")}</span>
                     {r.date && <span className="rounded bg-zinc-800 px-1.5 py-0.5">{r.date}</span>}
                     {r.hasVideoHint && (
                       <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-purple-300">video</span>
@@ -359,7 +388,8 @@ export default function App() {
               </h2>
               {inspectData && (
                 <span className="text-[11px] text-zinc-400">
-                  {inspectData.fetchMode} · {inspectData.latencyMs}ms · ~{inspectData.fullPageTokens.toLocaleString()} tok
+                  {inspectData.cached ? `cache · ${inspectData.latencyMs}ms` : `${inspectData.networkMs}ms`} ·{" "}
+                  {inspectData.fullPageTokens.toLocaleString()} tok
                 </span>
               )}
             </div>
@@ -374,6 +404,7 @@ export default function App() {
                 <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 text-xs">
                   <div className="font-medium text-zinc-100 line-clamp-1">{inspectData.title}</div>
                   <div className="truncate text-[11px] text-zinc-500">{inspectData.url}</div>
+                  <div className="font-mono text-[10px] text-zinc-500">{inspectData.sources.join(" → ")}</div>
                 </div>
 
                 {inspectData.warnings.length > 0 && (
@@ -384,46 +415,49 @@ export default function App() {
                         className={`rounded-lg border px-2.5 py-2 text-xs ${
                           w.severity === "high"
                             ? "border-red-500/40 bg-red-500/10 text-red-300"
-                            : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                            : w.severity === "medium"
+                              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                              : "border-zinc-800 bg-zinc-950 text-zinc-400"
                         }`}
                       >
                         <div className="flex items-center gap-1.5 font-medium">
                           <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                           {w.message}
                         </div>
-                        {w.evidence && <div className="mt-1 font-mono text-[10px] opacity-80">{w.evidence}</div>}
                       </div>
                     ))}
                   </div>
                 )}
 
                 <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
-                  {inspectData.outline.map((item) => (
-                    <button
-                      key={item.slice_id}
-                      onClick={() => runOpen(inspectData.url, item.slice_id)}
-                      className="w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-left hover:border-emerald-500/50 transition flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {item.kind === "video" ? (
-                          <Film className="h-3.5 w-3.5 shrink-0 text-purple-400" />
-                        ) : item.kind === "table" ? (
-                          <TableIcon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                        ) : (
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-medium text-zinc-100">{item.title}</div>
-                          <div className="text-[10px] text-zinc-500 font-mono">
-                            {item.slice_id} · rel {item.relevance}
+                  {inspectData.outline.map((item) => {
+                    const Icon = SLICE_ICON[item.kind];
+                    return (
+                      <button
+                        key={item.slice_id}
+                        onClick={() => runOpen(inspectData.url, item.slice_id)}
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-left hover:border-emerald-500/50 transition flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Icon className={`h-3.5 w-3.5 shrink-0 ${SLICE_COLOUR[item.kind]}`} />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-medium text-zinc-100">{item.title}</div>
+                            <div className="text-[10px] text-zinc-500 font-mono">
+                              {item.slice_id} · rel {item.relevance}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-300">
-                        ~{item.tokens}t
-                      </span>
-                    </button>
-                  ))}
+                        {item.tokens !== null && (
+                          <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-300">
+                            {item.tokens}t
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {inspectData.omitted > 0 && (
+                    <p className="px-1 text-[11px] text-zinc-500">{inspectData.omitted} less relevant slices not shown</p>
+                  )}
                 </div>
               </div>
             )}
@@ -437,7 +471,9 @@ export default function App() {
               </h2>
               {openData && (
                 <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
-                  <Layers className="h-3 w-3" /> -{openData.savingsPct}% tokens ({openData.sliceTokens} / {openData.fullPageTokens})
+                  <Layers className="h-3 w-3" /> {openData.savingsPct === null
+                    ? `${openData.sliceTokens} tokens`
+                    : `-${openData.savingsPct}% (${openData.sliceTokens.toLocaleString()} of ${openData.fullPageTokens?.toLocaleString()} tokens)`}
                 </span>
               )}
             </div>
@@ -452,41 +488,28 @@ export default function App() {
                 {/* Provenance */}
                 <div
                   className={`rounded-lg border p-2.5 text-xs ${
-                    openData.provenance.verified
+                    openData.backing.length
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
                       : "border-amber-500/30 bg-amber-500/10 text-amber-200"
                   }`}
                 >
                   <div className="font-medium mb-1">
-                    {openData.provenance.verified
-                      ? "Exact Backing Sentences (Verified)"
-                      : "No exact sentence in this slice backs the query"}
+                    {openData.backing.length ? "Matching sentences, copied verbatim" : "No sentence in this slice matches the query"}
                   </div>
-                  {openData.provenance.backingSentences.map((s, idx) => (
+                  {openData.backing.map((s, idx) => (
                     <p key={idx} className="mt-1 border-l-2 border-emerald-400/50 pl-2 text-[11px] text-zinc-200">
                       "{s}"
                     </p>
                   ))}
                 </div>
 
-                {/* Video Meta */}
-                {openData.videoMeta && (
-                  <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-2.5 text-xs text-purple-200">
-                    <div className="font-medium">
-                      Video Context ({openData.videoMeta.mediaKind}
-                      {openData.videoMeta.language ? ` · ${openData.videoMeta.language}` : ""})
-                    </div>
-                    <div className="truncate text-[11px] text-purple-300/80">{openData.videoMeta.mediaUrl}</div>
-                  </div>
-                )}
-
                 {/* Structured Table */}
-                {openData.structuredTable ? (
+                {openData.kind === "table" ? (
                   <div className="overflow-x-auto rounded-lg border border-zinc-800">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-zinc-950 text-zinc-300">
                         <tr>
-                          {openData.structuredTable.headers.map((h, i) => (
+                          {parseTable(openData.content).headers.map((h, i) => (
                             <th key={i} className="border-b border-zinc-800 px-2.5 py-1.5 font-medium">
                               {h}
                             </th>
@@ -494,7 +517,7 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {openData.structuredTable.rows.map((row, ri) => (
+                        {parseTable(openData.content).rows.map((row, ri) => (
                           <tr key={ri} className="border-b border-zinc-800/60">
                             {row.map((cell, ci) => (
                               <td key={ci} className="px-2.5 py-1.5 text-zinc-300">

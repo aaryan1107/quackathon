@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { checkProduckHealth } from "./produck.js";
-import { find, inspect, open, AgentRole, Freshness } from "./engine.js";
+import { find, inspect, open, SliceNotFound, AgentRole, Freshness } from "./engine.js";
 
 const app = express();
 app.use(cors());
@@ -58,6 +58,10 @@ app.post("/api/open", async (req, res) => {
     const result = await open({ url: url.trim(), slice_id: slice_id.trim(), query });
     res.json(result);
   } catch (err) {
+    if (err instanceof SliceNotFound) {
+      res.status(404).json({ error: err.message, slice_id: err.slice_id, nearest: err.nearest });
+      return;
+    }
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
 });
