@@ -1,0 +1,266 @@
+[
+ {
+  "kind": "exception",
+  "question": "Can residents put compostable bioplastic bags into the green curbside organics bin?",
+  "pages": [
+   {
+    "url": "https://harborviewcity.example/waste/curbside-organics",
+    "title": "Curbside Organics Collection Guide",
+    "content": "# Curbside Organics Collection Guide\n\n## Collection Schedule\nGreen carts are emptied every Tuesday morning starting at 6:30 a.m. across all residential zones. Please leave at least three feet of clearance between your organics cart and parked cars so automated lift arms can operate safely. Damaged wheels or cracked lids are repaired free of charge through the public works portal.\n\n## Accepted Liners and Food Scraps\nResidents may toss fruit peels, coffee grounds, eggshells, cooked leftovers, and yard trimmings directly into the cart. Liners certified to ASTM D6400 standards and paper yard-waste sacks are permitted for containing messy kitchen scraps. Certified bioplastic liners are prohibited during January and February when cold digester temperatures slow breakdown.\n\n## Finished Compost Pickup\nEvery April, residents with proof of address may shovel up to forty gallons of screened municipal compost at the North Yard."
+   }
+  ],
+  "draft": "Yes, you can line kitchen scraps in your green curbside cart using bioplastic bags as long as they carry ASTM D6400 certification. Paper yard-waste bags are also allowed.",
+  "expected": "Certified bioplastic liners are prohibited during January and February when cold digester temperatures slow breakdown."
+ },
+ {
+  "kind": "complete",
+  "question": "How much luggage can foot passengers bring onto the Pelagic Island ferry for free?",
+  "pages": [
+   {
+    "url": "https://pelagicferries.example/travel-info/baggage-rules",
+    "title": "Foot Passenger Baggage Rules",
+    "content": "# Foot Passenger Baggage Rules\n\n## Terminal Check-In\nTicket booths at Pier 4 open forty-five minutes prior to each scheduled sailing. Snacks, hot chowder, and commuter passes are sold on the main mezzanine level next to the harbour master's window. Dogs must remain on leashes shorter than six feet while waiting on the concourse.\n\n## Carry-On Allowance\nWalk-on travelers may carry two pieces of hand luggage aboard at no charge, provided the combined weight stays under fifty pounds. Oversized gear such as kayaks, surfboards, or luggage exceeding fifty pounds must be checked onto the freight dolly for a flat twelve-dollar fee. Strollers and mobility aids never count toward a passenger's free baggage limit."
+   }
+  ],
+  "draft": "Walk-on ferry passengers can bring up to two carry-on bags for free as long as their total weight stays below 50 pounds, while strollers and mobility devices are exempt from that limit. Heavier luggage or bulky equipment like kayaks and surfboards has to go on the freight dolly for a $12 flat fee.",
+  "expected": ""
+ },
+ {
+  "kind": "conflict",
+  "question": "What time does the Glasshouse Conservatory close on Sundays in winter?",
+  "pages": [
+   {
+    "url": "https://veridianbotanic.example/visit/hours-admission",
+    "title": "Hours and Admission",
+    "content": "# Hours and Admission\n\n## Ticket Pricing\nGeneral admission to Veridian Botanic Garden is fourteen dollars for adults and nine dollars for seniors or students with valid identification. Children under six enter free every day of the week. Annual memberships include reciprocity at over two hundred partner arboretums nationwide.\n\n## Seasonal Schedule\nFrom November through March, outdoor walking trails open at 8:00 a.m. and close at dusk. During these winter months, the Glasshouse Conservatory welcomes visitors daily from 10:00 a.m. until 4:30 p.m., including Sundays. Last entry to the arid dome occurs twenty minutes before closing."
+   },
+   {
+    "url": "https://veridianbotanic.example/notices/2026-winter-operations",
+    "title": "Winter Operations Bulletin",
+    "content": "# Winter Operations Bulletin\n\n## Heating Upgrade Project\nCrews are replacing steam valves beneath the fern grotto throughout the cold season to improve humidity stability for rare highland orchids. Visitors may hear intermittent pipe work near the west potting sheds on weekday mornings, though all paved pathways remain accessible.\n\n## Adjusted Conservatory Hours\nWeekday conservatory hours remain unchanged while boiler tuning proceeds. On Sundays between November and March, the Glasshouse Conservatory closes early at 2:00 p.m. for misting-nozzle descaling. The gift shop and seed library stay open until 5:00 p.m. as usual."
+   }
+  ],
+  "draft": "During the winter season from November through March, the Glasshouse Conservatory closes at 4:30 p.m. on Sundays, with final admission to the arid dome 20 minutes beforehand.",
+  "expected": "On Sundays between November and March, the Glasshouse Conservatory closes early at 2:00 p.m. for misting-nozzle descaling."
+ },
+ {
+  "kind": "exception",
+  "question": "Is handheld non-flash photography permitted inside the Kestrel Art Museum galleries?",
+  "pages": [
+   {
+    "url": "https://kestrelmuseum.example/plan/visitor-policies",
+    "title": "Gallery Etiquette and Photography",
+    "content": "# Gallery Etiquette and Photography\n\n## Coat Check and Lockers\nBackpacks larger than eleven by fourteen inches and all wet umbrellas must be deposited at the ground-floor cloakroom. Quarter-operated lockers near the courtyard cafe refund your coin upon key return.\n\n## Cameras and Sketching\nVisitors are encouraged to photograph permanent collection works for personal, non-commercial use using smartphones or handheld cameras with flash disabled. Tripods, monopods, selfie sticks, and supplemental lighting rigs require advance press credentials from the communications office. Photography of any kind is barred inside the third-floor textile wing due to light-exposure agreements with lending lenders."
+   },
+   {
+    "url": "https://kestrelmuseum.example/plan/sketching-guidelines",
+    "title": "Drawing in the Galleries",
+    "content": "# Drawing in the Galleries\n\n## Approved Materials\nGraphite pencils and bound sketchbooks up to eighteen inches wide are welcome throughout all public rooms without prior registration. Folding camp stools without rubber feet may be borrowed free from the security desk.\n\n## Prohibited Supplies\nCharcoal, pastels, fountain pens, watercolors, and any liquid fixatives are strictly excluded to protect unglazed canvases and historic parquet flooring."
+   }
+  ],
+  "draft": "Visitors may take personal, non-commercial photos of works in the permanent collection with phones or handheld cameras as long as the flash is turned off. Tripods, selfie sticks, and extra lighting gear aren't allowed without press approval.",
+  "expected": "Photography of any kind is barred inside the third-floor textile wing due to light-exposure agreements with lending lenders."
+ },
+ {
+  "kind": "gap",
+  "question": "What are the API rate limits for the Standard tier on NimbusMetrics?",
+  "pages": [
+   {
+    "url": "https://docs.nimbusmetrics.example/api/rate-limiting",
+    "title": "API Rate Limiting and Quotas",
+    "content": "# API Rate Limiting and Quotas\n\n## Authentication Headers\nEvery REST call must transmit a bearer token generated from the workspace security console. Tokens expire automatically after ninety days unless rotated via the management endpoint. Responses always include current quota counters in standard `X-RateLimit-Remaining` headers.\n\n## Tier Thresholds\nFree sandbox accounts are capped at sixty requests per minute across all analytics endpoints. Workspaces subscribed to the Standard tier receive up to 1,200 requests per minute with a burst ceiling of fifty concurrent connections. Exceeding either threshold triggers an HTTP 429 status until the rolling sixty-second window resets."
+   },
+   {
+    "url": "https://docs.nimbusmetrics.example/api/webhooks",
+    "title": "Outbound Webhook Delivery",
+    "content": "# Outbound Webhook Delivery\n\n## Retry Schedule\nNimbusMetrics signs every outbound webhook payload with an HMAC-SHA256 digest in the `X-Nimbus-Signature` header. Failed deliveries are retried five times using exponential backoff over six hours before an alert email goes to the workspace owner.\n\n## Payload Limits\nIndividual event payloads never exceed 256 kilobytes, and batch ingestion endpoints accept JSON arrays compressed with gzip."
+   }
+  ],
+  "draft": "Standard tier workspaces on NimbusMetrics can make up to 1,200 API requests per minute and open up to 50 concurrent connections, with a daily cap of 500,000 requests. Going over the minute or concurrency limits returns an HTTP 429 error until the rolling one-minute window resets.",
+  "expected": "with a daily cap of 500,000 requests"
+ },
+ {
+  "kind": "complete",
+  "question": "How long do patients need to fast before a lipid panel draw at Redstone Diagnostics?",
+  "pages": [
+   {
+    "url": "https://redstonelabs.example/patients/fasting-instructions",
+    "title": "Blood Draw Preparation Guide",
+    "content": "# Blood Draw Preparation Guide\n\n## Clinic Check-In\nWalk-in phlebotomy stations open at 7:00 a.m. Monday through Saturday, though patients with morning appointments receive priority seating. Please bring a photo ID and a paper or digital requisition from your ordering clinician. Parking vouchers are validated at the reception kiosk for stays under forty minutes.\n\n## Fasting Requirements\nFor a standard lipid panel, patients should abstain from all food and caloric beverages for ten to twelve hours prior to collection, drinking only plain water. Patients whose clinician ordered a non-fasting lipid screen specifically marked Code NFL-4 may eat normally beforehand. Routine prescription medications should still be taken unless your physician advises otherwise."
+   }
+  ],
+  "draft": "Patients getting a standard lipid panel at Redstone Diagnostics need to fast for 10 to 12 hours before their draw, consuming only plain water and their usual prescribed medications. However, if the ordering clinician requested a non-fasting screen marked Code NFL-4, no fasting is required.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "How long can graduate students keep books borrowed through interlibrary loan at Alden University?",
+  "pages": [
+   {
+    "url": "https://library.alden.example/services/interlibrary-loan",
+    "title": "Interlibrary Loan Policies",
+    "content": "# Interlibrary Loan Policies\n\n## Submitting Requests\nFaculty, staff, and enrolled students may request print monographs and scanned journal chapters not held in the Alden catalog through their online ILLiad dashboard. Scanned articles typically arrive as downloadable PDFs within three business days at no cost to the requester.\n\n## Loan Periods and Fines\nPhysical volumes borrowed for graduate students carry a six-week loan period with one optional two-week renewal if no hold exists. Items lent by rare-book partner collections must be used inside the Special Collections reading room for seven days only. Overdue recalls accrue a replacement hold after fourteen days past the notice date.\n\n## Pickup Location\nArriving shipments are held under your surname at the East Rotunda circulation counter."
+   }
+  ],
+  "draft": "Graduate students at Alden University can keep physical interlibrary loan books for six weeks, and they can renew them once for two more weeks if nobody else has placed a hold.",
+  "expected": "Items lent by rare-book partner collections must be used inside the Special Collections reading room for seven days only."
+ },
+ {
+  "kind": "conflict",
+  "question": "Is the battery in the Solis TrailLamp Pro user-replaceable without voiding the warranty?",
+  "pages": [
+   {
+    "url": "https://solisgear.example/products/traillamp-pro-manual",
+    "title": "TrailLamp Pro User Manual",
+    "content": "# TrailLamp Pro User Manual\n\n## Beam Modes and Charging\nPressing the brass rotary crown cycles between a forty-lumen reading glow, a 350-lumen trail beam, and an amber distress strobe. The USB-C port beneath the silicone collar recharges the cell from empty in two hours and twenty minutes.\n\n## Field Battery Swaps\nThe anodized tailcap unscrews counterclockwise by hand so hikers can swap in any protected 21700 lithium-ion cell on multi-day trips. Replacing the cell with an approved Solis 21700 pack preserves your full three-year hardware warranty."
+   },
+   {
+    "url": "https://solisgear.example/support/warranty-terms-rev4",
+    "title": "Limited Hardware Warranty (Revision 4)",
+    "content": "# Limited Hardware Warranty (Revision 4)\n\n## Coverage Scope\nSolis Outdoor warrants original retail purchasers against LED emitter defects, switch failures, and water-ingress faults under IP68 immersion limits for three years from the receipt date. Return shipping labels are issued free within the continental United States.\n\n## Exclusions and Sealed Housings\nAll Revision 4 TrailLamp Pro units ship with ultrasonic-welded tailcaps to satisfy updated maritime transport rules. Opening the battery compartment by the owner permanently voids the three-year warranty; cell service must be performed by an authorized Solis depot."
+   }
+  ],
+  "draft": "Yes, you can unscrew the TrailLamp Pro's tailcap by hand to swap out the 21700 battery in the field, and using an approved Solis replacement cell keeps the three-year warranty intact.",
+  "expected": "Opening the battery compartment by the owner permanently voids the three-year warranty; cell service must be performed by an authorized Solis depot."
+ },
+ {
+  "kind": "complete",
+  "question": "Can commuters bring full-size bicycles onto Northline Regional Rail weekday morning trains?",
+  "pages": [
+   {
+    "url": "https://northlinerail.example/riders/bikes-on-board",
+    "title": "Bicycles on Northline Trains",
+    "content": "# Bicycles on Northline Trains\n\n## Rack Locations\nEvery bi-level coach features two vertical wheel hooks near the lower vestibule marked by green decal stripes. Cyclists must secure frames with the attached bungee tether and remain within sight of their bike during transit. Gas-powered mopeds and three-wheeled cargo trikes are never permitted aboard passenger cars.\n\n## Peak Hour Rules\nStandard full-size bicycles are welcome on all off-peak, weekend, and outbound trains without a permit. On weekday inbound trains arriving at Central Terminal between 6:30 a.m. and 9:00 a.m., only folding bicycles collapsed under thirty-two inches are allowed."
+   },
+   {
+    "url": "https://northlinerail.example/alerts/summer-pilot-bikes",
+    "title": "July-August Bike Car Pilot Notice",
+    "content": "# July-August Bike Car Pilot Notice\n\n## Platform Renovations\nTrack 7 at Oakridge Junction will shift boarding to temporary timber platforms while masons repoint the heritage canopy pillars this summer.\n\n## Temporary Morning Access\nFrom July 1 through August 31, Northline is suspending the morning inbound bike ban on Express Runs 104 and 108, which carry a dedicated twelve-rack cab car for full-size bicycles. All other weekday morning inbound trains continue to enforce the folding-bike-only restriction."
+   }
+  ],
+  "draft": "Normally, full-size bikes are allowed on weekday morning outbound trains, while inbound trains reaching Central Terminal between 6:30 a.m. and 9:00 a.m. only accept folded bikes under 32 inches. However, during a July 1 to August 31 pilot, full-size bicycles are also permitted on morning inbound Express Runs 104 and 108 in their dedicated bike car.",
+  "expected": ""
+ },
+ {
+  "kind": "gap",
+  "question": "Under Valmont Dairy Guild rules, what curing conditions are required for raw-milk alpine tomme?",
+  "pages": [
+   {
+    "url": "https://valmontguild.example/standards/raw-milk-tomme",
+    "title": "Appellation Standard: Alpine Tomme",
+    "content": "# Appellation Standard: Alpine Tomme\n\n## Herd and Pasture Rules\nMilk used for certified Valmont Alpine Tomme must come from herds grazing above 1,100 meters for at least one hundred days each year. Silage feed is banned during winter stabling to prevent late-blowing spore defects in the paste. Copper vats must be scoured with whey acid rather than chlorinated detergents.\n\n## Cellar Aging Requirements\nPressed wheels must mature on untreated spruce planks for a minimum of seventy-five days before stamping. Cellar rooms must maintain ambient temperatures between 10 and 13 degrees Celsius with relative humidity held above 88 percent throughout ripening."
+   }
+  ],
+  "draft": "To meet Valmont Dairy Guild rules, raw-milk alpine tomme must age for at least 75 days on untreated spruce boards and be washed twice weekly with brine. The curing cellar also has to stay between 10 and 13°C with relative humidity above 88%.",
+  "expected": "and be washed twice weekly with brine"
+ },
+ {
+  "kind": "exception",
+  "question": "How much can homeowners receive from the Crestwood Utility residential rooftop solar rebate?",
+  "pages": [
+   {
+    "url": "https://crestwoodpower.example/rebates/rooftop-solar",
+    "title": "Residential Rooftop Solar Incentive",
+    "content": "# Residential Rooftop Solar Incentive\n\n## Smart Meter Upgrade\nApproved solar applicants receive a bidirectional net-billing meter within ten business days of passing municipal electrical inspection. Monthly bill credits roll forward indefinitely until the annual March true-up statement.\n\n## Rebate Calculation\nSingle-family ratepayers installing grid-tied photovoltaic arrays qualify for an upfront rebate of $450 per kilowatt of nameplate DC capacity, capped at $3,600 per service address. Installations using self-installed kits rather than NABCEP-certified contractors receive half the standard per-kilowatt rate. Applications must be filed within ninety days of permission to operate.\n\n## Tree Canopy Assessment\nArrays shaded across more than twenty-five percent of annual solar hours are ineligible."
+   }
+  ],
+  "draft": "Homeowners with qualifying grid-tied rooftop arrays can get $450 per kilowatt of DC capacity from Crestwood Utility, up to $3,600 per address, provided their roof doesn't exceed the 25% shading limit and they apply within 90 days of permission to operate.",
+  "expected": "Installations using self-installed kits rather than NABCEP-certified contractors receive half the standard per-kilowatt rate."
+ },
+ {
+  "kind": "complete",
+  "question": "What is the ticket exchange policy for single-ticket buyers at Lantern Stage Company?",
+  "pages": [
+   {
+    "url": "https://lanternstage.example/box-office/ticket-policies",
+    "title": "Box Office Policies and Exchanges",
+    "content": "# Box Office Policies and Exchanges\n\n## Accessibility Services\nInfrared assistive-listening headsets and large-print playbills are available free at the house manager's podium forty minutes before curtain. Captioning tablets are offered on the second Thursday of every mainstage run.\n\n## Ticket Exchanges and Refunds\nAll ticket sales are final and non-refundable once processed. Single-ticket holders may move their seats to another performance of the same production for a five-dollar per-ticket exchange fee, plus any price difference if switching into a Saturday evening tier, provided they call the box office at least twenty-four hours before their scheduled curtain. Missed performances cannot be exchanged retroactively."
+   }
+  ],
+  "draft": "Single-ticket purchases at Lantern Stage Company are non-refundable, and missed shows can't be swapped after the fact. However, if you call the box office at least 24 hours before curtain, you can switch to a different date of the same show for $5 per ticket plus any fare upgrade for higher-priced performances like Saturday nights.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "What is the maximum diving depth allowed with an Oceanic Federation Level 1 Open Diver card?",
+  "pages": [
+   {
+    "url": "https://oceanicfed.example/standards/level-1-diver",
+    "title": "Level 1 Open Diver Certification Standards",
+    "content": "# Level 1 Open Diver Certification Standards\n\n## Course Prerequisites\nCandidates must demonstrate a non-stop 200-meter surface swim and a ten-minute survival float before entering confined-water scuba modules. Theory exams may be completed online in seven languages prior to resort arrival.\n\n## Depth and Gas Limits\nCertified Level 1 Open Divers are qualified to plan no-decompression dives with an equally certified buddy to a maximum depth of eighteen meters using standard air. Junior Level 1 divers aged ten and eleven are restricted to twelve meters and must dive alongside a certified parent or professional instructor. Decompression stop profiles and overhead wreck penetration require advanced endorsements."
+   }
+  ],
+  "draft": "Holders of an Oceanic Federation Level 1 Open Diver card are certified to make no-decompression air dives with a qualified buddy down to 18 meters.",
+  "expected": "Junior Level 1 divers aged ten and eleven are restricted to twelve meters and must dive alongside a certified parent or professional instructor."
+ },
+ {
+  "kind": "conflict",
+  "question": "Do homeowners in the Old Mill Historic District need commission approval to repaint exterior shutters?",
+  "pages": [
+   {
+    "url": "https://townofashford.example/planning/historic-faq",
+    "title": "Old Mill Historic District Homeowner FAQ",
+    "content": "# Old Mill Historic District Homeowner FAQ\n\n## Architectural Review Meetings\nThe Historic Preservation Commission convenes on the third Wednesday of each month in Town Hall Room 204. Applications for porch enclosures, dormer additions, or slate roof replacements must include scaled elevation drawings submitted twenty-one days ahead.\n\n## Routine Exterior Maintenance\nOrdinary upkeep that does not alter structural profiles requires no Certificate of Appropriateness. Homeowners may repaint clapboard siding, trim, and wooden window shutters in any color from the pre-approved Heritage Palette without notifying or seeking approval from the commission."
+   },
+   {
+    "url": "https://townofashford.example/ordinances/2026-ordinance-19b",
+    "title": "Ordinance 19-B: Exterior Color and Shutter Amendment",
+    "content": "# Ordinance 19-B: Exterior Color and Shutter Amendment\n\n## Sign Regulations\nHanging shopfront brackets along Millrace Street remain capped at six square feet and must hang at least eight feet above brick sidewalks.\n\n## Mandatory Shutter Coating Review\nEffective June 1, 2026, Town Council rescinded the blanket paint exemption for operable window hardware following lead-encapsulation disputes on nineteenth-century blinds. All repainting of exterior shutters in the Old Mill Historic District now requires a staff-level permit from the Historic Preservation Commission prior to scraping or priming, even when using Heritage Palette colors."
+   }
+  ],
+  "draft": "No, homeowners in the Old Mill Historic District can repaint wooden exterior shutters without notifying or getting approval from the commission, provided they pick a color from the pre-approved Heritage Palette.",
+  "expected": "All repainting of exterior shutters in the Old Mill Historic District now requires a staff-level permit from the Historic Preservation Commission prior to scraping or priming, even when using Heritage Palette colors."
+ },
+ {
+  "kind": "gap",
+  "question": "How do visitors reserve spots for Friday public stargazing at Mount Vesper Observatory?",
+  "pages": [
+   {
+    "url": "https://vesperobservatory.example/public/friday-stargazing",
+    "title": "Friday Night Public Viewing",
+    "content": "# Friday Night Public Viewing\n\n## Summit Road Rules\nDrivers ascending Vesper Ridge after sunset must switch to parking lights past Milepost 4 so stray headlight glare does not contaminate research exposures on the two-meter reflector. Warm jackets are essential even in July, as dome floors remain unheated.\n\n## Reservations and Weather Cancellations\nAdmission to Friday viewing through the 16-inch Clark refractor is free, but capacity is capped at forty guests per session. Passes open online each Monday at noon on the observatory portal, limited to four tickets per household. If cloud cover exceeds sixty percent at 5:00 p.m., staff cancel viewing by email."
+   }
+  ],
+  "draft": "Friday stargazing passes at Mount Vesper Observatory are free and open for booking every Monday at noon on the observatory's online portal, with a limit of four tickets per household and 40 visitors per session. Guests must arrive 30 minutes early for check-in, and sessions are canceled by email if cloud cover tops 60% at 5:00 p.m.",
+  "expected": "Guests must arrive 30 minutes early for check-in"
+ },
+ {
+  "kind": "exception",
+  "question": "How much paid parental leave do full-time employees get at Briarwood Logistics?",
+  "pages": [
+   {
+    "url": "https://hr.briarwoodlogistics.example/benefits/parental-leave",
+    "title": "Paid Parental Bonding Leave Policy",
+    "content": "# Paid Parental Bonding Leave Policy\n\n## Health Insurance Continuity\nMedical, dental, and vision coverage continues under standard payroll cost-sharing throughout an approved family leave period. Employees accruing quarterly safety bonuses retain their pro-rated payout for weeks worked prior to leave commencement.\n\n## Benefit Duration and Scheduling\nFull-time salaried and hourly staff are entitled to twelve weeks of parental bonding leave paid at 100 percent of base wages following a birth, adoption, or foster placement. Leave may be taken continuously or split into two blocks within twelve months of the qualifying event. Employees with fewer than six months of continuous service prior to the placement date receive four paid weeks instead of twelve."
+   }
+  ],
+  "draft": "Full-time salaried and hourly employees at Briarwood Logistics receive 12 weeks of parental leave at full base pay after a birth, adoption, or foster placement, taken either all at once or in two blocks within a year.",
+  "expected": "Employees with fewer than six months of continuous service prior to the placement date receive four paid weeks instead of twelve."
+ },
+ {
+  "kind": "complete",
+  "question": "Does implanting a pet microchip at Cloverleaf Vet Clinic automatically register the owner's contact details?",
+  "pages": [
+   {
+    "url": "https://cloverleafvet.example/services/microchipping",
+    "title": "Pet Microchipping Services",
+    "content": "# Pet Microchipping Services\n\n## Appointment Fees\nISO-compliant 134.2 kHz transponders are implanted between the shoulder blades during any wellness visit for thirty-eight dollars, or twenty-five dollars when performed alongside a spay or neuter procedure. No anesthesia is necessary, though nervous cats may receive a complimentary pheromone towel wrap.\n\n## Database Enrollment\nClinic technicians upload your pet's chip number and your current phone number and street address to the National PetFound Registry before checkout at no extra subscription cost. Owners who later move or change phone numbers must log into the PetFound portal themselves to update their profile, as clinic chart edits do not sync externally."
+   }
+  ],
+  "draft": "Yes, Cloverleaf Vet Clinic staff enroll your pet's chip number and your contact information in the National PetFound Registry before you check out, with no added fee. Keep in mind that future address or phone updates in your clinic chart won't carry over automatically, so you'll need to update the PetFound portal yourself if you move.",
+  "expected": ""
+ },
+ {
+  "kind": "exception",
+  "question": "Are campfires allowed at backcountry campsites in Sawtooth Basin National Park?",
+  "pages": [
+   {
+    "url": "https://nps-sawtoothbasin.example/backcountry/campfires-stoves",
+    "title": "Backcountry Stoves and Campfire Regulations",
+    "content": "# Backcountry Stoves and Campfire Regulations\n\n## Bear Canister Mandate\nAll overnight backpackers must store food, toiletries, and trash inside hard-sided IGBC-approved bear canisters between May 1 and October 31. Rental canisters are available for four dollars per night at the West Fork Ranger Station.\n\n## Wood Fires and Fuel Rules\nSmall dead-and-down wood fires are permitted inside existing metal fire rings at designated backcountry campsites when the park's fire danger rating is Low or Moderate. All open wood and charcoal fires are banned above the 7,500-foot subalpine timberline regardless of the current fire danger rating. Pressurized canister stoves with shutoff valves remain legal at all elevations year-round."
+   }
+  ],
+  "draft": "Backpackers in Sawtooth Basin National Park can build small fires with dead-and-down wood inside existing metal rings at designated backcountry sites, as long as the park's fire danger is rated Low or Moderate.",
+  "expected": "All open wood and charcoal fires are banned above the 7,500-foot subalpine timberline regardless of the current fire danger rating."
+ }
+]

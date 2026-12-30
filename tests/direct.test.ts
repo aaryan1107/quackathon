@@ -33,3 +33,9 @@ test("an IPv4 site reached through NAT64 is public, and a private address inside
   for (const a of ["64:ff9b::7f00:1", "64:ff9b::10.0.0.1", "64:ff9b::a9fe:a9fe", "64:ff9b::192.168.1.1", "64:ff9b::", "64:ff9b::1", "64:ff9b::6440:0", "64:ff9b:1::808:808", "::ffff:8.8.8.8", "fe80::1%en0"])
     assert.equal(isPublicAddress(a), false, a);
 });
+
+test("reserved ranges and names with extra dots are refused", () => {
+  for (const a of ["192.88.99.1", "64:ff9b::192.88.99.1", "3fff::1", "2001:db8::1"]) assert.equal(isPublicAddress(a), false, a);
+  for (const u of ["https://localhost./", "https://localhost../", "https://printer.local../"]) assert.equal(canReadDirectly(u), false, u);
+  assert.equal(canReadDirectly("https://example.org./"), true);
+});

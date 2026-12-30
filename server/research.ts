@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { API_CALLS, apiFor, askApi, type ApiNeed } from "./apis.js";
 import { cachedCall, CallError, DIRECT, projectDir, redactUrl, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
@@ -543,6 +544,19 @@ async function askSpecialist(ns: string, state: State, meter: Meter, need: { rol
   }
 }
 
+async function askPublicApi(ns: string, state: State, meter: Meter, need: ApiNeed): Promise<void> {
+  try {
+    const docs = await askApi(need);
+    for (const doc of docs) addDoc(state, { ...doc, snapshotId: await saveSnapshot(ns, doc) });
+    state.steps.push({ step: "source", route: need.api, ok: true });
+  } catch (err) {
+    const limited = err instanceof CallError && (err.status === 403 || err.status === 429);
+    const reason = limited ? "rate_limited" : meter.note(err);
+    state.steps.push({ step: "source", route: need.api, ok: false, reason });
+    if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== "api");
+  }
+}
+
 async function search(state: State, meter: Meter, engine: "exa" | "tavily", open: Question[]): Promise<void> {
   const focus = open.filter((q) => q.text !== state.query).map((q) => q.text);
   const query = [state.query, ...(engine === "exa" ? focus : focus.slice(0, 1))].join(" ").slice(0, 380);
@@ -606,6 +620,12 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
       await readPage(ns, state, meter, media.url, () => state.done.splice(state.done.lastIndexOf("media"), 1));
       return true;
     }
+  }
+  // At most one key-free API per task, and only with room for all its requests and for a search if it hangs.
+  const api = state.web ? apiFor(state.query, state.questions.map((q) => q.text)) : null;
+  if (api && state.budget.maxCalls - state.counters.attempts >= API_CALLS[api.api] && meter.remainingMs() > 10_000 && once("api")) {
+    await askPublicApi(ns, state, meter, api);
+    return true;
   }
   const specialist = state.web ? specialistFor(state) : null;
   if (specialist && once("specialist")) {

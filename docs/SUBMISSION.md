@@ -29,7 +29,7 @@ Nine failure tests pass. They use stubbed providers and pages, with calls counte
 - Not first or only. Gap tracking, exact quotes, compression and provider fallback all exist elsewhere.
 - Not more accurate than reading the whole page.
 - Not cheaper on short pages.
-- The answer check is not reliable alone. On three unseen sets, improved after each, it surfaced 7, 9 and 10 of 13 omissions, mostly as lines to reread. It raised 0, 1 and 1 false alarms on 5 good answers.
+- The answer check is not reliable alone. On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions, mostly as lines to reread. It raised 0, 1, 1 and 0 false alarms on 5 good answers.
 
 ## Demo, 165 seconds
 
