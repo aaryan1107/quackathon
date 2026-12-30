@@ -1,0 +1,69 @@
+# Build log
+
+What we are doing, what is done, which problems came up and how each was solved. Newest work first. Times are IST. Update this file with every change.
+
+## Right now
+
+- **Doing:** final checks on the new sources, long videos and the draft check.
+- **Next:** make the repository public, record the video, submit before 1 January 2027, 8 PM.
+- **Blocked:** nothing.
+
+## Done
+
+| When | What | Where |
+| --- | --- | --- |
+| 31 Dec | GitHub releases and Stack Overflow answers as sources, no key needed | `server/apis.ts` |
+| 31 Dec | Long video transcripts are kept and marked incomplete | `server/engine.ts`, `server/produck.ts` |
+| 31 Dec | Draft check notices another day, a reversed statement and more limits | `server/check.ts` |
+| 31 Dec | A research task saved as a Produck workflow and replayed on another page | Produck, `cited-page-fact-sheet` |
+| 31 Dec | Every provider used live: Exa, Tavily, Firecrawl, Supadata, OSV | [Live checks](#live-checks) |
+| 31 Dec | Reading github.com on networks that use NAT64 | PR 6 |
+| 31 Dec | Agent reviews, 13 confirmed bugs fixed, merged to main | PR 5 |
+| 30 Dec | Best related passages shown, draft check, real-article benchmark | PR 5, [bench/real](bench/real/README.md) |
+| 30 Dec | Near-miss, failure and left-out tests | PR 4 |
+| 30 Dec | Review fixes: a crash, address leaks and freezes | PR 3 |
+| 30 Dec | Research endpoint, MCP server and workbench | PR 2 |
+| 30 Dec | Independent evaluator with 20 frozen questions | PR 1 |
+
+## Problems and how we solved them
+
+| Problem | How we found it | Cause | Solution |
+| --- | --- | --- | --- |
+| A 1-hour video gave no transcript | Live test | Produck cuts replies at 50,000 characters, so the data arrived broken and was thrown away | Ask again in longer pieces, keep every complete line, mark the rest as missing. An hour-long talk is now covered to about 40 minutes |
+| The draft check missed contradictions | Reading its misses | A line with the draft's own words counted as already said, even with another day or a "not" | Compare days, figures and "not" before deciding |
+| The newest releases were all test builds | Live test on `vercel/next.js` | Some projects publish test builds daily | Also pick the newest stable releases |
+| github.com was refused as private | Live test | The network wraps IPv4 addresses in IPv6 (NAT64) | Check the IPv4 address inside |
+| Two kinds of hostile text froze the server | Timing hostile input | Work that grew with the square of the length | Refuse extreme nesting before parsing. Look only at the last piece when joining sentences |
+| "29 days" passed when the page said 30 | Sonnet review | A 5% tolerance meant for "30 days" and "a month" | Use the tolerance only between different units |
+| A bulleted answer was read as one sentence | Sonnet review | Line breaks were removed first | Read each list item on its own |
+| A cut-off number came back beside a quote | Sonnet review | It was removed as evidence but not as a neighbour | Remove both |
+| The agent often lacked the answer | Real articles | The right passage was labelled `near`, and agents were told never to use it | Show the best passages with their neighbours and let the agent judge |
+| Questions got an answer the page does not give | Near-miss tests | Any passage on the topic counted | A candidate must state the kind of fact asked for |
+| Our own test runner reported three false failures | Checking failures before reporting them | Each step got a new project name | Keep the name for the whole task |
+| GitHub rejected a push | Push error | The commit held a private email address | Commit with the no-reply address |
+
+## Live checks
+
+| Service | Result |
+| --- | --- |
+| Exa and Tavily search | 10 and 6 results |
+| Firecrawl | Read a 3,261-token page |
+| Supadata transcript | Short video in full. A 1-hour video in part, with timestamps |
+| OSV, found through Produck discovery | Returned advisories for `npm:lodash@4.17.15` |
+| GitHub releases, Stack Overflow | Found in 1 and 2 requests |
+| Claude Code through the MCP server | Right answer, and said the price was not on the page |
+
+## Produck workflow
+
+- **Saved:** answering a few questions from one page as a cited fact sheet, as `cited-page-fact-sheet`. It came from a clean session that used only a public GitHub page.
+- **Replayed:** a new session found it, loaded it and used it on a SQLite page. It answered two questions with exact quotes and said the third was not on the page.
+- **Time:** 109 seconds for the first run and 37 for the replay. This is not a fair speed comparison, because the first run also saved the workflow and the pages differ.
+- Produck still lists it as unverified.
+
+## Known limits
+
+- **Videos over about 40 minutes** are read in part, and the result says so. Reading the rest needs a connected Supadata account.
+- **The draft check is experimental.** On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions. False alarms on 5 good answers were 0, 1, 1 and 0.
+- **Six npm audit warnings** remain in packages under the HTML parser. The patched versions do not work with cheerio 1.2. The attacks they describe need extreme nesting, which is refused before parsing, or a hostile selector, and ours are fixed.
+- **Slack data** was not used. No connection was available, and private messages would need consent.
+- No person has reviewed the code or the answer keys. Tested on Node 26.13 only.

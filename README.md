@@ -4,7 +4,7 @@ QuackLens reads pages so an agent does not have to. It returns the exact sentenc
 
 On 14 real articles with 112 human-written questions, Sonnet 5.6 answered 98 to 99 correctly from QuackLens and 98 to 101 from the whole article, using 73% fewer source tokens. [Method and limits](bench/real/README.md)
 
-[Submission text and demo](docs/SUBMISSION.md) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Tests](bench/evaluation/README.md) · [Team handoff](HANDOFF.md)
+[Submission text and demo](docs/SUBMISSION.md) · [Build log](LOG.md) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Tests](bench/evaluation/README.md) · [Team handoff](HANDOFF.md)
 
 ## Try it
 
@@ -44,6 +44,8 @@ In the result:
 - `near` passages are related but unconfirmed. One may answer in other words.
 - `before` and `after` are the neighbouring sentences.
 - `gaps` say what is missing, and whether the page was read to the end.
+
+A web search also reads GitHub's releases API when it asks about releases of a repository named as `owner/repo`, or accepted Stack Overflow answers (CC BY-SA, each linked to the answer) for a programming question or error message. Neither needs a key, and at most one of them runs per task.
 
 `budget.maxCalls: 0` makes no outside call. If [Ollama](https://ollama.com) runs locally with `nomic-embed-text`, passages are also ranked by meaning.
 
