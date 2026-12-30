@@ -1077,3 +1077,13 @@ test("review: a cut-off number never comes back beside a quote, repeats share on
   const part = await offlineAsk("What does a seat cost?", [md("https://k.example/s", "# Seats\n\nA seat costs $9."), { kind: "snapshot", id: "nope" }]);
   assert.equal((await post("/api/research/check", { task: part.trace, draft: "A seat costs $9." })).body.reading, "incomplete");
 });
+
+test("review: long runs of initials or numbers do not slow the server down", async () => {
+  const started = performance.now();
+  for (const run of ["A. B. ", "1 to 2 or ", "v1.1.1."]) {
+    const long = run.repeat(30_000);
+    const map = await offlineAsk("Who approved it?", [md("https://k.example/i", `# T\n\n${long}`)]);
+    assert.equal((await post("/api/research/check", { task: map.trace, draft: long.slice(0, 7900) })).status, 200);
+  }
+  assert(performance.now() - started < 5000);
+});

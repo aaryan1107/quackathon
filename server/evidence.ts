@@ -221,11 +221,14 @@ export function questionTerms(question: string, query: string): string[] {
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 /** "Dr. Lind spoke" is one sentence. */
 export function sentencesOf(text: string): string[] {
-  const out: string[] = [];
-  for (const { segment } of segmenter.segment(text))
-    if (out.length && /(\b(Dr|Mr|Mrs|Ms|Prof|St|vs?|approx|No|Fig|Inc|Ltd|Jr|Sr|e\.g|i\.e)|(^|[\s(])\p{Lu})\.\s*$/u.test(out.at(-1)!)) out[out.length - 1] += segment;
-    else out.push(segment);
-  return out.map((s) => s.trim());
+  const groups: string[][] = [];
+  let previous = ""; // only the last piece is looked at, so long runs of initials stay quick
+  for (const { segment } of segmenter.segment(text)) {
+    if (groups.length && /(\b(Dr|Mr|Mrs|Ms|Prof|St|vs?|approx|No|Fig|Inc|Ltd|Jr|Sr|e\.g|i\.e)|(^|[\s(])\p{Lu})\.\s*$/u.test(previous.slice(-12))) groups.at(-1)!.push(segment);
+    else groups.push([segment]);
+    previous = segment;
+  }
+  return groups.map((g) => g.join("").trim());
 }
 const MAX_QUOTE_TOKENS = 120;
 const MAX_BESIDE_TOKENS = 70;

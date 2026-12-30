@@ -8,7 +8,7 @@ On 14 real articles with 112 human-written questions, Sonnet 5.6 answered 98 to 
 
 ## Try it
 
-Use Node 24 and npm.
+Use npm and Node 24 or later. It was tested on Node 26.13.
 
 ```sh
 npm ci
@@ -32,7 +32,7 @@ claude mcp add --scope user quacklens -- "$PWD/node_modules/.bin/tsx" "$PWD/serv
 | `research` | POST /api/research | Finds the passages for up to eight questions, within a budget |
 | `check_answer` | POST /api/research/check | Compares a draft answer with the pages read (experimental) |
 | `open_evidence` | POST /api/research/open | Opens the section around a quote |
-| `find`, `inspect`, `open` | POST /api/find, /inspect, /open | Work with one search or page |
+| `find`, `inspect`, `open` | POST /api/find, /api/inspect, /api/open | Work with one search or page |
 
 ```json
 {"query": "Free plan export policy", "questions": ["Can Free export?"], "inputs": [{"kind": "url", "url": "https://example.org/plans"}], "budget": {"maxCalls": 2}}

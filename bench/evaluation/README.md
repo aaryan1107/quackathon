@@ -1,6 +1,6 @@
 # QuackLens evaluation
 
-Checks whether `POST /api/research` returns the right passages, cites them exactly and leaves unsupported questions open. It talks to the server only over HTTP and never imports product code. It has no dependencies. Use Node 24 or later, from the repository root.
+Checks whether `POST /api/research` returns the right passages, cites them exactly and leaves unsupported questions open. It talks to the server only over HTTP and never imports product code. It has no dependencies. Use Node 24 or later, from the repository root. It was tested on Node 26.13.
 
 ```sh
 # Self-tests. No server and no network.

@@ -40,7 +40,8 @@ function valueOf(token: string): number | null {
   return n >= 0 ? n : (TENS[token] ?? null);
 }
 export function figuresIn(text: string): Figure[] {
-  const tokens = [...text.toLowerCase().matchAll(/\d[\d,]*(?:\.\d+)?|\p{L}+/gu)].map((m) => ({ t: m[0].replace(/,$/, ""), at: m.index, end: m.index + m[0].replace(/,$/, "").length }));
+  const lower = text.toLowerCase();
+  const tokens = [...lower.matchAll(/\d[\d,]*(?:\.\d+)?|\p{L}+/gu)].map((m) => ({ t: m[0].replace(/,$/, ""), at: m.index, end: m.index + m[0].replace(/,$/, "").length }));
   const out: Figure[] = [];
   tokens.forEach(({ t, at, end }, i) => {
     let value = valueOf(t);
@@ -59,7 +60,6 @@ export function figuresIn(text: string): Figure[] {
     let at2 = last + 1;
     while (at2 <= last + 4 && tokens[at2] && (/^(to|or|and)$/.test(tokens[at2].t) || valueOf(tokens[at2].t) !== null)) at2++;
     const unit = [tokens[at2]?.t ?? "", tokens[at2 + 1]?.t ?? ""].find((w) => UNIT.test(w))?.replace(/s$/, "");
-    const lower = text.toLowerCase();
     const around = lower.slice(Math.max(0, at - 14), at) + "#" + lower.slice(end, end + 14);
     const kind =
       /[$€£₹¥]\s?#|#[\s-]*(dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr)\b/.test(around) ? "money"

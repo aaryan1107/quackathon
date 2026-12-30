@@ -10,7 +10,7 @@ node --import tsx bench/real/answers.ts        # 28 calls on your Claude plan
 
 ## Results on the 14 sealed articles, 112 questions
 
-Twelve other articles were used for development. The sealed ones were first opened at commit `bc5bc6f`. Later commits changed only the draft check and the workbench, not retrieval.
+Twelve other articles were used for development. The sealed ones were first opened at commit `bc5bc6f`. Later fixes barely touch retrieval: the first table was rerun after the final review fixes with the same scores, and the answering models were last run at `f2957e5`.
 
 **Does the answer reach the agent?** One question per request, word ranking only.
 
