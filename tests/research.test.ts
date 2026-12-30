@@ -11,6 +11,7 @@ import { CallError, DIRECT, setTransport } from "../server/cache.js";
 import { setEmbedder } from "../server/semantic.js";
 import { countTokens } from "../server/slices.js";
 import type { ProduckPayload } from "../server/produck.js";
+import { EXAMPLES } from "../src/copy.js";
 
 let server: Server;
 let base = "";
@@ -731,4 +732,27 @@ test("budget.localModel ranks by meaning with no outside call, and only when ask
   assert.equal(on.usage.ranking, "hybrid");
   assert.match(quotes(on)[0], /within 30 days/);
   assert.equal((await post("/api/research", { query: "x", budget: { localModel: "yes" } })).status, 400);
+});
+
+test("in a table, a value counts only under the column the question is about", async () => {
+  const table = "# Tiers\n\n| Tier | Members | Backups | Monthly price |\n| --- | --- | --- | --- |\n| Free | 3 | No | $0 |\n| Crew | 25 | Included | $12 |\n| Fleet | Unlimited | Included | $40 |";
+  const settings = "# Settings\n\n| Setting | Value |\n| --- | --- |\n| Upload limit | 50 MB |\n| Theme | 2 |";
+  const ask = (question: string, content = table) =>
+    research({ query: "Kestrel tiers", questions: [question], inputs: [md("https://k.example/t", content)], budget: { maxCalls: 0 } });
+  for (const question of ["What is the monthly backup limit?", "How many backups does the Crew tier include?", "What does a storage add-on cost?"])
+    assert.deepEqual((await ask(question)).questions[0].candidates, [], question);
+  const noPrice = table.replace(/ [^|]* \|$/gm, "");
+  assert.deepEqual((await ask("What does a member cost?", noPrice)).questions[0].candidates, []);
+  assert.match(quotes(await ask("How many members does the Crew tier include?"))[0], /Crew \| 25/);
+  assert.match(quotes(await ask("What does the Fleet tier cost?"))[0], /Fleet.*\$40/);
+  assert.match(quotes(await ask("What is the member limit on the Fleet tier?"))[0], /Fleet \| Unlimited/);
+  assert.match(quotes(await ask("What is the upload limit?", settings))[0], /50 MB/);
+});
+
+test("the workbench's offline example leaves its two unanswerable questions open", async () => {
+  const { query, questions, pastes } = EXAMPLES.find((e) => !e.maxCalls)!;
+  const map = await research({ query, questions, inputs: pastes, budget: { maxCalls: 0 } });
+  assert.deepEqual(map.questions.map((q: any) => q.candidates.length > 0), [true, true, false, false]);
+  assert.equal(map.status, "partial");
+  assert.equal(map.omitted.instructions, 1);
 });

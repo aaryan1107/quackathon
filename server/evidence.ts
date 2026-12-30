@@ -79,6 +79,8 @@ interface Asks {
   asked: RegExp;
   /** Does the passage state a value of this kind? */
   stated: (text: string) => boolean;
+  /** Column names that hold such a value, whatever the question calls it. */
+  column: RegExp;
   /** Question words that a stated value makes good, even when the passage words it differently. */
   words: Set<string>;
 }
@@ -90,24 +92,24 @@ const ASKS: Asks[] = [
   {
     asked: /\bhow much (does|do|is|are|would|will)\b.*\b(cost|pay|charge)|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
     stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|\bincluded\b/i.test(t) || (PRICE.test(t) && number.test(t)),
-    words: new Set(),
+    column: PRICE, words: new Set(),
   },
   {
     asked: /\b(what|which)('s| is| are| was| were)\b.*\b(limits?|quota|maximum|max|cap)\b/i,
     stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit/iu.test(t) || RATE.test(t) || (LIMIT.test(t) && counts(t)),
-    words: new Set(),
+    column: has(String.raw`\b(limit|quota|max|maximum|cap)\b`, `\\bper ${PERIODS}`), words: new Set(),
   },
-  { asked: /\bhow many\b/i, stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t), words: new Set() },
+  { asked: /\bhow many\b/i, stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t), column: /^$/, words: new Set() },
   {
     asked: /\bhow long\b/i,
     stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]*\b${PERIODS}\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
-    words: new Set(),
+    column: has(`\\b(duration|length|period|time|${PERIODS})\\b`), words: new Set(),
   },
-  { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), words: new Set() },
+  { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), column: /\b(frequency|interval|schedule)\b/i, words: new Set() },
   {
     asked: /\bwhen (did|was|were|will)\b|\b(what|which) (date|day|month|year)\b/i,
     stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]*\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
-    words: new Set(),
+    column: /\b(date|day|month|year|released?|launched)\b/i, words: new Set(),
   },
 ];
 for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year"].entries())
@@ -214,6 +216,18 @@ function deniedCell(unit: Unit, terms: string[]): boolean {
   const cells = cellsOf(unit.text);
   return cellsOf(unit.columns!).some((name, i) => i > 0 && NO_CELL.test(cells[i] ?? "") && [...termsOf(name)].some((t) => terms.includes(t)));
 }
+const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
+/** A value in a row belongs to its column: unlimited seats say nothing about exports. */
+function cellStates(unit: Unit, ask: Asks, terms: string[]): boolean {
+  const cells = cellsOf(unit.text);
+  const about = (text: string) => [...termsOf(text)].some((t) => terms.includes(t));
+  return cellsOf(unit.columns!).some((name, i) => {
+    if (i === 0) return false;
+    // In a list of settings the row's own label names the value.
+    const label = VALUE_COLUMN.test(name) ? cells[0] : name;
+    return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`);
+  });
+}
 /** For the local embedding model, where unrelated text already scores around 0.5. */
 const SAME_MEANING = 0.66;
 
@@ -295,7 +309,7 @@ export class Pool {
         const doc = this.docs[unit.doc]!;
         const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
         const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
-        const stated = asks.filter((a) => a.stated(unit.columns ? said : unit.text));
+        const stated = asks.filter((a) => (unit.columns ? cellStates(unit, a, terms) : a.stated(unit.text)));
         const answered = stated.length === asks.length;
         // A row is read under its column names, and a stated value covers the words that asked for it.
         const own = terms.filter((t) => unit.terms.has(t) || columns.has(t) || stated.some((a) => a.words.has(t)));
