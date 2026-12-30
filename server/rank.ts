@@ -2,7 +2,7 @@
 import type { Slice } from "./slices.js";
 
 const STOP = new Set(
-  ("a an and are as at be by can do does for from get has have how i in is it its many me much my of on or our should " +
+  ("a an and are as at be by can do does for from get has have how i in is it its many me much my of on or our per should " +
     "that the their there these this to us was we were what when where which who why will with you your").split(" ")
 );
 
@@ -45,7 +45,7 @@ const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 /**
  * Up to three sentences copied verbatim out of the text. This is a word match, not a judgement that the
  * sentence is true. A sentence qualifies when it holds at least two of the query's terms (one if there is
- * only one) and the rest appear in it or in the headings above it; queries of four or more terms may miss one.
+ * only one) and the rest appear in it or in the headings above it; numeric terms must occur in the sentence itself.
  * Nothing qualifying means no backing.
  */
 export function backingSentences(text: string, headings: string[], query: string): string[] {
@@ -66,7 +66,7 @@ export function backingSentences(text: string, headings: string[], query: string
       if (own.size < 3) continue;
       const hits = terms.filter((t) => own.has(t)).length;
       const covered = terms.filter((t) => own.has(t) || context.has(t)).length;
-      if (hits >= Math.min(2, terms.length) && covered >= terms.length - (terms.length >= 4 ? 1 : 0)) {
+      if (hits >= Math.min(2, terms.length) && covered === terms.length && terms.filter(t=>/\d/.test(t)).every(t=>own.has(t))) {
         found.push({ sentence, hits });
       }
     }

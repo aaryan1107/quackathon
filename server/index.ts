@@ -36,7 +36,7 @@ app.post("/api/find", async (req, res) => {
       res.status(400).json({ error: "query is required" });
       return;
     }
-    const result = await find({ query: query.trim(), role, freshness });
+    const result = await find({ query: query.trim(), role, freshness, discover: req.body.discover === true });
     res.json(result);
   } catch (err) {
     const e = err as { status?: number; available?: string[] };

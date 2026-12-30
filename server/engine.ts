@@ -1,3 +1,5 @@
+import { discover, specialistHits, type Specialist } from "./discovery.js";
+import type { ProduckPayload } from "./produck.js";
 import { replacements } from "./versions.js";
 import { cacheDir } from "./cache.js";
 import { hash, sliceId, type Slice } from "./slices.js";
@@ -21,7 +23,7 @@ import { countTokens, type SliceKind } from "./slices.js";
 export type AgentRole = "general" | "engineering" | "sales" | "security";
 export type Freshness = "any" | "day" | "week" | "month" | "year";
 
-export type Engine = "exa" | "tavily";
+export type Engine = "exa" | "tavily" | Specialist;
 
 export interface FindResult {
   url: string;
@@ -167,7 +169,7 @@ function computeTrustAndReason(
 /** Start of day, not "now": a timestamp to the millisecond would never hit the cache twice. */
 function freshnessToStartDate(freshness: Freshness): string | undefined {
   if (freshness === "any") return undefined;
-  const start = new Date();
+  const start = new Date(process.env.QUACK_AS_OF || Date.now());
   start.setUTCHours(0, 0, 0, 0);
   start.setUTCDate(start.getUTCDate() - { day: 1, week: 7, month: 30, year: 365 }[freshness]);
   return start.toISOString();
@@ -177,6 +179,7 @@ function freshnessToStartDate(freshness: Freshness): string | undefined {
 function pageKey(url: string): string {
   try {
     const u = new URL(url);
+    if (u.hostname === "search.gleif.org") return u.href;
     for (const p of [...u.searchParams.keys()]) if (/^(utm_|ref$|fbclid|gclid)/.test(p)) u.searchParams.delete(p);
     return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`;
   } catch {
@@ -216,6 +219,7 @@ export async function find(params: {
   query: string;
   role?: AgentRole;
   freshness?: Freshness;
+  discover?: boolean;
 }): Promise<FindResponse> {
   const started = Date.now();
   if (
@@ -228,21 +232,23 @@ export async function find(params: {
   const query = `${params.query} ${ROLE_QUERY_AUGMENT[role]}`.trim();
   const startPublishedDate = freshnessToStartDate(freshness);
 
-  const calls: Array<{ engine: Engine; route: string; body: Record<string, unknown> }> = [
-    {
-      engine: "exa",
-      route: "exa:post:/search",
-      body: { query, ...(startPublishedDate ? { startPublishedDate } : {}) },
-    },
-    {
-      engine: "tavily",
-      route: "tavily:post:/search",
-      body: { query, max_results: 6, ...(freshness !== "any" ? { time_range: freshness } : {}) },
-    },
-  ];
-  const settled = await Promise.allSettled(calls.map((c) => cachedCall(c.route, { body: c.body })));
-
+  const calls: Array<{ engine: Engine; route: string; body?: Record<string, unknown>; payload?: ProduckPayload }> =
+    [
+      {
+        engine: "exa",
+        route: "exa:post:/search",
+        body: { query, ...(startPublishedDate ? { startPublishedDate } : {}) },
+      },
+      {
+        engine: "tavily",
+        route: "tavily:post:/search",
+        body: { query, max_results: 6, ...(freshness !== "any" ? { time_range: freshness } : {}) },
+      },
+    ];
   const sources: FindSource[] = [];
+  const extra = params.discover && freshness === "any" ? await discover(role, params.query, sources) : undefined;
+  if (extra) calls.push(extra);
+  const settled = await Promise.allSettled(calls.map((c) => cachedCall(c.route, c.payload ?? { body: c.body })));
   const merged = new Map<
     string,
     { url: string; title: string; date: string | null; engines: Engine[]; fused: number }
@@ -260,7 +266,10 @@ export async function find(params: {
       });
       return;
     }
-    const hits = extractProduckBody<{ results?: Hit[] }>(outcome.value.response).results ?? [];
+    const hits: Hit[] =
+      engine !== "exa" && engine !== "tavily"
+        ? specialistHits(engine, outcome.value.response)
+        : (extractProduckBody<{ results?: Hit[] }>(outcome.value.response).results ?? []);
     sources.push({
       route,
       ok: true,
@@ -281,7 +290,7 @@ export async function find(params: {
       merged.set(key, entry);
     });
   });
-  if (sources.every((s) => !s.ok))
+  if (settled.every((s) => s.status === "rejected"))
     throw new Error(`Both search providers failed: ${sources.map((s) => s.error).join("; ")}`);
 
   // The engines' order leads. Trust scales it, so it settles near-ties and sinks spam without
@@ -304,7 +313,7 @@ export async function find(params: {
       title: entry.title,
       date: entry.date,
       trustScore,
-      whyItFits: entry.engines.length > 1 ? `found by both engines; ${whyItFits}` : whyItFits,
+      whyItFits: entry.engines.length > 1 ? `found by multiple engines; ${whyItFits}` : whyItFits,
       engines: entry.engines,
       hasVideoHint: isDirectVideoOrSocialUrl(entry.url),
     }));
@@ -439,7 +448,22 @@ async function transcript(item: InspectOutlineItem) {
   const url = normalize(item.mediaUrl!);
   const videoMeta: NonNullable<OpenResult["videoMeta"]> = { mediaUrl: url, mediaKind: item.mediaKind! };
   const raw = await cachedCall("supadata:get:/transcript", { query: { url } }).catch(() => null);
-  const data = extractProduckBody<any>(raw?.response) ?? {};
+  let data = extractProduckBody<any>(raw?.response) ?? {};
+  if (typeof data.jobId === "string" && !data.content) {
+    const catalog = await cachedCall("produck:search", {
+      body: { provider: "supadata", query: "transcript job status" },
+    }).catch(() => null);
+    const route = "supadata:get:/transcript/{jobId}";
+    if (
+      (catalog?.response as any)?.candidates?.some(
+        (c: any) => c.routeId === route && ["public", "instant", "connected"].includes(c.auth_status),
+      )
+    ) {
+      const poll = await cachedCall(route, { path_params: { jobId: data.jobId } }).catch(() => null);
+      const result = extractProduckBody<any>(poll?.response);
+      if (result?.content) data = result;
+    }
+  }
   if (data.jobId && !data.content)
     throw Object.assign(Error("Transcript queued. No completed transcript available."), { status: 503 });
   if (Array.isArray(data.content)) {
@@ -510,7 +534,8 @@ export async function open({
     };
   }
   const sliceTokens = countTokens(payload.content);
-  const fullPageTokens = item.kind === "video" ? null : page.fullPageTokens;
+  const fullPageTokens =
+    item.kind === "video" || page.warnings.some((w) => w.code === "partial_page") ? null : page.fullPageTokens;
   await appendFile(
     join(cacheDir(), "opens.jsonl"),
     JSON.stringify({ urlHash: hash(url), slice_id, sliceTokens, fullPageTokens, at: new Date().toISOString() }) +

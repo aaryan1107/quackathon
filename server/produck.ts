@@ -14,31 +14,32 @@ function getApiKey(): string {
   return key;
 }
 
-export async function callProduck<T = unknown>(
-  routeId: string,
-  payload: ProduckPayload
-): Promise<T> {
+export async function callProduck<T = unknown>(routeId: string, payload: ProduckPayload): Promise<T> {
   const key = getApiKey();
-  const res = await fetch(`${PRODUCK_BASE}/call`, {
+  const discovery = routeId === "produck:search";
+  const res = await fetch(`${PRODUCK_BASE}/${discovery ? "search" : "call"}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      route_id: routeId,
-      ...payload,
-    }),
+    body: JSON.stringify(
+      discovery
+        ? payload.body
+        : {
+            route_id: routeId,
+            ...payload,
+          },
+    ),
     signal: AbortSignal.timeout(60000),
   });
 
   if (!res.ok) {
-
     throw new Error(`Produck ${routeId} failed (${res.status})`);
   }
 
-  const text=await res.text();
-  if(text.includes(key))throw Error("Rejected credential echo");
+  const text = await res.text();
+  if (text.includes(key)) throw Error("Rejected credential echo");
   return JSON.parse(text) as T;
 }
 
@@ -71,16 +72,16 @@ export function extractProduckBody<T = Record<string, unknown>>(raw: unknown): T
 
 // The router can cut JSON off in rawHtml. Accept only a complete preceding
 // Markdown string and metadata object. Never repair a partial quotation.
-export function scrapeBody(raw:unknown){
-  const envelope=raw as {body_truncated?:boolean;body?:unknown};
-  if(envelope?.body_truncated){
-    if(typeof envelope.body!=="string")throw Error("Missing scrape");
-    const end=envelope.body.indexOf(',"rawHtml":');
-    if(end<0) throw Error("Incomplete scrape");
-    const data=JSON.parse(envelope.body.slice(0,end)+"}}").data;
-    if(typeof data.markdown!=="string"||!data.metadata)throw Error("Incomplete Markdown");
-    return {...data,truncated:true};
+export function scrapeBody(raw: unknown) {
+  const envelope = raw as { body_truncated?: boolean; body?: unknown };
+  if (envelope?.body_truncated) {
+    if (typeof envelope.body !== "string") throw Error("Missing scrape");
+    const end = envelope.body.indexOf(',"rawHtml":');
+    if (end < 0) throw Error("Incomplete scrape");
+    const data = JSON.parse(envelope.body.slice(0, end) + "}}").data;
+    if (typeof data.markdown !== "string" || !data.metadata) throw Error("Incomplete Markdown");
+    return { ...data, truncated: true };
   }
-  const result=extractProduckBody<any>(raw);
-  return result?.data??result;
+  const result = extractProduckBody<any>(raw);
+  return result?.data ?? result;
 }

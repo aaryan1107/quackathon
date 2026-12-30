@@ -12,7 +12,7 @@ const source = resolve(process.env.QUACK_CACHE_DIR || ".cache/produck");
 await mkdir(".cache", { recursive: true });
 const temp = await mkdtemp(".cache/bench-");
 process.env.QUACK_CACHE_DIR = temp;
-delete process.env.QUACK_MAX_LIVE_CALLS;
+process.env.QUACK_MAX_LIVE_CALLS="64";
 const publicData = new Map();
 for (const url of urls) {
   try {

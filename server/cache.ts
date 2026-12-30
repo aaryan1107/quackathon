@@ -40,14 +40,18 @@ export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
+    const keys = Object.keys(obj)
+      .filter((k) => obj[k] !== undefined)
+      .sort();
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
 }
 
 export function cacheKey(route: string, payload: ProduckPayload): string {
-  return createHash("sha256").update(`${route}\n${canonical(payload)}`).digest("hex");
+  return createHash("sha256")
+    .update(`${route}\n${canonical(payload)}`)
+    .digest("hex");
 }
 
 /** Produck can answer HTTP 200 while the provider behind it failed. */
@@ -58,7 +62,10 @@ export function upstreamError(response: unknown): string | null {
   const failed = status >= 400 || r.ok === false || r.success === false || r.body?.success === false;
   if (!failed) return null;
   const detail = r.error ?? r.body?.error ?? r.body?.message ?? "provider error";
-  return `${Number.isFinite(status) ? `${status} ` : ""}${typeof detail === "string" ? detail : JSON.stringify(detail)}`.slice(0, 200);
+  return `${Number.isFinite(status) ? `${status} ` : ""}${typeof detail === "string" ? detail : JSON.stringify(detail)}`.slice(
+    0,
+    200,
+  );
 }
 
 let liveCalls = 0;
@@ -70,10 +77,22 @@ const inFlight = new Map<string, Promise<CachedCall>>();
 export const DIRECT = "http:get";
 
 async function fetchDirect(url: string): Promise<unknown> {
-  const target=new URL(url);
-  if(target.protocol!=="https:"||target.port||!["expressjs.com","docs.github.com","developers.cloudflare.com","en.wikipedia.org","danluu.com","brandur.org"].includes(target.hostname)) throw Error("Direct fallback unavailable for this host");
+  const target = new URL(url);
+  if (
+    target.protocol !== "https:" ||
+    target.port ||
+    ![
+      "expressjs.com",
+      "docs.github.com",
+      "developers.cloudflare.com",
+      "en.wikipedia.org",
+      "danluu.com",
+      "brandur.org",
+    ].includes(target.hostname)
+  )
+    throw Error("Direct fallback unavailable for this host");
   const res = await fetch(url, {
-    redirect:"error",
+    redirect: "error",
     headers: { "User-Agent": "QuackLens/1.0", Accept: "text/html,application/xhtml+xml" },
     signal: AbortSignal.timeout(8000),
   });
@@ -82,7 +101,8 @@ async function fetchDirect(url: string): Promise<unknown> {
 }
 
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
-const network: Transport = (route, payload) => (route === DIRECT ? fetchDirect(String(payload.query?.url)) : callProduck(route, payload));
+const network: Transport = (route, payload) =>
+  route === DIRECT ? fetchDirect(String(payload.query?.url)) : callProduck(route, payload);
 let transport = network;
 /** Tests swap the network out here. */
 export const setTransport = (t: Transport | null) => void (transport = t ?? network);
@@ -106,15 +126,24 @@ async function run(route: string, payload: ProduckPayload, file: string): Promis
   const mode = cacheMode();
   if (mode !== "refresh" || refreshed.has(file)) {
     const hit = await readEntry(file);
-    if (hit?.ok && (mode==="replay" || !(hit.response as any)?.body?.jobId)) return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
+    if (
+      hit?.ok &&
+      (mode === "replay" || route !== "supadata:get:/transcript/{jobId}" || (hit.response as any)?.body?.content)
+    )
+      return { response: hit.response, fetchedAt: hit.fetchedAt, networkMs: hit.latencyMs, cached: true };
     if (mode === "replay") {
-      throw new Error(hit ? `${route} failed when recorded: ${hit.error}` : `${route} is not in the cache (replay mode makes no live calls)`);
+      throw new Error(
+        hit
+          ? `${route} failed when recorded: ${hit.error}`
+          : `${route} is not in the cache (replay mode makes no live calls)`,
+      );
     }
   }
 
   if (route !== DIRECT) {
-    const cap = Number(process.env.QUACK_MAX_LIVE_CALLS || 0);
-    if (cap && liveCalls >= cap) throw new Error(`live call cap of ${cap} reached; ${route} not called`);
+    const cap = Number(process.env.QUACK_MAX_LIVE_CALLS ?? 12);
+    if (!Number.isSafeInteger(cap) || liveCalls >= cap)
+      throw new Error(`live call cap of ${cap} reached; ${route} not called`);
     liveCalls += 1;
   }
 
@@ -135,7 +164,7 @@ async function run(route: string, payload: ProduckPayload, file: string): Promis
   if (entry.ok || !(await readEntry(file))?.ok) await writeEntry(file, entry);
   await appendFile(
     path.join(cacheDir(), "ledger.jsonl"),
-    `${JSON.stringify({ at: entry.fetchedAt, route, ok: entry.ok, ms: entry.latencyMs })}\n`
+    `${JSON.stringify({ at: entry.fetchedAt, route, ok: entry.ok, ms: entry.latencyMs })}\n`,
   );
   if (!entry.ok) throw new Error(`${route} failed: ${entry.error}`);
   return { response: entry.response, fetchedAt: entry.fetchedAt, networkMs: entry.latencyMs, cached: false };

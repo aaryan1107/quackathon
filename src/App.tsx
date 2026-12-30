@@ -16,6 +16,7 @@ import {
 import type {AgentRole,Freshness,InspectResult,OpenResult,find} from "../server/engine";
 
 const PRESETS = [
+  { label:"GitHub rate limit page", directUrl:"https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",query:"primary rate limit" },
   {
     label: "Tailwind v4 Setup (Freshness)",
     query: "add tailwind css to vite react project",
@@ -56,6 +57,7 @@ export default function App() {
     }catch(e){setReport(e instanceof Error?e.message:"Benchmark failed");}
   }
   const [query, setQuery] = useState("GitHub REST API rate limits");
+  const [discover,setDiscover]=useState(false);
   const [role, setRole] = useState<AgentRole>("engineering");
   const [freshness, setFreshness] = useState<Freshness>("any");
   const [directUrl, setDirectUrl] = useState("");
@@ -79,13 +81,14 @@ export default function App() {
   async function runFind(q = query, r = role, f = freshness) {
     setError(null);
     setLoadingFind(true);
+    setFindData(null);
     setInspectData(null);
     setOpenData(null);
     try {
       const res = await fetch("/api/find", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, role: r, freshness: f }),
+        body: JSON.stringify({ query: q, role: r, freshness: f,discover }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "find failed");
@@ -196,6 +199,11 @@ export default function App() {
             ))}
           </div>
 
+          <label className="flex items-center gap-2 text-xs text-zinc-300">
+            <input type="checkbox" checked={discover} disabled={freshness!=="any"} onChange={e=>setDiscover(e.target.checked)}/>
+            {freshness==="any"?"Discover one extra role source · up to 2 additional calls":"Role discovery requires any date"}
+            {role==="security"&&discover&&" · use npm:package@version"}
+          </label>
           {report&&<p role="status" className="text-xs text-zinc-300">{report}</p>}
           <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
             <input
@@ -271,7 +279,7 @@ export default function App() {
               </h2>
               {findData && (
                 <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms · {findData.sources.map(t=>t.route.split(":")[0]+" "+(!t.ok?"failed":t.cached?"cached":"live")).join(" · ")}
+                  <Clock className="h-3 w-3" /> {findData.latencyMs}ms · {findData.sources.map(t=>(t.route.startsWith("discovery:")?t.route:t.route.split(":")[0])+" "+(!t.ok?t.error:t.cached?"cached":"live")).join(" · ")}
                 </span>
               )}
             </div>
@@ -352,6 +360,7 @@ export default function App() {
                   </div>
                 )}
 
+                {inspectData.omitted>0&&<p className="text-xs text-zinc-400">{inspectData.omitted} more slices. Refine the query and inspect again.</p>}
                 <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
                   {inspectData.outline.map((item) => (
                     <button
