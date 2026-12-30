@@ -593,3 +593,21 @@ test("budget: a slow provider cannot hold the task past its deadline, and its pa
   assert.match(quotes(next)[0], /40 files per day/);
   assert.equal(calls.filter((c) => c.startsWith("firecrawl")).length, before, "the late result was reused, not bought again");
 });
+
+test("9 omissions: a passage that never names the measure asked for is related, not a candidate", async () => {
+  const ask = (question: string, content: string) =>
+    research({ query: "Harbor plans", questions: [question], inputs: [md("https://harbor.example/plans", content)], budget: { maxCalls: 0 } });
+  const absent = await ask("What is the monthly export limit?", "# Export rules\n\nThe Team plan includes export for reports from the last 12 months.");
+  assert.deepEqual(absent.questions[0].candidates, []);
+  assert.equal(gap(absent, "weak_match").question, "q1");
+  assert.match(absent.evidence.find((e: any) => e.id === absent.questions[0].near[0]).quote, /12 months/);
+  assert.notEqual(absent.status, "found");
+
+  for (const [question, text] of [
+    ["What is the monthly export limit?", "Team workspaces can export at most 40 files per month."],
+    ["What is the monthly export limit?", "Monthly exports are capped at 40 files."],
+    ["What does a Team seat cost?", "Each Team seat is $12 per month."],
+    ["What is the price of a Team seat?", "Team seats are free during the trial."],
+  ])
+    assert.deepEqual(quotes(await ask(question, `# Plans\n\n${text}`)), [text]);
+});

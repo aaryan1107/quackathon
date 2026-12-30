@@ -46,7 +46,7 @@ export interface QuestionResult {
   candidates: Unit[];
   /** Exceptions and restrictions on the best candidate. */
   qualifiers: Unit[];
-  /** Close in meaning only. Not enough to count the question as covered. */
+  /** Close, but not enough to count the question as covered. */
   near: Unit[];
 }
 export interface Ranking {
@@ -69,6 +69,11 @@ export const givesOrders = (text: string) => AGENT_ORDER.some((re) => re.test(te
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
+/** Asking for one of these needs a passage that states one, in whatever words. */
+const MEASURES: Array<[asked: RegExp, stated: RegExp]> = [
+  [/\b(limits?|quota|maximum|max|cap)\b/i, /limit|quota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed/i],
+  [/\b(price|prices|pricing|costs?|fees?)\b/i, /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|free|pay|paid)\b|[$€£₹¥]|\b(USD|EUR|GBP|INR)\b/i],
+];
 export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot)s?\b|\bwhat colou?r\b|\blooks? like\b|\bshown? (in|on) the (video|screen|frame|image|picture)\b/i;
 
 /** "monthly" and "per month" should meet. */
@@ -212,6 +217,7 @@ export class Pool {
     for (const question of this.options.questions) {
       const terms = questionTerms(question.text, this.options.query);
       const quantity = QUANTITY.test(question.text);
+      const measures = MEASURES.filter(([asked]) => asked.test(question.text)).map(([, stated]) => stated);
       const idf = new Map(
         terms.map((t) => {
           const df = distinct.filter((u) => u.terms.has(t) || u.context.has(t) || u.title.has(t)).length;
@@ -226,15 +232,17 @@ export class Pool {
         const titled = terms.filter((t) => !unit.terms.has(t) && !unit.context.has(t) && unit.title.has(t));
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         // The page title can complete a match but not carry it: it says the same about every line on the page.
-        const strong =
+        const covers =
           own.length > 0 &&
           near / terms.length >= 0.5 &&
           (near + titled.length) / terms.length >= 0.6 &&
           terms.filter(isNumber).every(placed);
+        const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
+        const strong = covers && measures.every((stated) => stated.test(said));
         const sum = (list: string[]) => list.reduce((n, t) => n + idf.get(t)!, 0);
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
         const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1);
-        return { unit, own: own.length, strong, lexical, cosine: similarity?.get(question.id)?.get(unit.key) ?? 0, score: 0 };
+        return { unit, own: own.length, covers, strong, lexical, cosine: similarity?.get(question.id)?.get(unit.key) ?? 0, score: 0 };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
       const [bestLexical, bestCosine] = [top((s) => s.lexical), top((s) => s.cosine)];
@@ -291,12 +299,10 @@ export class Pool {
         : [];
 
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
-      const near = similarity
-        ? ranked
-            .slice(0, first ? 1 : 2)
-            .filter((s) => !s.strong && s.cosine >= 0.6 && !qualifiers.includes(s.unit))
-            .map((s) => s.unit)
-        : [];
+      const near = ranked
+        .slice(0, first ? 1 : 2)
+        .filter((s) => !s.strong && (s.covers || s.cosine >= 0.6) && !qualifiers.includes(s.unit))
+        .map((s) => s.unit);
       questions.set(question.id, { candidates, qualifiers, near });
 
       const heads = candidates.slice(0, 5);

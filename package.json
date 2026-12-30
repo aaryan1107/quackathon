@@ -24,6 +24,8 @@
   },
   "homepage": "https://github.com/aaryan1107/quackathon#readme",
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",

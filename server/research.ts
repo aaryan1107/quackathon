@@ -82,7 +82,7 @@ export interface Source {
 export interface EvidenceMap {
   status: Status;
   notice: string;
-  questions: Array<Question & { candidates: string[]; near?: string[] }>;
+  questions: Array<Question & { candidates: string[]; qualifiers?: string[]; near?: string[] }>;
   evidence: Evidence[];
   sources: Source[];
   gaps: Gap[];
@@ -801,7 +801,13 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       notice: NOTICE,
       questions: state.questions.map((q, i) => {
         const near = ids(results[i].near);
-        return { ...q, candidates: ids(results[i].candidates), ...(near.length ? { near } : {}) };
+        const qualifiers = ids(results[i].qualifiers);
+        return {
+          ...q,
+          candidates: ids(results[i].candidates),
+          ...(qualifiers.length ? { qualifiers } : {}),
+          ...(near.length ? { near } : {}),
+        };
       }),
       evidence: picks.map(evidenceOf),
       sources: [...listed].filter((i) => docs[i]).sort((a, b) => a - b).map(sourceOf),
