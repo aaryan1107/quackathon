@@ -19,3 +19,8 @@ __pycache__/
 
 # Recorded Produck responses (third-party page content)
 .cache/
+
+# Local session state and private kickoff material
+.trigger-tree/
+.handoff/
+*.pptx
