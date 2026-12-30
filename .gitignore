@@ -1,0 +1,18 @@
+# Environment variables (never commit secrets)
+.env
+.env.local
+.env.*.local
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Dependencies / Build
+node_modules/
+dist/
+build/
+.next/
+__pycache__/
+*.pyc
+.venv/
