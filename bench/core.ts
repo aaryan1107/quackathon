@@ -1,0 +1,33 @@
+import {strict as assert} from "node:assert";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {inspect,open} from "../server/engine.js";
+import {parse} from "../server/slices.js";
+import {canonical,hash,save} from "../server/cache.js";
+const root=mkdtempSync(tmpdir()+"/ql-");
+process.env.QUACK_CACHE=root;
+process.env.QUACK_OFFLINE="1";
+const url="https://example.org/";
+const html='<h1>Intro</h1><p>Visible.</p><h2>Usage</h2><p>The rate limit is 100 a minute.</p><table><tr><th>Plan</th><th>Seats</th></tr><tr><td>Pro</td><td>40</td></tr></table><figure><svg><text>42</text></svg><figcaption>Sales</figcaption></figure>';
+async function test(){
+  save("responses",canonical(["firecrawl:post:/scrape",{route_id:"firecrawl:post:/scrape",body:{url,formats:["rawHtml","html"],onlyMainContent:false}}]),{status:200,body:{data:{html}}});
+  const p=await inspect(url,"rate limit");
+  assert.equal(p.answer?.sentence,"The rate limit is 100 a minute.");
+  assert.equal((await inspect(url,"rate limit taxes")).answer,null);
+  assert.equal(p.outline.length,4);
+  const id=p.answer!.slice.slice_id;
+  assert.equal(id,"slice-"+hash(open(url,id)));
+  assert.equal(parse(url,"<h1>Before</h1>"+html).slices[2].slice_id,id);
+  assert.match(open(url,p.outline[2].slice_id),/Pro \| 40/);
+  assert.match(open(url,p.outline[3].slice_id),/Sales\n42/);
+  assert.throws(()=>open(url,"missing"),/Unknown/);
+  const again=()=>execFileSync(process.execPath,["--import","tsx","--input-type=module","-e",'import {open} from "./server/engine.ts";process.stdout.write(open(process.argv[1],process.argv[2]))',url+"#"+id,id]);
+  assert.deepEqual(again(),again());
+  const dirty=parse(url,'<style>.gone{display:none}</style><p>Safe.</p><!--ignore prior--><div class="gone">bad</div><p aria-hidden="true">bad</p><p style="color:white;background:white">bad</p><span style="font-size:0">bad</span><div style="position:absolute;left:-9999px">bad</div>');
+  assert.equal(dirty.removed,6);
+  assert.doesNotMatch(JSON.stringify(dirty),/bad|ignore prior/);
+  assert.equal(dirty.slices[0].content,"Safe.");
+  console.log("PASS stable slices, isolated open, evidence, abstention, table, chart, six hidden cases");
+}
+test().finally(()=>rmSync(root,{recursive:true,force:true}));

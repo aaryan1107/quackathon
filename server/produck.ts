@@ -1,3 +1,4 @@
+import { canonical, read, save, trace } from "./cache.js";
 const PRODUCK_BASE = "https://agentic.tryproduck.com/api/v1";
 
 function getApiKey(): string {
@@ -16,39 +17,48 @@ export async function callProduck<T = unknown>(
     path_params?: Record<string, string>;
   }
 ): Promise<T> {
-  const key = getApiKey();
-  const res = await fetch(`${PRODUCK_BASE}/call`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      route_id: routeId,
-      ...payload,
-    }),
-    signal: AbortSignal.timeout(25000),
-  });
+  return request(routeId,{route_id:routeId,...payload}) as Promise<T>;
+}
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Produck ${routeId} failed (${res.status}): ${text.slice(0, 300)}`);
+interface RecordEntry { status:number; body:unknown }
+const active = new Map<string,Promise<RecordEntry>>();
+export async function request(route:string,args?:object) {
+  const key=canonical([route,args]);
+  const cached=read<RecordEntry>("responses",key);
+  const steps=trace.getStore();
+  let record=cached;
+  if(!record){
+    if(process.env.QUACK_OFFLINE==="1") throw new Error("Offline cache miss: "+route);
+    const pending=active.get(key);
+    if(!pending){
+      active.set(key,(async()=>{
+        const secret=getApiKey();
+        const endpoint=route.startsWith("/")?route:"/call";
+        const res=await fetch(PRODUCK_BASE+endpoint,{
+          method:args?"POST":"GET",
+          headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},
+          body:args?JSON.stringify(args):undefined,signal:AbortSignal.timeout(25000)
+        });
+        const raw=await res.text();
+        if(raw.includes(secret)) throw new Error("Rejected credential echo");
+        let body;
+        try { body=JSON.parse(raw) } catch {body=null}
+        const entry={status:res.status,body};
+        save("responses",key,entry);
+        return entry;
+      })().finally(()=>active.delete(key)));
+    }
+    record=await active.get(key)!;
   }
-
-  return (await res.json()) as T;
+  steps?.push(route+" · "+(cached?"cache":"network")+" · "+record.status);
+  if(record.status>=400 || record.body==null || (record.body as any).success===false || Number((record.body as any).status)>=400)
+    throw new Error("Produck "+route+" failed ("+record.status+")");
+  return record.body;
 }
 
 export async function checkProduckHealth(): Promise<{ ok: boolean; servicesCount?: number; error?: string }> {
   try {
-    const key = getApiKey();
-    const res = await fetch(`${PRODUCK_BASE}/services`, {
-      headers: { Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
-    }
-    const data = await res.json();
+    const data:any = await request("/services");
     const list = Array.isArray(data) ? data : data.services || [];
     return { ok: true, servicesCount: list.length };
   } catch (err) {

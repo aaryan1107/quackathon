@@ -23,7 +23,7 @@ app.post("/api/find", async (req, res) => {
       res.status(400).json({ error: "query is required" });
       return;
     }
-    const result = await find({ query: query.trim(), role, freshness });
+    const result = await find(query.trim(), role, freshness);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -37,7 +37,7 @@ app.post("/api/inspect", async (req, res) => {
       res.status(400).json({ error: "url is required" });
       return;
     }
-    const result = await inspect({ url: url.trim(), query });
+    const result = await inspect(url.trim(), query);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -55,10 +55,10 @@ app.post("/api/open", async (req, res) => {
       res.status(400).json({ error: "url and slice_id are required" });
       return;
     }
-    const result = await open({ url: url.trim(), slice_id: slice_id.trim(), query });
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    const result = open(url.trim(), slice_id.trim());
+    res.type("text/plain").send(result);
+  } catch (err:any) {
+    res.status(err.status||500).json({error:err.message,available:err.available});
   }
 });
 
