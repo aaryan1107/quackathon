@@ -254,22 +254,26 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
   return out.finish();
 }
 
+/** Lengths are bounded so that hostile text cannot make these slow. Only paired bold marks around words go: 2**10 and __init__ stay. */
 const plain = (md: string) =>
   md
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\*\*|__/g, "")
+    .replace(/!?\[([^\[\]]{0,500})\]\([^()]{0,500}\)/g, "$1")
+    .replace(/(?<![\p{L}\p{N}*])\*\*(?=\S)([^*]{1,500})(?<=\S)\*\*(?![\p{L}\p{N}*])/gu, "$1")
+    .replace(/(?<![\p{L}\p{N}_])__(?=\S)([^_]{1,200} [^_]{1,200})(?<=\S)__(?![\p{L}\p{N}_])/gu, "$1")
     .replace(/\\([\\`*_{}[\]()#+.!-])/g, "$1")
     .trim();
 
+const isSeparator = (line: string) => line.includes("-") && /^[\s:|-]+$/.test(line);
+
 /** For sources that only arrive as Markdown, which in practice means PDFs. */
-export function sliceMarkdown(md: string, pageTitle: string): Slice[] {
+export function sliceMarkdown(md: string, pageTitle: string, literal = false): Slice[] {
+  const clean = literal ? (text: string) => text.trim() : plain;
   const out = new Builder(pageTitle);
   const lines = md.split(/\r?\n/);
   // PDFs wrap a sentence over many lines; it has to be one line again to be quoted whole.
   let paragraph: string[] = [];
   const endParagraph = () => {
-    out.line(plain(paragraph.join(" ")));
+    out.line(clean(paragraph.join(" ")));
     paragraph = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -282,16 +286,18 @@ export function sliceMarkdown(md: string, pageTitle: string): Slice[] {
       out.line(code.join("\n"));
       continue;
     }
-    const heading = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+    const heading = line.match(/^(#{1,6})\s+(\S.*)$/);
     if (heading) {
       endParagraph();
-      out.heading(heading[1].length, plain(heading[2]));
+      let end = heading[2].length;
+      while (end > 1 && heading[2][end - 1] === "#") end--;
+      out.heading(heading[1].length, clean(heading[2].slice(0, end)));
       continue;
     }
-    if (/^\s*\|/.test(line) && /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(lines[i + 1] ?? "")) {
+    if (/^\s*\|/.test(line) && isSeparator(lines[i + 1] ?? "")) {
       endParagraph();
       const rows: string[] = [];
-      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(plain(lines[i++]));
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(clean(lines[i++]));
       i--;
       out.whole("table", "", rows.join("\n"));
       continue;

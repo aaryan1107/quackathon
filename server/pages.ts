@@ -18,6 +18,8 @@ export interface RawPage {
   markdown?: string;
   status?: number;
   title?: string;
+  /** Plain text: symbols in it are content, not formatting. */
+  literal?: boolean;
   /** The source was cut short and the rest could not be fetched. */
   partial?: boolean;
 }
@@ -62,7 +64,7 @@ function nextLink($: cheerio.CheerioAPI, url: string): string | null {
 }
 
 function nextMarkdownLink(md: string, url: string): string | null {
-  for (const [, text, href] of md.matchAll(/\[([^\]]{1,40})\]\(([^)\s]+)\)/g)) {
+  for (const [, text, href] of md.matchAll(/\[([^\]]{1,40})\]\(([^)\s]{1,2000})\)/g)) {
     const found = NEXT_TEXT.test(text.trim()) ? sameOrigin(href, url) : null;
     if (found) return found;
   }
@@ -110,7 +112,7 @@ export function parsePage(raw: RawPage): Page {
   // PDFs have no HTML, and a page rendered by JavaScript may only have content in the Markdown.
   if (raw.markdown && !slices.some((s) => !s.chrome)) {
     const cleaned = sanitizeMarkdown(raw.markdown);
-    const fromMarkdown = sliceMarkdown(cleaned.text, title);
+    const fromMarkdown = sliceMarkdown(cleaned.text, title, raw.literal);
     if (fromMarkdown.length) {
       format = "markdown";
       slices = fromMarkdown;

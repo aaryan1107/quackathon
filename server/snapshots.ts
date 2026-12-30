@@ -3,7 +3,7 @@
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { projectDir } from "./cache.js";
-import { pageKey } from "./engine.js";
+import { pageId } from "./engine.js";
 import type { Doc } from "./sources.js";
 import { hash } from "./slices.js";
 
@@ -33,7 +33,7 @@ export async function writeJson(file: string, value: unknown): Promise<void> {
 }
 
 const snapshotFile = (ns: string, id: string) => path.join(projectDir(ns), "snapshots", `${id}.json`);
-const urlFile = (ns: string, url: string) => path.join(projectDir(ns), "urls", `${hash(pageKey(url))}.json`);
+const urlFile = (ns: string, url: string) => path.join(projectDir(ns), "urls", `${hash(pageId(url))}.json`);
 const ID = /^snap-[a-f0-9]{16}$/;
 
 // Two tasks can record the same URL at once; the version list must not lose either.
@@ -46,7 +46,7 @@ function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
 }
 
 export async function saveSnapshot(ns: string, doc: Doc): Promise<string> {
-  const id = `snap-${hash(`${pageKey(doc.url)}\n${doc.contentHash}`).slice(0, 16)}`;
+  const id = `snap-${hash(`${pageId(doc.url)}\n${doc.contentHash}`).slice(0, 16)}`;
   const file = urlFile(ns, doc.url);
   await locked(file, async () => {
     if (!(await readJson(snapshotFile(ns, id)))) await writeJson(snapshotFile(ns, id), { ...doc, snapshotId: id });

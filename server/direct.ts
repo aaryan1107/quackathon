@@ -3,6 +3,7 @@
 import { lookup } from "node:dns";
 import { get } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { CallError } from "./produck.js";
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 
 const PRIVATE = new BlockList();
@@ -37,15 +38,28 @@ export function canReadDirectly(url: string): boolean {
   return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && isPublicHost(u.hostname);
 }
 
+/** Final: another route would only pass the address to someone else. */
+const notPublic = () => new CallError("local", "private_address", "Not a public address");
+
 /** Checked when the socket is opened, so a name cannot pass a check and then point somewhere else. */
 export const publicLookup: LookupFunction = (hostname, options, done) =>
   lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return done(err, "", 0);
     if (!addresses.length || !addresses.every((a) => isPublicAddress(a.address)))
-      return done(new Error("Not a public address"), "", 0);
+      return done(notPublic(), "", 0);
     if ((options as { all?: boolean }).all) return (done as any)(null, addresses);
     done(null, addresses[0].address, addresses[0].family);
   });
+
+/** The same check for a page someone else will fetch for us, so a private address is never handed over. */
+export async function requirePublic(url: string): Promise<void> {
+  const host = URL.parse(url)?.hostname ?? "";
+  if (!isPublicHost(host)) throw notPublic();
+  await new Promise<void>((resolve, reject) => publicLookup(host, {}, (err) => (err ? reject(err) : resolve())));
+}
+
+/** Null when the site sends something that is not an address. */
+export const redirectTarget = (location: string, from: string) => URL.parse(location, from)?.href ?? null;
 
 const MAX_BYTES = 5_000_000;
 
@@ -74,7 +88,8 @@ export function fetchDirect(url: string): Promise<DirectResponse> {
         const type = String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
         if (status >= 300 && status < 400 && res.headers.location) {
           res.destroy();
-          return resolve({ status, location: new URL(res.headers.location, url).href, body: {} });
+          const location = redirectTarget(res.headers.location, url);
+          return location ? resolve({ status, location, body: {} }) : reject(new Error("Broken redirect"));
         }
         if (status >= 400) {
           res.destroy();

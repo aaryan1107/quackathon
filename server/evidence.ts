@@ -26,6 +26,8 @@ export interface Unit {
   title: Set<string>;
   numbers: string;
   negated: boolean;
+  /** Only the start of a long sentence is quoted. */
+  truncated?: boolean;
   qualifier: boolean;
 }
 
@@ -74,11 +76,21 @@ const PERIODS = "(second|minute|hour|day|night|week|month|quarter|year|decade)s?
 const has = (...parts: string[]) => new RegExp(parts.join("|"), "iu");
 const number = has(NUMBER);
 /** A number of things: money and dates do not count. */
-const counts = (text: string) => number.test(text.replace(/[$€£₹¥]\s?\d[\d,.]*|\b(19|20)\d\d-\d\d(-\d\d)?\b/g, " "));
+const without = (text: string, ...parts: RegExp[]) => parts.reduce((t, re) => t.replace(re, " "), text);
+const DATE = /\b(19|20)\d\d-\d\d(-\d\d)?\b/g;
+const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
+/** "See section 4" states where, not how many. */
+const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
+const SPAN = new RegExp(String.raw`(\d[\d,.]*|${NUMBER})[\s-]+${PERIODS}\b`, "giu");
+const counts = (text: string, question: string) => {
+  const kept = /\b(spend|spending|budget|credit|price|cost|transaction|transfer|payment|withdraw\w*)\b/i.test(question) ? text : without(text, MONEY);
+  // "30 days" is a number of days, not of exports.
+  return number.test(without(kept, DATE, REFERENCE, ...(/\bhow many\b/i.test(question) && !new RegExp(`\\b${PERIODS}\\b`, "i").test(question) ? [SPAN] : [])));
+};
 interface Asks {
   asked: RegExp;
   /** Does the passage state a value of this kind? */
-  stated: (text: string) => boolean;
+  stated: (text: string, question: string) => boolean;
   /** Column names that hold such a value, whatever the question calls it. */
   column: RegExp;
   /** Question words that a stated value makes good, even when the passage words it differently. */
@@ -91,33 +103,36 @@ const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+$
 const ASKS: Asks[] = [
   {
     asked: /\bhow much (does|do|is|are|would|will)\b.*\b(cost|pay|charge)|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|\bincluded\b/i.test(t) || (PRICE.test(t) && number.test(t)),
+    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
     column: PRICE, words: new Set(),
   },
   {
     asked: /\b(what|which)('s| is| are| was| were)\b.*\b(limits?|quota|maximum|max|cap)\b/i,
-    stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit/iu.test(t) || RATE.test(t) || (LIMIT.test(t) && counts(t)),
+    stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit/iu.test(t) || RATE.test(t) || (LIMIT.test(t) && counts(t, q)),
     column: has(String.raw`\b(limit|quota|max|maximum|cap)\b`, `\\bper ${PERIODS}`), words: new Set(),
   },
-  { asked: /\bhow many\b/i, stated: (t) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t), column: /^$/, words: new Set() },
+  { asked: /\bhow many\b/i, stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || counts(t, q), column: /^$/, words: new Set() },
   {
     asked: /\bhow long\b/i,
-    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]*\b${PERIODS}\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
+    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
     column: has(`\\b(duration|length|period|time|${PERIODS})\\b`), words: new Set(),
   },
   { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), column: /\b(frequency|interval|schedule)\b/i, words: new Set() },
   {
     asked: /\bwhen (did|was|were|will)\b|\b(what|which) (date|day|month|year)\b/i,
-    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]*\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
+    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
     column: /\b(date|day|month|year|released?|launched)\b/i, words: new Set(),
   },
 ];
 for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year"].entries())
   ASKS[i].words = new Set(words(list));
 
-/** Names in the question, such as a plan or product. The first word is only a name when it is not a question word. */
-const namesIn = (question: string) =>
-  [...question.matchAll(/(?<=\s)(?:\p{Lu}[\p{L}\d]*)(?:['’]s)?/gu)].map((m) => m[0].replace(/['’]s$/, "")).filter((n) => n !== "I");
+/** Names in the question, such as a plan or product. A capital that only starts a sentence, or a Title Case question, names nothing. */
+function namesIn(question: string): string[] {
+  const all = question.match(/\p{L}+/gu) ?? [];
+  if (all.filter((w) => /^\p{Lu}/u.test(w)).length > all.length / 2) return [];
+  return [...question.matchAll(/(?<=[^\s.?!:]\s+)\p{Lu}[\p{L}\d]*(?:['’]s)?/gu)].map((m) => m[0].replace(/['’]s$/, "")).filter((n) => n !== "I");
+}
 /** Asks what a person on a recording said or did, which only the recording can show. */
 export const SPEAKER = /\b(presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster)\b|\b(said|says|say|mentioned?|mentions)\b.*\bin the (video|webinar|recording|episode|podcast|clip|talk)\b/i;
 const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcast)\b/i;
@@ -165,8 +180,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         context: lead || rest.columns ? new Set([...headings, ...termsOf(`${lead ?? ""} ${rest.columns ?? ""}`)]) : headings,
         title,
         numbers: (quote.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "),
-        negated: isNegated(quote),
-        qualifier: QUALIFIER.test(quote),
+        negated: isNegated(text),
+        ...(quote === text ? {} : { truncated: true }),
+        qualifier: QUALIFIER.test(text),
       });
     };
     if (slice.segments) {
@@ -179,7 +195,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     lines.forEach((line, i) => {
       if (/^\|[\s|-]+$/.test(line)) return;
       if (line.startsWith("|")) {
-        if (/^\|[\s|-]+$/.test(lines[i + 1] ?? "")) columns = line;
+        if (/^\|[\s|-]+$/.test(lines[i + 1] ?? "")) columns = givesOrders(line) ? undefined : line;
         else add(line, { columns });
         return;
       }
@@ -218,14 +234,14 @@ function deniedCell(unit: Unit, terms: string[]): boolean {
 }
 const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
 /** A value in a row belongs to its column: unlimited seats say nothing about exports. */
-function cellStates(unit: Unit, ask: Asks, terms: string[]): boolean {
+function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): boolean {
   const cells = cellsOf(unit.text);
   const about = (text: string) => [...termsOf(text)].some((t) => terms.includes(t));
   return cellsOf(unit.columns!).some((name, i) => {
     if (i === 0) return false;
     // In a list of settings the row's own label names the value.
     const label = VALUE_COLUMN.test(name) ? cells[0] : name;
-    return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`);
+    return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`, question);
   });
 }
 /** For the local embedding model, where unrelated text already scores around 0.5. */
@@ -309,7 +325,7 @@ export class Pool {
         const doc = this.docs[unit.doc]!;
         const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
         const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
-        const stated = asks.filter((a) => (unit.columns ? cellStates(unit, a, terms) : a.stated(unit.text)));
+        const stated = asks.filter((a) => (unit.columns ? cellStates(unit, a, terms, question.text) : a.stated(unit.text, question.text)));
         const answered = stated.length === asks.length;
         // A row is read under its column names, and a stated value covers the words that asked for it.
         const own = terms.filter((t) => unit.terms.has(t) || columns.has(t) || stated.some((a) => a.words.has(t)));
