@@ -308,13 +308,20 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport {
 /** For sources that arrive as Markdown (PDFs), where only comments and invisible characters can hide. */
 export function sanitizeMarkdown(md: string): { text: string; report: HiddenReport } {
   const report = emptyReport();
-  const text = md.replace(/<!--([\s\S]*?)-->/g, (_, body: string) => {
-    if (looksLikeInstruction(body)) {
+  let text = "";
+  let at = 0;
+  for (;;) {
+    const open = md.indexOf("<!--", at);
+    const close = open < 0 ? -1 : md.indexOf("-->", open + 4);
+    if (close < 0) break;
+    text += md.slice(at, open);
+    if (looksLikeInstruction(md.slice(open + 4, close))) {
       report.removed["html-comment"] = (report.removed["html-comment"] ?? 0) + 1;
       report.total += 1;
       report.instructions += 1;
     }
-    return "";
-  });
+    at = close + 3;
+  }
+  text += md.slice(at);
   return { text: stripInvisible(text), report };
 }

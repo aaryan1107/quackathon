@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canReadDirectly, fetchDirect, isPublicAddress, publicLookup } from "../server/direct.js";
+import { canReadDirectly, fetchDirect, isPublicAddress, publicLookup, redirectTarget, requirePublic } from "../server/direct.js";
+import { CallError } from "../server/produck.js";
 
 test("direct reads only reach public HTTPS addresses, by name and by resolved address", async () => {
   for (const url of [
@@ -16,4 +17,13 @@ test("direct reads only reach public HTTPS addresses, by name and by resolved ad
   // A public-looking name that resolves to this machine is refused when the socket opens.
   const error = await new Promise<Error | null>((resolve) => publicLookup("localhost", {}, (e) => resolve(e)));
   assert.match(String(error), /Not a public address/);
+});
+
+test("a broken redirect is an error, not a crash, and private names are refused for good", async () => {
+  assert.equal(redirectTarget("http://[", "https://example.org/a"), null);
+  assert.equal(redirectTarget("/b", "https://example.org/a"), "https://example.org/b");
+  const refused = (e: any) => e instanceof CallError && e.scope === "local" && e.kind === "private_address";
+  await assert.rejects(requirePublic("https://10.0.0.5/private"), refused);
+  const error = await new Promise<Error | null>((resolve) => publicLookup("localhost", {}, (e) => resolve(e)));
+  assert(refused(error));
 });

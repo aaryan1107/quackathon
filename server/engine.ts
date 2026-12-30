@@ -176,7 +176,16 @@ function freshnessToStartDate(freshness: Freshness): string | undefined {
   return start.toISOString();
 }
 
-/** One page, however each engine writes its address. */
+/** The exact page, for storage and budgets. Only tracking tags are dropped, because anything else can change the content. */
+export function pageId(url: string): string {
+  const u = URL.parse(url);
+  if (!u) return url;
+  for (const p of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/.test(p)) u.searchParams.delete(p);
+  if (!u.hash.startsWith("#/")) u.hash = "";
+  return u.href;
+}
+
+/** One page, however each engine writes its address. For spotting duplicates only. */
 export function pageKey(url: string): string {
   try {
     const u = new URL(url);

@@ -401,6 +401,7 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
           {e.section && ` under “${e.section}”`}
         </span>
         {e.negated && !heads.length && <span>Contains a “no” or “not”</span>}
+        {e.truncated && <span>Long sentence, cut short here</span>}
         {e.copies && <span>{plural(e.copies, "identical copy", "identical copies")} elsewhere</span>}
         <button type="button" className="textlink py-1" aria-expanded={shown} onClick={toggle}>{shown ? "Hide surrounding text" : "Show surrounding text"}</button>
       </p>

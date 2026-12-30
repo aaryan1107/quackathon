@@ -21,6 +21,8 @@ export const GAP_TEXT: Record<string, string> = {
   version_unknown: "This source does not say which version it covers.",
   access_restricted: "This page needs a login or refused access. If you can open it, paste its text.",
   page_missing: "This page does not exist. Check the address.",
+  private_address: "This address is on a private network, so it was not read. Paste its text instead.",
+  private_link: "This address carries a key, so it was not sent to an outside service. Paste its text instead.",
   site_rate_limited: "This site is limiting requests. Try again later.",
   source_failed: "This page could not be read. If you can open it, paste its text.",
   empty_page: "This page had no readable text.",

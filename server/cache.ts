@@ -7,7 +7,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fetchDirect } from "./direct.js";
+import { fetchDirect, requirePublic } from "./direct.js";
 import { CallError, callProduck, type ProduckPayload } from "./produck.js";
 
 export { CallError };
@@ -97,9 +97,35 @@ const inFlight = new Map<string, Promise<CachedCall>>();
 /** A plain GET, recorded like any other call. It does not go through Produck and costs no credits. */
 export const DIRECT = "http:get";
 
+const SECRET = /key|token|secret|sig|auth|pass|session|credential/i;
+/** For anything we write down: an address can carry a credential in its query. */
+export function redactUrl(url: string): string {
+  const u = URL.parse(url);
+  if (!u) return "invalid address";
+  let changed = false;
+  for (const name of [...u.searchParams.keys()])
+    if (SECRET.test(name)) {
+      u.searchParams.set(name, "REDACTED");
+      changed = true;
+    }
+  return changed ? u.href : url;
+}
+
+/** The page a call would have someone fetch, if any. */
+const targetOf = (payload: ProduckPayload) => {
+  const url = payload.body?.url ?? payload.query?.url;
+  return typeof url === "string" ? url : null;
+};
+/** A signed link or a login in an address is for the reader, not for a third party. */
+const carriesSecret = (url: string) => redactUrl(url) !== url || !!URL.parse(url)?.username || !!URL.parse(url)?.password;
+
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
-const network: Transport = (route, payload) =>
-  route === DIRECT ? fetchDirect(String(payload.query?.url)) : callProduck(route, payload);
+const network: Transport = async (route, payload) => {
+  if (route === DIRECT) return fetchDirect(String(payload.query?.url));
+  const target = targetOf(payload);
+  if (target) await requirePublic(target);
+  return callProduck(route, payload);
+};
 let transport = network;
 /** Tests swap the network out here. */
 export const setTransport = (t: Transport | null) => void (transport = t ?? network);
@@ -149,6 +175,8 @@ async function run(route: string, payload: ProduckPayload, dir: string, name: st
     }
   }
 
+  const target = route === DIRECT ? null : targetOf(payload);
+  if (target && carriesSecret(target)) throw new CallError("local", "private_link", "This address carries a key, so it is not sent to a provider");
   const settle = meter?.take(route, payload);
   if (route !== DIRECT) {
     const cap = Number(process.env.QUACK_MAX_LIVE_CALLS ?? 12);
@@ -200,6 +228,18 @@ export function cachedCall(route: string, payload: ProduckPayload): Promise<Cach
   const name = `${cacheKey(route, payload)}.json`;
   const key = path.join(dir, name);
   let job = inFlight.get(key);
+  if (job && meter)
+    // Another task is already making this call. Its answer is shared, but its budget is not.
+    job = job.then(
+      (call) => {
+        meter.cacheHit(route, payload);
+        return { ...call, cached: true };
+      },
+      (err) => {
+        if (err instanceof CallError && err.scope === "local") return cachedCall(route, payload);
+        throw err;
+      },
+    );
   if (!job) {
     job = run(route, payload, dir, name).finally(() => inFlight.delete(key));
     inFlight.set(key, job);

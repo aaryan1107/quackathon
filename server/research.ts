@@ -3,10 +3,10 @@
 import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { cachedCall, CallError, DIRECT, projectDir, withMeter, type CallMeter } from "./cache.js";
+import { cachedCall, CallError, DIRECT, projectDir, redactUrl, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
-import { find, normalize, pageKey, type AgentRole, type FindSource, type Freshness } from "./engine.js";
+import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, Pool, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
@@ -65,6 +65,8 @@ export interface Evidence {
   endSeconds?: number;
   link?: string;
   negated?: true;
+  /** The sentence goes on. Open the evidence to read all of it. */
+  truncated?: true;
   relation?: "qualifies";
   copies?: number;
 }
@@ -177,20 +179,6 @@ interface State {
 
 const bad = (message: string) => Object.assign(new Error(message), { status: 400 });
 const missing = () => Object.assign(new Error("No such task or evidence in this project"), { status: 404 });
-
-const SECRET = /key|token|secret|sig|auth|pass|session|credential/i;
-/** For anything we write down: an address can carry a credential in its query. */
-export function redactUrl(url: string): string {
-  const u = URL.parse(url);
-  if (!u) return "invalid address";
-  let changed = false;
-  for (const name of [...u.searchParams.keys()])
-    if (SECRET.test(name)) {
-      u.searchParams.set(name, "REDACTED");
-      changed = true;
-    }
-  return changed ? u.href : url;
-}
 
 // ---------------------------------------------------------------------------------------------- input
 
@@ -418,7 +406,7 @@ class Meter implements CallMeter {
 // ------------------------------------------------------------------------------------------- retrieval
 
 function addDoc(state: State, doc: Doc): number {
-  const known = state.docs.findIndex((d) => d && pageKey(d.url) === pageKey(doc.url) && d.contentHash === doc.contentHash);
+  const known = state.docs.findIndex((d) => d && pageId(d.url) === pageId(doc.url) && d.contentHash === doc.contentHash);
   if (known >= 0) return known;
   state.docs.push(doc);
   return state.docs.length - 1;
@@ -451,12 +439,12 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
 function startChain(state: State, index: number, url = state.docs[index]!.url): void {
   const doc = state.docs[index]!;
   if (!doc.next || state.chains.some((c) => c.docs[0] === index)) return; // the same copy may be supplied twice
-  state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageKey(url)], hashes: [doc.contentHash], docs: [index] });
+  state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageId(url)], hashes: [doc.contentHash], docs: [index] });
   doc.chainPage = 1;
 }
 
 async function readPage(ns: string, state: State, meter: Meter, url: string, again: () => void): Promise<void> {
-  state.read.push(pageKey(url));
+  state.read.push(pageId(url));
   try {
     const doc = await getDoc(ns, state, meter, url);
     const index = addDoc(state, doc);
@@ -465,7 +453,7 @@ async function readPage(ns: string, state: State, meter: Meter, url: string, aga
   } catch (err) {
     const reason = meter.note(err);
     if (reason === "call_budget" || reason === "deadline") {
-      state.read = state.read.filter((k) => k !== pageKey(url));
+      state.read = state.read.filter((k) => k !== pageId(url));
       return again();
     }
     state.failures.push({ url, reason });
@@ -474,15 +462,15 @@ async function readPage(ns: string, state: State, meter: Meter, url: string, aga
 
 async function followChain(ns: string, state: State, meter: Meter, chain: Chain): Promise<void> {
   const url = chain.next!;
-  if (chain.visited.includes(pageKey(url))) {
+  if (chain.visited.includes(pageId(url))) {
     chain.next = null;
     chain.stopped = "cursor_loop";
     return;
   }
   try {
     const doc = await getDoc(ns, state, meter, url, { sameOriginOnly: true });
-    chain.visited.push(pageKey(url));
-    state.read.push(pageKey(url));
+    chain.visited.push(pageId(url));
+    state.read.push(pageId(url));
     if (chain.hashes.includes(doc.contentHash)) {
       chain.next = null;
       chain.stopped = "repeated_page";
@@ -505,10 +493,10 @@ async function followChain(ns: string, state: State, meter: Meter, chain: Chain)
 async function recoverPartial(ns: string, state: State, meter: Meter, index: number): Promise<void> {
   const cut = state.docs[index]!;
   state.done.push(`recover:${index}`);
-  const other = state.docs.find((d, i) => i !== index && d && !d.partial && pageKey(d.url) === pageKey(cut.url));
+  const other = state.docs.find((d, i) => i !== index && d && !d.partial && pageId(d.url) === pageId(cut.url));
   let full = other;
   if (!full && isPublicHost(new URL(cut.url).hostname) && cut.via !== "produck") {
-    state.read.push(pageKey(cut.url));
+    state.read.push(pageId(cut.url));
     full = await getDoc(ns, state, meter, cut.url).catch((err) => {
       const reason = meter.note(err);
       if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== `recover:${index}`);
@@ -557,7 +545,7 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
   try {
     const found = await find({ query, freshness: state.published, engines: [engine] });
     const fresh = found.results.filter(
-      (r) => isPublicHost(URL.parse(r.url)?.hostname ?? "") && !state.read.includes(pageKey(r.url)) && !state.leads.some((l) => pageKey(l.url) === pageKey(r.url)),
+      (r) => isPublicHost(URL.parse(r.url)?.hostname ?? "") && !state.read.includes(pageId(r.url)) && !state.leads.some((l) => pageId(l.url) === pageId(r.url)),
     );
     state.leads.push(...fresh.map((r) => ({ url: r.url, title: r.title })));
     state.leadsRead = 0;
@@ -574,7 +562,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   const once = (name: string) => !state.done.includes(name) && !!state.done.push(name);
 
   if (state.pending.length) {
-    const batch = state.pending.splice(0, 3).filter((u) => !state.read.includes(pageKey(u)));
+    const batch = state.pending.splice(0, 3).filter((u) => !state.read.includes(pageId(u)));
     await Promise.all(batch.map((url) => readPage(ns, state, meter, url, () => state.pending.push(url))));
     return true;
   }
@@ -590,7 +578,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
       const useful = new Set([...questions.values()].flatMap((q) => q.candidates.slice(0, 3).map((u) => u.doc)));
       for (const i of useful) {
         addDoc(state, { ...kept[i].doc, via: "snapshot" });
-        state.read.push(pageKey(kept[i].doc.url));
+        state.read.push(pageId(kept[i].doc.url));
         state.counters.reused++;
         state.steps.push({ step: "recall", url: redactUrl(kept[i].doc.url), ok: true });
       }
@@ -607,7 +595,8 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   if (!open.length) return false;
 
   if (open.some((q) => SPOKEN.test(q.text)) || SPOKEN.test(state.query)) {
-    const media = state.docs.flatMap((d) => d?.media ?? []).find((m) => !state.read.includes(pageKey(m.url)) && isPublicHost(URL.parse(m.url)?.hostname ?? ""));
+    // What an upload embeds may be private. It is followed only when the web is in scope.
+    const media = state.docs.flatMap((d) => (d && (state.web || d.via !== "upload") ? d.media : [])).find((m) => !state.read.includes(pageId(m.url)) && isPublicHost(URL.parse(m.url)?.hostname ?? ""));
     if (media && state.done.filter((d) => d === "media").length < 2) {
       state.done.push("media");
       await readPage(ns, state, meter, media.url, () => state.done.splice(state.done.lastIndexOf("media"), 1));
@@ -622,7 +611,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   if (state.leads.length && state.leadsRead < 4) {
     const batch = state.leads.splice(0, 2);
     state.leadsRead += batch.length;
-    await Promise.all(batch.filter((l) => !state.read.includes(pageKey(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
+    await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
     return true;
   }
   if (state.web)
@@ -731,7 +720,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   for (const chain of state.chains) {
     const source = `s${chain.docs[0] + 1}`;
     if (chain.stopped === "cursor_loop" || chain.stopped === "repeated_page") gap({ source, reason: chain.stopped }, false);
-    else if (chain.next && unresolved && !meter.stopped) gap({ source, reason: "page_limit", resume: `page_${chain.page + 1}` });
+    else if (chain.next && !chain.stopped && unresolved && !meter.stopped) gap({ source, reason: "page_limit", resume: `page_${chain.page + 1}` });
   }
   if (meter.router) gap({ reason: "produck_unavailable" }, false);
   for (const provider of new Set(counters.depleted)) gap({ reason: "provider_quota", provider }, false);
@@ -764,7 +753,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   const sourceOf = (i: number): Source => {
     const d = docs[i]!;
     const chain = state.chains.find((c) => c.docs.at(-1) === i && c.next && !c.stopped);
-    const title = d.title === d.url ? undefined : safe(d.title, 80);
+    const title = d.title === redactUrl(d.url).slice(0, 200) ? undefined : safe(d.title, 80);
     return {
       id: `s${i + 1}`,
       url: redactUrl(d.url),
@@ -791,15 +780,16 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       ...(page ? { page } : {}),
       ...(section ? { section } : {}),
       quote: unit.text,
-      ...(unit.columns ? { columns: unit.columns } : {}),
-      ...(unit.start !== undefined ? { startSeconds: unit.start, endSeconds: unit.end, link: momentLink(d.url, unit.start) } : {}),
+      ...(unit.columns ? { columns: unit.columns.slice(0, 420) } : {}),
+      ...(unit.truncated ? { truncated: true } : {}),
+      ...(unit.start !== undefined ? { startSeconds: unit.start, endSeconds: unit.end, link: momentLink(redactUrl(d.url), unit.start) } : {}),
       ...(unit.negated ? { negated: true } : {}),
       ...(qualifies ? { relation: "qualifies" } : {}),
       ...(copies ? { copies } : {}),
     };
   };
 
-  const resumable = !!meter.stopped || state.pending.length > 0 || gaps.some((g) => g.reason === "page_limit");
+  const resumable = !!meter.stopped || state.pending.length > 0 || gaps.some((g) => g.resume?.startsWith("page_"));
   const render = (picks: typeof wanted, shownFailures: number): EvidenceMap => {
     const has = (unit: Unit) => picks.find((p) => p.unit === unit)?.id;
     const ids = (units: Unit[]) => units.map(has).filter((x) => x !== undefined);
@@ -868,6 +858,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     // Very long questions can fill a small budget by themselves. The ids still identify them.
     for (const q of map.questions) if (q.text.length > 60) q.text = `${q.text.slice(0, 57)}...`;
     map.usage.mapTokens = countTokens(JSON.stringify(map));
+    if (map.usage.mapTokens > budget.mapTokens && picks.length) map = render([], shownFailures);
   }
   return map;
 }
@@ -880,18 +871,30 @@ export async function research(request: unknown): Promise<EvidenceMap> {
   const body = record(request, "request");
   const ns = namespaceOf(body.project);
   let state: State;
+  const claim = (id: string) => {
+    if (running.has(id)) throw Object.assign(new Error("This task is already running"), { status: 409 });
+    running.add(id);
+  };
   if (body.continuation !== undefined) {
     const extra = Object.keys(body).filter((k) => !["continuation", "budget", "project"].includes(k));
     if (extra.length) throw bad(`A continuation keeps its original scope. Remove ${extra.join(", ")}`);
-    const saved = await readJson<State>(taskFile(ns, text(body.continuation, "continuation", 64)));
-    if (!saved) throw missing();
-    state = saved;
-    state.budget = parseBudget(body.budget, state.budget);
+    const id = text(body.continuation, "continuation", 64);
+    const file = taskFile(ns, id);
+    claim(id); // before reading, so two continuations cannot both start from the same saved state
+    try {
+      const saved = await readJson<State>(file);
+      if (!saved) throw missing();
+      state = saved;
+      state.budget = parseBudget(body.budget, state.budget);
+    } catch (err) {
+      running.delete(id);
+      throw err;
+    }
     for (const chain of state.chains) chain.thisRun = 0;
-  } else state = await createState(body, ns);
-
-  if (running.has(state.id)) throw Object.assign(new Error("This task is already running"), { status: 409 });
-  running.add(state.id);
+  } else {
+    state = await createState(body, ns);
+    claim(state.id);
+  }
   try {
     const meter = new Meter(ns, state);
     await withMeter(meter, async () => {
@@ -941,7 +944,7 @@ export async function openEvidence(request: unknown) {
     path: slice.path.filter((p) => !givesOrders(p)),
     quote: entry.quote,
     content: slice.text,
-    ...(entry.start !== undefined ? { link: momentLink(doc.url, entry.start) } : {}),
+    ...(entry.start !== undefined ? { link: momentLink(redactUrl(doc.url), entry.start) } : {}),
     segments: slice.segments,
     tokens: slice.tokens,
     sourceTokens: doc.tokens,

@@ -1,7 +1,7 @@
 // Turns whatever a source gave us (a page, an upload, a transcript, records) into one shape with
 // addressable slices. Everything in here is untrusted text.
 import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
-import { cachedCall, CallError, DIRECT } from "./cache.js";
+import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
 import { canReadDirectly } from "./direct.js";
 import { transcript } from "./engine.js";
@@ -85,7 +85,8 @@ const isoDate = (value?: string | null) => value?.match(/^\d{4}-\d{2}-\d{2}/)?.[
 function finish(doc: Omit<Doc, "contentHash" | "tokens" | "version"> & { version?: string | null }): Doc {
   return {
     ...doc,
-    title: doc.title.slice(0, 200),
+    // Without a title of its own, a page is named by its address, minus any key in it.
+    title: (doc.title === doc.url ? redactUrl(doc.url) : doc.title).slice(0, 200),
     version: doc.version ?? statedVersion(doc.url, doc.title),
     contentHash: hash(doc.slices.map((s) => s.text).join("\n")),
     tokens: doc.slices.reduce((n, s) => n + s.tokens, 0),
@@ -226,7 +227,7 @@ export function fromUpload(input: Upload): Doc {
     );
   } else if (input.kind === "pdf_text") {
     const slices = content.split("\f").flatMap((text, i) =>
-      parsePage({ url, markdown: text, title }).slices.map((s): DocSlice => ({ ...s, page: i + 1 })),
+      parsePage({ url, markdown: text, title, literal: true }).slices.map((s): DocSlice => ({ ...s, page: i + 1 })),
     );
     if (!slices.length) throw new ReadError("empty_page");
     doc = finish({
@@ -235,7 +236,7 @@ export function fromUpload(input: Upload): Doc {
   } else {
     const partial = !!input.truncated || (input.kind === "markdown" && endsMidTable(content));
     const raw = { url, title: input.title, partial };
-    doc = fromPage(input.kind === "html" ? { ...raw, html: content } : { ...raw, markdown: content }, "upload", fetchedAt);
+    doc = fromPage(input.kind === "html" ? { ...raw, html: content } : { ...raw, markdown: content, literal: input.kind === "text" }, "upload", fetchedAt);
   }
   return {
     ...doc,
