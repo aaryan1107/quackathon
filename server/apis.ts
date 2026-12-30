@@ -3,6 +3,7 @@
 import * as cheerio from "cheerio";
 import { cachedCall, DIRECT } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
+import { givesOrders } from "./evidence.js";
 import { fromPage, ReadError, type Doc } from "./sources.js";
 
 export type ApiNeed = { api: "github"; repo: string } | { api: "stackoverflow"; q: string };
@@ -10,6 +11,8 @@ export type ApiNeed = { api: "github"; repo: string } | { api: "stackoverflow"; 
 export const API_CALLS = { github: 1, stackoverflow: 2 };
 
 const RELEASE_ASKED = /\b(releases?|released|change ?log|what(['’]s| is) new|(latest|newest|current|recent)\b[^.?!]{0,20}\bversion)\b/i;
+/** "The latest version of the pricing/billing policy" names no repository. A bare pair needs one of these beside it. */
+const SOFTWARE = /\b(github|repo(sitor(y|ies))?|release notes|change ?log|releases?|librar(y|ies)|framework|package|open[- ]source)\b/i;
 const LINKED = /\bgithub\.com\/([a-z\d][a-z\d-]{0,38})\/([\w.-]{1,100})/gi;
 /** owner/repo on its own, not part of a longer path or address. */
 const NAMED = /(?<![\w./@:\\-])([a-z\d][a-z\d-]{0,38})\/([\w.-]{1,100})(?![\w/\\-])/gi;
@@ -18,10 +21,10 @@ const PLAIN = new Set("and or input output read write client server frontend bac
 const SITE_PAGES = new Set("apps collections features marketplace orgs sponsors topics".split(" "));
 
 function namedRepo(text: string): string | null {
-  for (const [, owner, name] of [...text.matchAll(LINKED), ...text.matchAll(NAMED)]) {
+  for (const [, owner, name] of [...text.matchAll(LINKED), ...(SOFTWARE.test(text) ? text.matchAll(NAMED) : [])]) {
     const repo = name.replace(/\.+$/, "").replace(/\.git$/i, "");
     const words = [owner, repo].map((w) => w.toLowerCase());
-    if (words.every((w) => w.length > 1 && /[a-z]/.test(w)) && !words.every((w) => PLAIN.has(w)) && !SITE_PAGES.has(words[0]))
+    if (words.every((w) => w.length > 1 && /[a-z]/.test(w) && !/^[qh]\d$/.test(w)) && !words.every((w) => PLAIN.has(w)) && !SITE_PAGES.has(words[0]))
       return `${owner}/${repo}`;
   }
   return null;
@@ -83,7 +86,7 @@ const text = (v: unknown) => (typeof v === "string" ? v : "");
 /** Cleaned and sliced like any page. One that holds nothing readable is left out. */
 function toDoc(raw: { url: string; title: string; html?: string; markdown?: string }, publishedAt: string | null, fetchedAt: string, version?: string): Doc[] {
   try {
-    const doc = fromPage(raw, "direct", fetchedAt);
+    const doc = fromPage(raw, "direct", fetchedAt, true); // a release called "429 handling" is not an error page
     return [{ ...doc, title: raw.title.slice(0, 200), publishedAt, version: version ?? doc.version, media: [], next: null }];
   } catch (err) {
     if (err instanceof ReadError) return [];
@@ -123,7 +126,8 @@ async function acceptedAnswers(q: string): Promise<Doc[]> {
     // CC BY-SA asks for attribution: the answer's own link and its author, under the question's title.
     const url = `https://stackoverflow.com/a/${question.accepted_answer_id}`;
     const plain = (html: string) => cheerio.load(html, null, false).text(); // names and titles arrive HTML-escaped
-    const author = plain(text(answer.owner?.display_name)).slice(0, 60);
+    const name = plain(text(answer.owner?.display_name)).replace(/\p{Cf}/gu, "").slice(0, 60);
+    const author = givesOrders(name) ? "" : name;
     // The author comes first, because long titles are shortened in a result.
     const title = `${author ? `Answer by ${author} (CC BY-SA): ` : ""}${plain(text(question.title)) || url}`;
     const date = Number.isFinite(answer.creation_date) ? new Date(answer.creation_date * 1000).toISOString().slice(0, 10) : null;

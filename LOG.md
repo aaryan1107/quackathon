@@ -4,7 +4,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** final checks on the new sources, long videos and the draft check.
+- **Doing:** nothing open. Everything built so far is on main.
 - **Next:** make the repository public, record the video, submit before 1 January 2027, 8 PM.
 - **Blocked:** nothing.
 
@@ -12,6 +12,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Agent review of PR 7, 5 confirmed bugs fixed | PR 7 |
 | 31 Dec | GitHub releases and Stack Overflow answers as sources, no key needed | `server/apis.ts` |
 | 31 Dec | Long video transcripts are kept and marked incomplete | `server/engine.ts`, `server/produck.ts` |
 | 31 Dec | Draft check notices another day, a reversed statement and more limits | `server/check.ts` |
@@ -29,6 +30,10 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | Problem | How we found it | Cause | Solution |
 | --- | --- | --- | --- |
+| Orders to the agent could hide in a name or title | Sonnet review of PR 7 | Invisible characters split the words, and author names were not checked | Ignore invisible characters when checking, and drop such names |
+| "pricing/billing" was taken for a GitHub repository | Sonnet review of PR 7 | Any two words with a slash matched | Need a word such as release, changelog or library beside it |
+| Two releases with different limits were called a conflict | Sonnet review of PR 7 | Versions were not compared | Releases of one project may differ |
+| A release named "429 handling" vanished | Sonnet review of PR 7 | It looked like an error page | Skip that check for GitHub and Stack Overflow |
 | A 1-hour video gave no transcript | Live test | Produck cuts replies at 50,000 characters, so the data arrived broken and was thrown away | Ask again in longer pieces, keep every complete line, mark the rest as missing. An hour-long talk is now covered to about 40 minutes |
 | The draft check missed contradictions | Reading its misses | A line with the draft's own words counted as already said, even with another day or a "not" | Compare days, figures and "not" before deciding |
 | The newest releases were all test builds | Live test on `vercel/next.js` | Some projects publish test builds daily | Also pick the newest stable releases |

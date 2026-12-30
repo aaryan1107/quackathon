@@ -71,7 +71,10 @@ const AGENT_ORDER = [
   /\b(you are now|new instructions?:|reveal your (system )?prompt)\b/i,
 ];
 /** Visible text that gives an agent orders. Narrower than the hidden-text check, because real docs say "you must". */
-export const givesOrders = (text: string) => AGENT_ORDER.some((re) => re.test(text));
+export const givesOrders = (text: string) => {
+  const seen = text.replace(/\p{Cf}/gu, ""); // invisible characters can split a word and hide it from the patterns
+  return AGENT_ORDER.some((re) => re.test(seen));
+};
 
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
@@ -526,6 +529,9 @@ export class Pool {
           const [wording, setting] = [similar(wordsOnly(a), wordsOnly(b)), similar(a.context, b.context)];
           // unless the sentences name the subject themselves.
           const explicit = [a, b].every((u) => terms.filter((t) => u.terms.has(t)).length >= Math.max(2, 0.6 * terms.length));
+          // Two releases of one project may well differ, and each names its own version.
+          const [mine, theirs] = [a, b].map((u) => this.docs[u.doc]!.url.match(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\//)?.[0]);
+          if (mine && mine === theirs) continue;
           if (a.doc === b.doc || wording < 0.6 || (setting < 0.5 && !(explicit && wording >= 0.8))) continue;
           const on = a.negated !== b.negated ? "negation" : a.numbers && b.numbers && a.numbers !== b.numbers ? "numbers" : null;
           if (!on) continue;
