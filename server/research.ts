@@ -465,7 +465,7 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
     return { ...doc, snapshotId };
   } catch (err) {
     const reason = meter.note(err);
-    if (!kept || ["access_restricted", "page_missing"].includes(reason)) throw err;
+    if (!kept || ["access_restricted", "paywall", "page_missing"].includes(reason)) throw err;
     state.counters.reused++;
     state.steps.push({ step: "reuse", url: redactUrl(url), ok: true, reason: `stale_after_${reason}` });
     return { ...kept.doc, via: "snapshot", stale: true };

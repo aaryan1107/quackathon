@@ -677,6 +677,30 @@ test("general causes from the first independent evaluation", async (t) => {
     const real = await offline(["What does 503 Service Unavailable mean?"], [md("https://docs.example/503", `# 503 Service Unavailable\n\nThe 503 Service Unavailable status means the server cannot handle the request yet. ${"It is often used during maintenance, and clients should wait before they retry. ".repeat(8)}`)]);
     assert(real.questions[0].candidates.length);
   });
+  await t.test("a wall is named, and a page that only mentions one is still read", async () => {
+    const q = ["What does the Harbour plan cost?"];
+    const walls = {
+      bot_check: "Just a moment...\n\nVerify you are human by completing the action below. harbour.example needs to review the security of your connection.",
+      cookie_wall: "We use cookies and similar technologies. Accept all cookies to continue to Harbour plan prices.",
+      paywall: "The Harbour plan has a new price. Subscribe to continue reading. Already a subscriber? Log in.",
+    };
+    for (const [reason, content] of Object.entries(walls)) {
+      const map = await offline(q, [{ kind: "text", url: `https://harbour.example/${reason}`, content }]);
+      none(map);
+      assert(gap(map, reason), reason);
+      assert.equal(map.status, "blocked");
+    }
+    const long = "The harbour has boats, a cafe and a small museum that opens in summer. ".repeat(15);
+    const banner = await offline(q, [md("https://harbour.example/plans", `# Plans\n\nThe Harbour plan costs $12 per month.\n\n${long}\n\nThis site uses cookies.`)]);
+    assert.equal(banner.status, "found");
+    const small = await offline(q, [md("https://harbour.example/small", "# Plans\n\nThe Harbour plan costs $12 per month.\n\nThis site uses cookies. Already a subscriber? Log in.")]);
+    assert.equal(small.status, "found");
+    const guide = await offline(["How long does a CAPTCHA token last?"], [md("https://docs.example/captcha", `# CAPTCHA\n\nA CAPTCHA token lasts 2 minutes. The widget asks people to verify you are human.\n\n${long}`)]);
+    assert(guide.questions[0].candidates.length);
+    const preview = await offline(q, [md("https://news.example/harbour", `# Harbour news\n\nThe Harbour plan costs $12 per month.\n\n${long}\n\nSubscribe to continue reading.`)]);
+    assert.equal(preview.status, "partial");
+    assert.match(quotes(preview)[0], /\$12/);
+  });
   await t.test("a page about a recording is not what the speaker said", async () => {
     const map = await offline(["Which menu does the presenter open to rename a board?"], [
       md("https://k.example/v", "# Rename a board from the menu\n\nVideo, 3 minutes. The presenter opens a menu to rename a board."),

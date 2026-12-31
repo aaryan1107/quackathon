@@ -109,11 +109,13 @@ const slice = (text: string, title: string, extra: Partial<DocSlice> = {}): DocS
 /** Short text that opens with an error is a failed read that some tool saved, whatever its status code was. */
 const ERROR_PAGE = /^\W*(error\W+)?((4\d\d|5\d\d)\b|too many requests|rate limit exceeded|service unavailable|bad gateway|gateway time-?out|internal server error|page not found|just a moment)/i;
 const isErrorPage = (text: string) => ERROR_PAGE.test(text) && text.split(/\s+/).length < 60;
-const WALLS = new Set(["login_wall"]);
 
 export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromApi = false): Doc {
   const page = parsePage(raw);
-  if (page.warnings.some((w) => WALLS.has(w.code))) throw new ReadError("access_restricted");
+  const has = (code: string) => page.warnings.some((w) => w.code === code);
+  if (has("login_wall")) throw new ReadError("access_restricted");
+  // An API's own text was never a page, so it has no wall.
+  if (!fromApi && page.blocked) throw new ReadError(["bot_check", "paywall", "cookie_wall"].find(has)!);
   if (page.warnings.some((w) => w.code === "too_complex")) throw new ReadError("too_complex");
   if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
     throw new ReadError("empty_page");
@@ -125,7 +127,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     via,
     publishedAt: page.date,
     fetchedAt,
-    partial: !!raw.partial,
+    partial: !!raw.partial || (!fromApi && has("paywall")),
     slices: page.slices,
     media: page.media,
     next: page.next,

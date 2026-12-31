@@ -1,7 +1,7 @@
 // url -> sliced page. Every fetch goes through Firecrawl on Produck, by way of the disk cache.
 import * as cheerio from "cheerio";
 import {
-  detectAuthWall,
+  detectAuthWall, detectWall,
   detectMediaEmbeds,
   extractPublishedDate,
   type MediaSlice,
@@ -136,7 +136,9 @@ export function parsePage(raw: RawPage): Page {
     .join("\n");
   const warnings = hiddenWarning(hidden);
   const wall = detectAuthWall(status, article, format === "html" ? html : "");
+  const barred = wall ? null : detectWall(article);
   if (wall) warnings.push(wall);
+  else if (barred) warnings.push({ code: barred.code, severity: barred.severity, message: barred.message });
   else if (status >= 400)
     warnings.push({ code: "http_error", severity: "high", message: `The site answered HTTP ${status}.` });
   else if (refused && !slices.length)
@@ -147,7 +149,7 @@ export function parsePage(raw: RawPage): Page {
       severity: "high",
       message: "The page loaded but holds no readable text.",
     });
-  if (raw.partial) {
+  if (raw.partial || barred?.preview) {
     warnings.push({
       code: "partial_page",
       severity: "high",
@@ -169,7 +171,7 @@ export function parsePage(raw: RawPage): Page {
     date,
     format,
     fullPageTokens: countTokens(slices.map((s) => s.text).join("\n")),
-    blocked: wall?.code === "login_wall",
+    blocked: wall?.code === "login_wall" || (!!barred && !barred.preview),
     hidden,
     warnings,
     slices,
