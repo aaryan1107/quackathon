@@ -664,7 +664,7 @@ test("general causes from the first independent evaluation", async (t) => {
     ]);
     none(map);
     assert.equal(map.status, "partial");
-    assert(gap(map, "call_budget"));
+    assert(gap(map, "page_limit"), "an upload's own links are not followed unless asked");
     assert.equal(map.sources[0].nextPage, 2);
     assert.equal(map.usage.outboundAttempts, 0);
   });

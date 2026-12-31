@@ -9,7 +9,7 @@ import {
 } from "./analyzer.js";
 import { scrapeBody } from "./produck.js";
 import { cachedCall, DIRECT } from "./cache.js";
-import { sanitizeHtml, sanitizeMarkdown, tooComplex, type HiddenReport } from "./sanitize.js";
+import { emptyReport, sanitizeHtml, sanitizeMarkdown, tooComplex, type HiddenReport } from "./sanitize.js";
 import { countTokens, sliceHtml, sliceMarkdown, type Slice } from "./slices.js";
 
 export interface RawPage {
@@ -98,11 +98,17 @@ function hiddenWarning(hidden: HiddenReport): WarningItem[] {
 /** Pure: no network, so planted benchmark pages take the same path as real ones. */
 export function parsePage(raw: RawPage): Page {
   const status = raw.status ?? 200;
-  const refused = !!raw.html && tooComplex(raw.html);
-  const html = refused ? "" : (raw.html ?? "");
+  let refused = !!raw.html && tooComplex(raw.html);
+  let html = refused ? "" : (raw.html ?? "");
   let format: Page["format"] = "html";
-  const $ = cheerio.load(html);
-  let hidden = sanitizeHtml($);
+  let $ = cheerio.load(html);
+  const report = sanitizeHtml($);
+  if (!report) {
+    refused = true;
+    html = "";
+    $ = cheerio.load(html);
+  }
+  let hidden = report ?? emptyReport();
   let title =
     $("title").first().text().replace(/\s+/g, " ").trim() || raw.title || $("h1").first().text().trim() || raw.url;
   const date = extractPublishedDate($, $.html());
@@ -111,7 +117,8 @@ export function parsePage(raw: RawPage): Page {
   let next = html ? nextLink($, raw.url) : null;
 
   // PDFs have no HTML, and a page rendered by JavaScript may only have content in the Markdown.
-  if (raw.markdown && !slices.some((s) => !s.chrome)) {
+  // When the page's own styles could not be resolved, neither copy is known to be free of hidden text.
+  if (raw.markdown && report && !slices.some((s) => !s.chrome)) {
     const cleaned = sanitizeMarkdown(raw.markdown);
     const fromMarkdown = sliceMarkdown(cleaned.text, title, raw.literal);
     if (fromMarkdown.length) {
@@ -183,7 +190,7 @@ export interface LoadedPage {
 interface Scrape {
   rawHtml?: string;
   markdown?: string;
-  metadata?: { statusCode?: number; title?: string | string[] };
+  metadata?: { statusCode?: number; title?: string | string[]; /** Where the scraper ended up. */ url?: string };
 }
 
 /**

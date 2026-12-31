@@ -46,7 +46,7 @@ export const stripInvisible = (text: string) => text.replace(INVISIBLE, "");
 type Decls = Map<string, { value: string; important: boolean }>;
 const PROPS = new Set([
   "display", "visibility", "opacity", "font-size", "font", "color", "background", "background-color", "position",
-  "left", "right", "top", "bottom", "text-indent", "clip", "clip-path", "width", "height", "overflow", "transform",
+  "left", "right", "top", "bottom", "text-indent", "clip", "clip-path", "width", "height", "max-width", "max-height", "overflow", "overflow-x", "overflow-y", "transform",
 ]);
 
 function parseDecls(css: string): Decls {
@@ -156,8 +156,10 @@ function hidesSubtree(el: Element, d: Decls): HiddenTechnique | null {
   if (positioned && clip?.length === 4 && clip.every((n) => Math.abs(n) <= 1)) return "clipped";
   if (/inset\(\s*(50|100)%\s*\)|circle\(\s*0/.test(d.get("clip-path")?.value ?? "")) return "clipped";
   const tiny = num(d, "width") <= 1 || num(d, "height") <= 1;
+  const noRoom = ["max-width", "max-height"].some((prop) => num(d, prop) === 0 || (num(d, prop) <= 1 && d.get(prop)!.value.endsWith("px")));
   const unitless100 = /%$/.test(d.get("width")?.value ?? "") && /%$/.test(d.get("height")?.value ?? "");
-  if (tiny && !unitless100 && /hidden|clip/.test(d.get("overflow")?.value ?? "")) return "clipped";
+  const cuts = ["overflow", "overflow-x", "overflow-y"].some((prop) => /hidden|clip/.test(d.get(prop)?.value ?? ""));
+  if (((tiny && !unitless100) || noRoom) && cuts) return "clipped";
   return null;
 }
 
@@ -171,7 +173,11 @@ interface State {
 
 const NOT_TEXT = new Set(["script", "style", "noscript", "template", "head"]);
 
-export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport {
+/** Element checks a style sheet may ask for, about two seconds of work. Nothing can interrupt it once it runs. */
+const MAX_STYLE_WORK = 25_000_000;
+
+/** Null when the page's own styles are too much work to resolve, so what they hide is unknown. */
+export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
   const report = emptyReport();
   const groups = new Map<AnyNode, Map<HiddenTechnique, string>>();
   const note = (origin: AnyNode, technique: HiddenTechnique, text: string) => {
@@ -194,11 +200,17 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport {
     for (const c of ($(el).attr("class") ?? "").split(/\s+/)) names.add(`.${c}`);
     names.add(`#${$(el).attr("id")}`);
   });
-  $("style").each((_, node) => {
+  const elements = $("*").length;
+  let work = 0;
+  for (const node of $("style").toArray()) {
     for (const rule of parseRules($(node).text())) {
-      for (const selector of rule.selectors) {
+      for (const selector of new Set(rule.selectors)) {
         const needs = selector.match(/[.#][\w-]+/g) ?? [];
         if (!needs.every((n) => names.has(n))) continue;
+        work += elements * (1 + (selector.match(/[\s>+~]+|[.#[]/g)?.length ?? 0));
+        // Each element looks back along all its siblings.
+        if (/[+~]/.test(selector.replace(/\[[^\]]*\]/g, ""))) work += elements ** 2 / 40;
+        if (work > MAX_STYLE_WORK) return null;
         try {
           $(selector).each((__, el) => apply(el, rule.decls));
         } catch {
@@ -206,7 +218,7 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport {
         }
       }
     }
-  });
+  }
   $("[style]").each((_, el) => apply(el, parseDecls($(el).attr("style") ?? "")));
   const externalCss = $('link[rel~="stylesheet"]').length > 0;
 

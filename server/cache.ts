@@ -91,6 +91,8 @@ export function upstreamError(response: unknown): string | null {
 
 let liveCalls = 0;
 export const liveCallCount = () => liveCalls;
+/** Protects credits from a runaway loop. Counts Produck calls since the server started, not plain page reads. */
+export const liveCallLimit = () => Number(process.env.QUACK_MAX_LIVE_CALLS || 100);
 const refreshed = new Set<string>();
 const inFlight = new Map<string, Promise<CachedCall>>();
 
@@ -179,9 +181,9 @@ async function run(route: string, payload: ProduckPayload, dir: string, name: st
   if (target && carriesSecret(target)) throw new CallError("local", "private_link", "This address carries a key, so it is not sent to a provider");
   const settle = meter?.take(route, payload);
   if (route !== DIRECT) {
-    const cap = Number(process.env.QUACK_MAX_LIVE_CALLS ?? 12);
+    const cap = liveCallLimit();
     if (!Number.isSafeInteger(cap) || liveCalls >= cap) {
-      const capped = new CallError("local", "process_cap", `live call cap of ${cap} reached; ${route} not called`);
+      const capped = new CallError("local", "process_cap", `live call cap of ${cap} reached; ${route} not called. Restart the server or raise QUACK_MAX_LIVE_CALLS`);
       settle?.(capped, 0);
       throw capped;
     }

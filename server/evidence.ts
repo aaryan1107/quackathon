@@ -202,7 +202,7 @@ const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcas
 const WHERE = /\b(where|when|what (point|time|moment|minute|timestamp))\b/i;
 /** Words about the recording or the control, not about what is said in it. */
 const STAGING = new Set(words("webinar recording demo tour clip episode podcast shown appear appears point moment time timestamp minute button control option setting"));
-const NO_CELL = /^(no|none|not .*|n\/a|never|false|[-–—✗✘×]|)$/i;
+const NO_CELL = /^(no|none|not .*|n\/a|never|false|[-–—✗✘×❌]|)$/i;
 export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot)s?\b|\bwhat colou?r\b|\blooks? like\b|\bshown? (in|on) the (video|screen|frame|image|picture)\b/i;
 
 /** "monthly" and "per month" should meet. */

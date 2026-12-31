@@ -45,10 +45,10 @@ function locked<T>(key: string, work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export async function saveSnapshot(ns: string, doc: Doc): Promise<string> {
+/** `asked` is the address that led here. After a redirect to another site it finds this copy too. */
+export async function saveSnapshot(ns: string, doc: Doc, asked = doc.url): Promise<string> {
   const id = `snap-${hash(`${pageId(doc.url)}\n${doc.contentHash}`).slice(0, 16)}`;
-  const file = urlFile(ns, doc.url);
-  await locked(file, async () => {
+  for (const file of new Set([urlFile(ns, doc.url), urlFile(ns, asked)])) await locked(file, async () => {
     if (!(await readJson(snapshotFile(ns, id)))) await writeJson(snapshotFile(ns, id), { ...doc, snapshotId: id });
     const record = (await readJson<UrlRecord>(file)) ?? { url: doc.url, versions: [] };
     const known = record.versions.find((v) => v.id === id);
@@ -78,7 +78,9 @@ export async function allSnapshots(ns: string): Promise<Recalled[]> {
   const found = await Promise.all(
     files.filter((f) => f.endsWith(".json")).map(async (f) => fromRecord(ns, await readJson(path.join(dir, f)))),
   );
-  return found.filter((r) => r !== null);
+  // Two addresses can lead to one copy. The later check counts, so it goes last and wins.
+  const byAge = found.filter((r) => r !== null).sort((a, b) => b.ageMs - a.ageMs);
+  return [...new Map(byAge.map((r) => [r.doc.snapshotId, r])).values()];
 }
 
 export async function snapshotById(ns: string, id: string): Promise<Recalled | null> {

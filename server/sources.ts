@@ -3,7 +3,7 @@
 import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
 import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
-import { canReadDirectly } from "./direct.js";
+import { canReadDirectly, isPublicHost } from "./direct.js";
 import { transcript } from "./engine.js";
 import { parsePage, readScrape, type RawPage } from "./pages.js";
 import { countTokens, hash, sliceId, type Slice } from "./slices.js";
@@ -260,6 +260,9 @@ function recoverable(err: unknown): boolean {
   return !(err.scope === "site" && err.status && err.status < 500);
 }
 
+/** A move within a site keeps the address that was asked for. Another site is named as itself, so it cannot borrow this one's name. */
+const cited = (asked: string, final: string) => (new URL(asked).origin === new URL(final).origin ? asked : final);
+
 async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
   let at = url;
   for (let hop = 0; hop <= 3; hop++) {
@@ -272,17 +275,17 @@ async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
       continue;
     }
     if (typeof body.html === "string")
-      return { ...fromPage({ url: at, html: body.html, partial: body.truncated }, "direct", call.fetchedAt), url };
+      return { ...fromPage({ url: at, html: body.html, partial: body.truncated }, "direct", call.fetchedAt), url: cited(url, at) };
     if (typeof body.text !== "string") throw new ReadError("not_text");
     if (/json$/.test(body.type ?? "")) {
       const data = JSON.parse(body.text);
       const list = Object.values(data ?? {}).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
-      const doc = fromRecords(url, Array.isArray(data) ? data : (list ?? data), "direct", call.fetchedAt);
+      const doc = fromRecords(cited(url, at), Array.isArray(data) ? data : (list ?? data), "direct", call.fetchedAt);
       const next = [data?.next, data?.next_url, data?.links?.next, data?.paging?.next].find((n) => typeof n === "string");
       const to = next ? URL.parse(next, at) : null;
       return { ...doc, next: to && to.origin === new URL(at).origin ? to.href : null };
     }
-    return { ...fromPage({ url: at, markdown: body.text, partial: body.truncated }, "direct", call.fetchedAt), url };
+    return { ...fromPage({ url: at, markdown: body.text, partial: body.truncated }, "direct", call.fetchedAt), url: cited(url, at) };
   }
   throw new ReadError("redirect_loop");
 }
@@ -297,8 +300,9 @@ async function readScraped(url: string): Promise<Doc> {
   if (status === 401 || status === 403) throw new ReadError("access_restricted");
   if (status >= 400) throw new ReadError(status < 500 ? "page_missing" : "source_failed");
   const title = scrape.metadata?.title;
+  const final = URL.parse(String(scrape.metadata?.url ?? ""));
   return fromPage(
-    { url, html: scrape.rawHtml, markdown: scrape.markdown, partial: truncated, title: Array.isArray(title) ? title[0] : title },
+    { url: final && isPublicHost(final.hostname) ? cited(url, final.href) : url, html: scrape.rawHtml, markdown: scrape.markdown, partial: truncated, title: Array.isArray(title) ? title[0] : title },
     "produck",
     call.fetchedAt,
   );
