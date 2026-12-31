@@ -421,3 +421,21 @@ test("a call budget holds, offline nothing is saved, and a malformed request is 
   await assert.rejects(saveFindings({ findings: Array(9).fill(COMPLETED) }), /1 to 8/);
   assert.equal(facts().length, 0);
 });
+
+test("a near passage that probably answers stops the spending, and continuing goes on", async () => {
+  const sites = ["a", "b", "c", "d"].map((s) => `https://${s}.example.org/lamp`);
+  hits = sites;
+  // Says it in other words, so it stays unconfirmed.
+  pages = Object.fromEntries(sites.map((url, i) => [url, page("Harbour lamp", i ? `<p>Page ${i} is about lamps in general.</p>` : "<p>The harbour lamp keeper Ada Holm looked after the harbour lamp for the town.</p>")]));
+  const query = "How often did the keeper look after the harbour lamp for the town?";
+  const first = await research({ query });
+  assert.deepEqual(first.questions[0].candidates, [], "it is still not called an answer");
+  assert.notEqual(first.status, "found");
+  assert(first.questions[0].near!.length > 0);
+  assert.equal(calls.filter((c) => c.includes("search")).length, 1);
+  assert(first.continuation);
+  assert.equal(first.gaps.find((g) => g.reason === "weak_match")?.reading, "incomplete");
+  const spent = calls.length;
+  await research({ continuation: first.continuation });
+  assert(calls.length > spent, "the agent can still ask for more");
+});

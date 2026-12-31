@@ -204,7 +204,7 @@ interface State {
   extraOmitted: Omitted[];
   registry: Record<string, Registered>;
   /** Why the last run ended. */
-  ended?: "answered" | "call_budget" | "deadline" | "nothing_left";
+  ended?: "answered" | "near_answer" | "call_budget" | "deadline" | "nothing_left";
   map?: EvidenceMap;
   ranked?: Omitted[];
 }
@@ -959,7 +959,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       ...(unit.after && !quoted.has(unit.after) ? { after: unit.after } : {}),
     };
   };
-  const resumable = !!meter.stopped || state.pending.length > 0 || gaps.some((g) => g.resume?.startsWith("page_"));
+  const resumable = !!meter.stopped || state.ended === "near_answer" || state.pending.length > 0 || gaps.some((g) => g.resume?.startsWith("page_"));
   const render = (picks: typeof wanted, shownFailures: number, neighbours = 0): EvidenceMap => {
     const has = (unit: Unit) => picks.find((p) => p.unit === unit)?.id;
     const ids = (units: Unit[]) => units.map(has).filter((x) => x !== undefined);
@@ -1065,6 +1065,8 @@ async function learn(ns: string, state: State, map: EvidenceMap): Promise<void> 
   map.usage.mapTokens = mapTokens;
 }
 
+/** On the development questions no answer was lost at this level, wherever in the search results the right page stood. */
+const LIKELY = 0.3;
 const running = new Set<string>();
 
 export async function research(request: unknown): Promise<EvidenceMap> {
@@ -1103,6 +1105,12 @@ export async function research(request: unknown): Promise<EvidenceMap> {
       while (!meter.stopped) {
         const { questions } = new Pool(state.docs, state).rank();
         const open = state.questions.filter((q) => !questions.get(q.id)!.candidates.length);
+        // A near passage that probably answers is for the agent to read before more is spent. Continuing goes on past this once.
+        if (open.length && state.web && !state.enumerate && state.done.includes("exa") && !state.done.includes("enough") && open.every((q) => questions.get(q.id)!.likely >= LIKELY)) {
+          state.done.push("enough");
+          state.ended = "near_answer";
+          break;
+        }
         if (await advance(ns, state, meter, open)) continue;
         state.ended = open.length ? "nothing_left" : "answered";
         break;

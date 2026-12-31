@@ -62,6 +62,8 @@ export interface QuestionResult {
   conditions: Unit[];
   /** Close, but not enough to count the question as covered. */
   near: Unit[];
+  /** How likely the best near passage is to answer, from 0 to 1. It only decides whether to spend more, never what is confirmed. */
+  likely: number;
 }
 export interface Ranking {
   questions: Map<string, QuestionResult>;
@@ -643,7 +645,8 @@ export class Pool {
         .map((s) => s.unit);
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
-      questions.set(question.id, { candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)) });
+      const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
+      questions.set(question.id, { likely, candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)
