@@ -4,7 +4,7 @@ QuackLens reads pages so an agent does not have to. It returns the exact sentenc
 
 On 14 real articles with 112 human-written questions, Sonnet 5.6 answered 97 to 99 correctly from QuackLens and 98 to 101 from the whole article, using 73% fewer source tokens. [Method and limits](bench/real/README.md)
 
-[Submission text and demo](docs/SUBMISSION.md) · [Build log](LOG.md) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Tests](bench/evaluation/README.md) · [Team handoff](HANDOFF.md)
+[Website](https://aaryan1107.github.io/quackathon/) · [Submission text and demo](docs/SUBMISSION.md) · [Build log](LOG.md) · [Architecture](docs/superpowers/specs/2026-12-30-quacklens-design.md) · [Tests](bench/evaluation/README.md) · [Team handoff](HANDOFF.md)
 
 ## Try it
 
