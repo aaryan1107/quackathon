@@ -16,7 +16,9 @@ cp -n .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173 and choose **Two pasted sources, offline**. It needs no key. Live search needs `PRODUCK_API_KEY` in `.env` and may use credits.
+Open http://localhost:5173 and choose **Two pasted sources, offline**. It needs no key. Live search needs `PRODUCK_API_KEY` in `.env` and may use credits. The lookups under Integrated and Intelligence are free, but off until you set `QUACK_PUBLIC_LOOKUP=1` in `.env`.
+
+Short pages save little: the pasted example is shorter than its result. The long article example shows the saving.
 
 ## Use it from an agent
 
@@ -57,6 +59,40 @@ The server stops making Produck calls after 100, counted from when it starts, to
 Links on a page you upload are followed only with `scope: "web"` or `enumerate: true`.
 
 `budget.maxCalls: 0` makes no outside call. If [Ollama](https://ollama.com) runs locally with `nomic-embed-text`, passages are also ranked by meaning.
+
+## Keep what your other web tools find (optional)
+
+A Claude Code hook can hand the results of other web tools to QuackLens, so the agent does not have to remember to. It is off until you add it.
+
+Put this in `.claude/settings.local.json` of the project where you want it, with the full path to your copy, and keep the QuackLens server running:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "WebSearch|WebFetch|mcp__.*",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["/full/path/to/quackathon/hooks/quacklens-receive.mjs"], "async": true }
+        ]
+      }
+    ]
+  }
+}
+```
+
+If you set `QUACK_PROJECT` for the MCP server, set the same value under `env` in that file. Remove the entry to turn it off.
+
+- **What is passed on:** only results of the tools in [hooks/tools.json](hooks/tools.json), such as WebFetch, Tavily, Exa, Brave and Firecrawl. The matcher starts the script for every MCP tool, and the script drops everything else. Mail, chat, documents and browsers are never on the list. Calls that use a browser profile, cookies or headers are dropped too. To add a tool, put its full name in `QUACK_RECEIVE_TOOLS`. Patterns do not work there.
+- **Where it goes:** only to QuackLens on this computer.
+- **What is saved:** up to three public pages are read again, directly and without credits. A line is kept only if it is on the page, answers the question that was asked, and will stay true.
+- **What it costs the agent:** nothing. The hook runs in the background, says nothing and gives up after 1.5 seconds. `/api/health` counts what was received and saved.
+
+**Limits**
+
+- Only Claude Code has this hook. In Codex, Cursor, the Claude chat apps and others, the agent calls `save_findings` itself.
+- Claude's built-in WebSearch returns links and its own summary, not the pages' words, so little from it can be confirmed. WebFetch and tools that return page text work better.
+- Most results are not kept. The tool must have been asked a lasting question, such as "When was the Eiffel Tower completed?". Prices, news, how-to questions and most keyword searches are left out.
 
 ## Check the code
 

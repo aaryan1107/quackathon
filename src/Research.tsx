@@ -47,7 +47,10 @@ export function Research() {
       const next = await post<EvidenceMap>("/api/research", request);
       setMap(next);
       setRan(settings);
-      requestAnimationFrame(() => result.current?.focus({ preventScroll: matchMedia("(min-width: 1024px)").matches }));
+      requestAnimationFrame(() => {
+        result.current?.scrollIntoView({ block: "start" }); // a second run starts at the top again
+        result.current?.focus({ preventScroll: true });
+      });
     } catch (e) {
       setError((e as Error).message);
     } finally {

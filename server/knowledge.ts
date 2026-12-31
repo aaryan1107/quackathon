@@ -22,11 +22,14 @@ type Edge = z.infer<typeof edge>;
 const snapshot = z.object({
   provider: z.enum(["dbpedia", "wikipedia", "wikidata", "crossref", "openalex"]),
   id: clean, acquiredAt: z.iso.datetime(), contentHash: z.hash("sha256"), edges: z.array(edge).min(1).max(60),
+  // Which fields were read. Raise it when a field is added: an older copy cannot say what it left out.
+  reader: z.literal(2),
 });
 type Snapshot = z.infer<typeof snapshot>;
 type Target = Pick<Snapshot, "provider" | "id">;
 type Need = Target & { relation?: Relation | "inverse" | "hops" };
-type Evidence = { text: string; source: string; acquiredAt: string; expiresAt: string };
+/** record: the sentence was put together from data fields, so the source does not contain it as text. */
+type Evidence = { text: string; source: string; acquiredAt: string; expiresAt: string; record?: true };
 const expires = (s: Snapshot, e: Edge) => Date.parse(s.acquiredAt) +
   (["foundedBy", "foundingDate"].includes(e.predicate) ? 90 : 1) * 86400000;
 
@@ -45,7 +48,8 @@ const patterns: [RegExp, Need["relation"]][] = [
   [/^who (?:founded|co-founded|started|established) (.+)$/i, "foundedBy"],
   [/^who (?:is|are|was|were) (?:the )?(?:founders?|co-founders?) of (.+)$/i, "foundedBy"],
   [/^who (?:was|were|is) (.+) (?:founded|co-founded|started|established) by$/i, "foundedBy"],
-  [/^when was (.+) (?:founded|established)$/i, "foundingDate"],
+  [/^(?:when|(?:in |on )?(?:what|which) (?:year|date)) was (.+) (?:founded|established)$/i, "foundingDate"],
+  [/^what (?:is|was) the founding (?:year|date) of (.+)$/i, "foundingDate"],
   [/^(?:what|which) industry (?:is (.+) in|does (.+) operate in)$/i, "industry"],
   [/^(?:what|which) (?:companies|subsidiaries) does (.+) own$/i, "subsidiary"],
   [/^(?:which|what) (?:other )?companies did (.+) (?:found|establish|start)$/i, "inverse"],
@@ -94,6 +98,9 @@ function extract({ provider, id }: Need, data: any): Edge[] {
         } else if (v.type === "uri" && name.test(label(v.value))) add(p, label(v.value));
       }
     }
+    // Many records hold only the year, and some write it as 1 January of that year.
+    const years = new Set((subject[dbo + "foundingYear"] || []).slice(0, 10).map((v: any) => v.type === "literal" && /^([1-9]\d{3})(?:-01-01)?$/.exec(String(v.value))?.[1]));
+    for (const year of years) if (year && !edges.some(e => e.predicate === "foundingDate" && e.object.startsWith(year + "-"))) add("foundingDate", year);
     for (const key of Object.keys(data).slice(0, 15000)) {
       const other = label(key);
       if (!name.test(other) || other.includes("  ") || other === id) continue;
@@ -170,17 +177,25 @@ async function recent(signal: AbortSignal) {
   return [...records.values()];
 }
 
-function select(need: Need, records: Snapshot[], gaps: string[]) {
+/** The kinds of fact a statement is about. */
+const TOPICS: [RegExp, Relation][] = [
+  [/\b(?:founded|established|started)\b.*\b\d{4}\b/i, "foundingDate"],
+  [/\b(?:founded|co-founded|established|started) by\b|\bfounders?\b/i, "foundedBy"],
+  [/\bindustry\b/i, "industry"],
+  [/\b(?:owns|subsidiar(?:y|ies))\b/i, "subsidiary"],
+];
+
+function select(need: Need, records: Snapshot[], gaps: string[], claims: string[]) {
   const evidence: Evidence[] = [];
   const inverse = need.relation === "inverse" || need.relation === "hops";
   const edges = records.filter(s => s.provider === need.provider).flatMap(s =>
     s.edges.filter(e => Date.now() < expires(s, e)).map(e => ({ e, s })));
   const emit = ({ e, s }: typeof edges[number]) => {
-    const verbs = { foundedBy: "was founded by", industry: "has industry", foundingDate: "was founded on", subsidiary: "has subsidiary",
+    const verbs = { foundedBy: "was founded by", industry: "has industry", foundingDate: /^\d{4}$/.test(e.object) ? "was founded in" : "was founded on", subsidiary: "has subsidiary",
       alias: "has alias", title: "has title", description: "description", author: "has author" };
     const text = e.predicate === "description" ? e.object : e.subject + " " + verbs[e.predicate] + " " + e.object + ".";
     if (!evidence.some(x => x.text === text) && evidence.length < 10)
-      evidence.push({ text, source: url(s), acquiredAt: s.acquiredAt, expiresAt: new Date(expires(s, e)).toISOString() });
+      evidence.push({ text, source: url(s), acquiredAt: s.acquiredAt, expiresAt: new Date(expires(s, e)).toISOString(), ...(e.predicate === "description" ? {} : { record: true }) });
   };
   if (inverse) {
     const founders = edges.filter(({ e }) => e.predicate === "foundedBy" && e.object === need.id && !e.subject.includes("  "));
@@ -198,7 +213,13 @@ function select(need: Need, records: Snapshot[], gaps: string[]) {
     const aliases = new Set(edges.filter(({ e }) => e.predicate === "alias" && e.object === need.id).map(({ e }) => e.subject));
     if (aliases.size > 1) return [];
     const subject = edges.some(({ e }) => e.subject === need.id) ? need.id : [...aliases][0];
-    edges.filter(({ e, s }) => s.id === subject && e.subject === subject && (!need.relation || e.predicate === need.relation)).forEach(emit);
+    const own = edges.filter(({ e, s }) => s.id === subject && e.subject === subject);
+    own.filter(({ e }) => !need.relation || e.predicate === need.relation).forEach(emit);
+    // The same record may settle a statement about another of its facts.
+    if (evidence.length) {
+      const topics = TOPICS.filter(([p]) => claims.some(c => c.toLowerCase().includes(subject.toLowerCase()) && p.test(c))).map(([, r]) => r);
+      own.filter(({ e }) => topics.includes(e.predicate)).forEach(emit);
+    }
   }
   if (evidence.length === 10) gaps.push("Evidence limit reached.");
   return evidence;
@@ -218,7 +239,7 @@ async function graphRecords(records:Snapshot[],provider:Target["provider"]) {
   return candidates.map((s,i)=>({...s, edges:s.edges.filter(e=>known.has(JSON.stringify([digests[i],e.subject,e.predicate,e.object])))}));
 }
 
-export async function knowledge(query: string, maxCalls: number, signal: AbortSignal, read = fetchDirect) {
+export async function knowledge(query: string, maxCalls: number, signal: AbortSignal, read = fetchDirect, claims: string[] = []) {
   const result = { evidence: [] as Evidence[], calls: 0, reused: false, gaps: [] as string[] };
   const stop = (reason: string) => { result.gaps.push(reason); return result; };
   const need = parse(query);
@@ -235,7 +256,7 @@ export async function knowledge(query: string, maxCalls: number, signal: AbortSi
       result.gaps.push("Neo4j unavailable. Using checked local snapshots.");
       return records;
     });
-    result.evidence = select(need, checked, result.gaps);
+    result.evidence = select(need, checked, result.gaps, claims);
     if (result.evidence.length) {
       result.reused = true;
       return result;
@@ -250,8 +271,8 @@ export async function knowledge(query: string, maxCalls: number, signal: AbortSi
     signal.throwIfAborted();
     const edges = extract(need, JSON.parse(body.text));
     if (!edges.length) return stop("No usable properties for this identifier.");
-    const record = snapshot.parse({ ...need, edges, acquiredAt: new Date().toISOString(), contentHash: hash(body.text) });
-    result.evidence = select(need, [record, ...records.filter(r => url(r) !== url(need))], result.gaps);
+    const record = snapshot.parse({ ...need, edges, acquiredAt: new Date().toISOString(), contentHash: hash(body.text), reader: 2 });
+    result.evidence = select(need, [record, ...records.filter(r => url(r) !== url(need))], result.gaps, claims);
     if (!signal.aborted) await save(record, result.gaps, signal).catch(() => result.gaps.push("Graph write failed."));
     return result.evidence.length ? result : stop("Requested relationship absent.");
   } catch {

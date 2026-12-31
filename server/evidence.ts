@@ -87,6 +87,8 @@ export const givesOrders = (text: string) => {
 
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const CONDITION = /\b(if|unless|except|must|only|as long as|provided that|excluding|excludes|does not apply|no longer|cannot|required to|not (eligible|allowed|entitled|available|included|covered))\b/i;
+/** Titles of other works, not statements of this page. */
+const CITATIONS = /^(notes?|references?|bibliography|citations|sources|further reading|external links|see also)( and (notes?|references?|sources))?$/i;
 /** Headings under which a page says who or what a rule covers. */
 const RULES_HEADING = /\b(eligib\w+|exceptions?|exempt\w*|exclusions?|excluded|restrictions?|requirements?|conditions|limitations|who (can|cannot|can['’]t|must|should|is|qualifies|needs)|(when|if|what|where) you (can|cannot|can['’]t|must|need|do not|don['’]t|might not|may not)|you (cannot|can['’]t|must|do not need))\b/i;
 /** Whether something is allowed or applies, which depends on who is asking. */
@@ -164,6 +166,9 @@ interface Asks {
 const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
 const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
+const measure = (units: string) => has(String.raw`(\d|${NUMBER})[\s-]*(\p{L}+[\s-])?(${units})\b`);
+const DISTANCE = has(measure("m|km|cm|mm|ft|mi|met(re|er)s?|(kilo|centi|milli)met(re|er)s?|feet|foot|inch(es)?|yards?|miles?|stor(ey|y|eys|ies)|floors?|blocks?|(minute|hour)s?").source, String.raw`\d\s?['"′″]`);
+const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?|pounds?|ounces?|stone");
 /** A question about a value is only answered by a passage that states one. */
 const ASKS: Asks[] = [
   {
@@ -201,12 +206,17 @@ const ASKS: Asks[] = [
     column: /\b(reason|why|cause)\b/i, words: new Set(),
   },
   {
-    asked: /\bhow (fast|big|large|heavy|far|tall|deep|hot|cold|old|wide|high|thick|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
+    asked: /\bhow (fast|big|large|hot|cold|old|high|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
     stated: (t, q) => number.test(without(t, REFERENCE, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
     column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
   },
+  {
+    asked: /\bhow (tall|wide|deep|thick|heavy|far)\b/i,
+    stated: (t, q) => (/\bheavy\b/i.test(q) ? WEIGHT : DISTANCE).test(t),
+    column: /\b(size|dimensions?|weight|distance|height|depth|width)\b/i, words: new Set(),
+  },
 ];
-for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large heavy far tall deep hot cold old wide high thick loud early late much"].entries())
+for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far"].entries())
   ASKS[i].words = new Set(words(list));
 
 /** Names in the question, such as a plan or product. A capital that only starts a sentence, or a Title Case question, names nothing. */
@@ -245,7 +255,16 @@ const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 export function sentencesOf(text: string): string[] {
   const groups: string[][] = [];
   let previous = ""; // only the last piece is looked at, so long runs of initials stay quick
-  for (const { segment } of segmenter.segment(text)) {
+  for (const { segment: found } of segmenter.segment(text)) {
+    let segment = found;
+    // "topped out.[112] The tower": the footnote mark belongs to the sentence before it.
+    const mark = previous.endsWith("[") ? segment.match(/^[\w ]{1,12}\](?:\[[\w ]{1,12}\])*\s*/)?.[0] : undefined;
+    if (mark) {
+      groups.at(-1)!.push(mark);
+      segment = segment.slice(mark.length);
+      previous = mark;
+      if (!segment) continue;
+    }
     if (groups.length && /(\b(Dr|Mr|Mrs|Ms|Prof|St|vs?|approx|No|Fig|Inc|Ltd|Jr|Sr|e\.g|i\.e)|(^|[\s(])\p{Lu})\.\s*$/u.test(previous.slice(-12))) groups.at(-1)!.push(segment);
     else groups.push([segment]);
     previous = segment;
@@ -354,6 +373,16 @@ function passagesOf(units: Unit[]): Unit[] {
   return out;
 }
 const sameSection = (a: DocSlice, b: DocSlice) => a === b || (a.kind === b.kind && a.path.length > 0 && a.path.join("\n") === b.path.join("\n"));
+/** "Rate limit for app installations" and "Rate limit for guests" are one rule for two kinds. When the question names the
+ *  kind that the answer's heading names, a line under the other heading is not a limit on that answer. */
+function otherKind(u: Unit, first: Unit, terms: string[]): boolean {
+  if (u.doc !== first.doc || sameSection(u.slice, first.slice) || !u.slice.path.length || !first.slice.path.length) return false;
+  const [mine, theirs] = [first, u].map((x) => new Set(questionTerms(x.slice.path.at(-1)!, "")));
+  const shared = [...mine].filter((t) => theirs.has(t)).length;
+  const names = (a: Set<string>, b: Set<string>) => [...a].filter((t) => !b.has(t) && !LOOSE.has(t));
+  const asked = names(mine, theirs).filter((t) => terms.includes(t));
+  return shared * 2 >= Math.min(mine.size, theirs.size) && names(theirs, mine).length > 0 && asked.length > 0 && !asked.some((t) => u.terms.has(t));
+}
 const within = (u: Unit, passages: Unit[]) => passages.some((p) => p !== u && p.slice === u.slice && p.text.includes(u.text));
 
 const sameVersionNumber = (a: string, b: string) => {
@@ -617,15 +646,20 @@ export class Pool {
       const candidates = (honest.length ? honest : chosen).map((s) => s.unit);
 
       const [first] = candidates;
+      const point = terms.filter((t) => !first?.title.has(t));
       const qualifiers = first
         ? scored
             .filter(
               ({ unit, own }) =>
                 unit.qualifier &&
+                !CITATIONS.test(unit.slice.path.at(-1) ?? "") &&
                 unit !== first &&
                 (unit.doc === first.doc || candidates.includes(unit)) &&
                 own >= Math.max(1, Math.ceil(terms.length * 0.4)) &&
-                !this.isPromo(unit),
+                !this.isPromo(unit) &&
+                !otherKind(unit, first, terms) &&
+                // Naming the page's subject is not enough: it must share what is asked about it.
+                (sameSection(unit.slice, first.slice) || point.length === 0 || point.some((t) => unit.terms.has(t))),
             )
             .sort((a, b) => b.own - a.own || b.score - a.score)
             .map((s) => s.unit)

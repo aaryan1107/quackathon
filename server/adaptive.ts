@@ -9,6 +9,7 @@ import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { refuseQuestion } from "./guard.js";
 import { admissible, passage, verify, type Passage } from "./verdict.js";
+import { produckKey } from "./produck.js";
 import { research } from "./research.js";
 import { questionsIn, rankSupplied } from "./supplied.js";
 
@@ -26,7 +27,7 @@ export async function readiness() {
     corpus: await corpusStatus(),
     models: { ...(await modelHealth()), ...pairHealth() },
     publicLookup: process.env.QUACK_PUBLIC_LOOKUP === "1" && cacheMode() !== "replay",
-    produckConfigured: !!process.env.PRODUCK_API_KEY,
+    produckConfigured: !!produckKey(),
     freeWebFallback: process.env.QUACK_WEB_FALLBACK === "1",
   };
 }
@@ -75,7 +76,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const needs = !evidence.length && mode !== "verify";
   const questions = needs ? [...new Set(query.split(/(?<=\?)\s+/))] : [];
   if (questions.length > 2) throw Object.assign(Error("Submit at most two lookup questions"), { status: 400 });
-  const probes = await Promise.all(questions.map((q) => knowledge(q, 0, signal)));
+  const probes = await Promise.all(questions.map((q) => knowledge(q, 0, signal, undefined, atoms)));
   const recalled = probes.some((p) => p.reused);
   const complete = needs && probes.every((p) => p.reused);
   const lookups: { questionHash: string; provider?: string; calls: number; reused: boolean }[] = [];
@@ -133,7 +134,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const sequence = questions.map((q, i) => ({ q, prior: probes[i] })).sort((a, b) => priority(a.q) - priority(b.q));
   for (const { q, prior } of sequence) {
     const result =
-      prior.reused || calls >= budget || signal.aborted ? prior : await knowledge(q, budget - calls, signal);
+      prior.reused || calls >= budget || signal.aborted ? prior : await knowledge(q, budget - calls, signal, undefined, atoms);
     calls += result.calls;
     lookups.push({ questionHash: hash(q), provider: knowledgeProvider(q), calls: result.calls, reused: result.reused });
     if (calls) {

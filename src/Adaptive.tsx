@@ -131,6 +131,9 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                   onChange={(e) => setAllow(e.target.checked)}
                 />{" "}
                 Allow one public lookup for missing evidence
+                {status && !status.publicLookup && (
+                  <span className="block text-sm text-soft">Off. To turn it on, set QUACK_PUBLIC_LOOKUP=1 in .env and restart the server.</span>
+                )}
               </label>
             )}
             <label className="block">
@@ -194,10 +197,20 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                   </p>
                   <p className="font-medium">{v.claim}</p>
                   {v.matches.map((m, n) => (
-                    <blockquote key={n} className="mt-1 border-l-2 border-line pl-3 font-serif">
+                    <blockquote key={n} className={"mt-1 border-l-2 border-line pl-3" + (data.evidence[m.index]?.record ? "" : " font-serif")}>
                       [{m.index + 1}] {m.quote}
                     </blockquote>
                   ))}
+                  {v.nearest && (
+                    <>
+                      <p className="mt-2 text-soft">Closest sentences. They do not clearly settle it, so read them yourself.</p>
+                      {v.nearest.map((m, n) => (
+                        <p key={n} className="mt-1 border-l-2 border-line pl-3 font-serif text-soft">
+                          [{m.index + 1}] {m.quote}
+                        </p>
+                      ))}
+                    </>
+                  )}
                 </div>
               ))}
               {data.questions.length > 1 &&
@@ -211,9 +224,10 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                 ))}
               {data.evidence.map((r, i) => (
                 <article key={i} className="border-l-2 border-action pl-4">
-                  <p className="font-serif text-lg">
+                  <p className={r.record ? "text-lg" : "font-serif text-lg"}>
                     [{i + 1}] {r.text}
                   </p>
+                  {r.record && <p className="text-sm text-soft">Written from the source's data fields. Not a quote.</p>}
                   <div className="text-sm text-soft">
                     <Source source={r.source} /> {r.acquiredAt && " · " + new Date(r.acquiredAt).toLocaleString()}
                     {r.expiresAt && " · Recheck by " + new Date(r.expiresAt).toLocaleString()}
