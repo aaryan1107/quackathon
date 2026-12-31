@@ -1318,3 +1318,16 @@ test("the trained weights belong to the features the ranker computes", async () 
   assert.equal(trained.rank.length, FEATURES.length);
   assert.equal(trained.sure.length, FEATURES.length);
 });
+
+test("brief: only the usage figures get shorter, and what was spent or simulated is still said", async () => {
+  const request = { project: "brief", query: "Refunds", questions: ["How long is the refund window?"], budget: { maxCalls: 0, localModel: false }, inputs: [md("https://s.example/x", "# Refunds\n\nThe refund window is 30 days, except for sale items. A window seat costs more. The desk does not open on Sunday.")] };
+  const [full, brief] = [await research(request), await research({ ...request, detail: "brief" })];
+  const { usage: a, trace: _a, ...found } = full;
+  const { usage: b, trace: _b, ...same } = brief;
+  assert.deepEqual(same, found);
+  assert.deepEqual(Object.keys(b).sort(), ["elapsedMs", "mapTokens", "outboundAttempts", "sourceTokens"]);
+  assert.ok(b.mapTokens < a.mapTokens - 25, `${b.mapTokens} of ${a.mapTokens}`);
+  assert.equal((await research({ ...request, detail: "brief", simulate: "produck_outage" })).usage.simulated, "produck_outage");
+  assert.equal((await research({ project: "brief", continuation: brief.trace, detail: "full" })).usage.creditStatus, "none");
+  assert.equal((await post("/api/research", { ...request, detail: "tiny" })).status, 400);
+});

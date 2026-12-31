@@ -101,6 +101,7 @@ export interface EvidenceMap {
   gaps: Gap[];
   conflicts?: Array<{ question: string; evidence: string[]; on: string }>;
   omitted: Record<string, number>;
+  /** A brief result leaves out what is zero or usual, except the number of outside calls. */
   usage: {
     outboundAttempts: number;
     providerCredits: number | null;
@@ -169,6 +170,7 @@ interface State {
   enumerate: boolean;
   simulate?: string;
   budget: Budget;
+  brief?: boolean;
   docs: Array<Doc | null>;
   pending: string[];
   leads: Array<{ url: string; title: string }>;
@@ -196,6 +198,10 @@ const UPLOADS = ["html", "markdown", "text", "pdf_text", "transcript", "structur
 const text = (v: unknown, name: string, max: number): string => {
   if (typeof v !== "string" || !v.trim() || v.length > max) throw bad(`${name} must be text of 1 to ${max} characters`);
   return v.trim();
+};
+const isBrief = (v: unknown): boolean => {
+  if (v !== undefined && v !== "brief" && v !== "full") throw bad("detail must be brief or full");
+  return v === "brief";
 };
 const number = (v: unknown, name: string, min: number, max: number): number => {
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) throw bad(`${name} must be a number from ${min} to ${max}`);
@@ -300,6 +306,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     query,
     questions,
     version: f.version === undefined ? (named.length === 1 ? named[0] : null) : text(f.version, "version", 40).replace(/^v/i, ""),
+    brief: isBrief(request.detail),
     published,
     publishedAfter:
       published === "any"
@@ -892,6 +899,10 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       ...(resumable ? { continuation: state.id } : {}),
       trace: state.id,
     };
+    if (state.brief) {
+      const usual = new Set<unknown>([0, null, "none", "lexical"]);
+      map.usage = Object.fromEntries(Object.entries(map.usage).filter(([k, v]) => k === "outboundAttempts" || k === "elapsedMs" || !usual.has(v))) as EvidenceMap["usage"];
+    }
     map.usage.mapTokens = countTokens(JSON.stringify(map));
     return map;
   };
@@ -928,7 +939,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     running.add(id);
   };
   if (body.continuation !== undefined) {
-    const extra = Object.keys(body).filter((k) => !["continuation", "budget", "project"].includes(k));
+    const extra = Object.keys(body).filter((k) => !["continuation", "budget", "project", "detail"].includes(k));
     if (extra.length) throw bad(`A continuation keeps its original scope. Remove ${extra.join(", ")}`);
     const id = text(body.continuation, "continuation", 64);
     const file = taskFile(ns, id);
@@ -938,6 +949,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
       if (!saved) throw missing();
       state = saved;
       state.budget = parseBudget(body.budget, state.budget);
+      if (body.detail !== undefined) state.brief = isBrief(body.detail);
     } catch (err) {
       running.delete(id);
       throw err;

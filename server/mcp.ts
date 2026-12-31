@@ -76,9 +76,11 @@ server.registerTool(
       scope: z.enum(["inputs", "web"]).optional(),
       enumerate: z.boolean().optional().describe("Read every page of a paginated list, within budget"),
       continuation: z.string().optional(),
+      detail: z.enum(["brief", "full"]).optional().describe("Default brief: usage lists only what is not zero or usual. The evidence is the same in both"),
     },
   },
-  (args) => post("/api/research", { ...args, project }),
+  // A continuation keeps the form it had.
+  (args) => post("/api/research", { ...args, detail: args.detail ?? (args.continuation ? undefined : "brief"), project }),
 );
 
 server.registerTool(
