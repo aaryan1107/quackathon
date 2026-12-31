@@ -1,0 +1,9 @@
+{
+  "revision": "adaptive-r2",
+  "frozenOn": "2026-12-31",
+  "note": "Written after the r1 fixes and committed before the first scored run. The author also fixed the engine, so this is a fresh check and not an independent or blind one. No person has checked the keys.",
+  "sha256": {
+    "cases.json": "789b1c609898fd9e0a45e7efa510736120e2a7e3a87b5e7c174bc00fa85af580",
+    "keys.json": "27ac1a8f5f05c0cc5375a0fc01a0e42a6909858ae027c7ec135f70e655c4a735"
+  }
+}

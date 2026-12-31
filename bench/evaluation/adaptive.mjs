@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { adaptiveReport, loadAdaptive, scoreAdaptive } from "./lib/adaptive.mjs";
 
@@ -11,6 +12,7 @@ const HELP = `Usage: node bench/evaluation/adaptive.mjs [options]
 
 Starts the product on this machine as a separate process and scores Search, Verify, Intelligence and Integrated over HTTP.
 
+  --set <name>         adaptive (default) or adaptive-r2
   --live               The ten public-data cases instead. Makes up to 2 free DBpedia calls
   --neural             Ask for the local models. Set QUACK_MODEL_PORT to the Ollama port
   --responses <file>   Score saved responses, with no server
@@ -28,9 +30,12 @@ const freePort = () => new Promise((resolve, reject) => {
   });
 });
 
+const root = fileURLToPath(new URL("../../", import.meta.url));
+/** The pair models are found through the working directory, so a run without models starts somewhere else. */
 async function start(cache, live, env = {}) {
   const port = await freePort();
-  const child = spawn(process.execPath, ["--import", "tsx", "server/index.ts"], {
+  const child = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), join(root, "server/index.ts")], {
+    cwd: env.QUACK_MODEL_PORT ? root : cache,
     stdio: "ignore",
     env: {
       PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), QUACK_CACHE_DIR: cache, QUACK_KNOWLEDGE_SCOPE: "eval-a",
@@ -62,12 +67,12 @@ async function post(url, body) {
 const servers = {};
 const cache = mkdtempSync(join(tmpdir(), "quack-eval-"));
 try {
-  const { values } = parseArgs({ options: { live: { type: "boolean" }, neural: { type: "boolean" }, responses: { type: "string" }, case: { type: "string", multiple: true }, out: { type: "string" }, save: { type: "string" }, help: { type: "boolean" } } });
+  const { values } = parseArgs({ options: { set: { type: "string", default: "adaptive" }, live: { type: "boolean" }, neural: { type: "boolean" }, responses: { type: "string" }, case: { type: "string", multiple: true }, out: { type: "string" }, save: { type: "string" }, help: { type: "boolean" } } });
   if (values.help) {
     console.log(HELP);
     process.exit(0);
   }
-  const { cases, keys, revision } = loadAdaptive(values.live);
+  const { cases, keys, revision } = loadAdaptive(values.live, values.set);
   const selected = cases.filter((c) => !values.case || values.case.includes(c.id)).filter((c) => !(values.neural && keys[c.id].noModels));
   if (!selected.length) throw new Error("No case matches.");
   const saved = values.responses ? JSON.parse(readFileSync(values.responses, "utf8")) : {};

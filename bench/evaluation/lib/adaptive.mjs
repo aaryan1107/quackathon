@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const dir = new URL("../fixtures/adaptive/", import.meta.url);
-const read = (name) => readFileSync(new URL(name, dir), "utf8");
-export const FILES = ["cases.json", "keys.json", "live.json", "live-keys.json"];
-export const hashes = () => Object.fromEntries(FILES.map((name) => [name, createHash("sha256").update(read(name)).digest("hex")]));
-
-export function loadAdaptive(live = false) {
+export function loadAdaptive(live = false, set = "adaptive") {
+  if (!/^adaptive(-r\d+)?$/.test(set)) throw new Error("Unknown set.");
+  const read = (name) => readFileSync(new URL(`../fixtures/${set}/${name}`, import.meta.url), "utf8");
   const frozen = JSON.parse(read("FREEZE.json"));
-  for (const [name, hash] of Object.entries(hashes()))
-    if (frozen.sha256[name] !== hash) throw new Error(`adaptive/${name} does not match FREEZE.json. Restore it, or record a new revision and say why.`);
+  for (const [name, hash] of Object.entries(frozen.sha256))
+    if (createHash("sha256").update(read(name)).digest("hex") !== hash) throw new Error(`${set}/${name} does not match FREEZE.json. Restore it, or record a new revision and say why.`);
   return { cases: JSON.parse(read(live ? "live.json" : "cases.json")), keys: JSON.parse(read(live ? "live-keys.json" : "keys.json")), revision: frozen.revision };
 }
 
