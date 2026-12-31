@@ -370,7 +370,7 @@ function Draft({ task, project }: { task: string; project: string }) {
             <h4 className="mt-4 font-semibold">Not mentioned in the answer. Do any of these change it?</h4>
             <ul className="mt-2 space-y-3">
               {checked.reread.map((m, i) => (
-                <li key={i}><span className="font-serif break-words">“{m.quote}”</span>{where(m)}</li>
+                <li key={i}><span className="whitespace-pre-line font-serif break-words">“{m.quote}”</span>{where(m)}</li>
               ))}
             </ul>
           </>
@@ -466,7 +466,7 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
           ))}
         </dl>
       ) : (
-        <blockquote className="max-w-[68ch] font-serif text-lg leading-relaxed break-words">
+        <blockquote className="max-w-[68ch] whitespace-pre-line font-serif text-lg leading-relaxed break-words">
           {e.before && <span className="text-soft">{e.before} </span>}<mark>{e.quote}</mark>{e.after && <span className="text-soft"> {e.after}</span>}
         </blockquote>
       )}

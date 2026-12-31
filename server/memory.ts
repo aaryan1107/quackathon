@@ -111,7 +111,7 @@ interface Shown {
   conflicts?: Array<{ question: string }>;
 }
 
-const publicUrl = (url: string) => {
+export const publicUrl = (url: string) => {
   const u = URL.parse(url);
   return !!u && /^https?:$/.test(u.protocol) && !u.username && !u.password && isPublicHost(u.hostname) && redactUrl(url) === url;
 };

@@ -37,6 +37,8 @@ export interface Unit {
   qualifier: boolean;
   /** The line that introduces the list this item belongs to. */
   lead?: string;
+  /** Which line of the slice it is on, when it is that whole line. */
+  line?: number;
 }
 
 export type OmitReason = "duplicates" | "promotions" | "instructions" | "otherVersions" | "outdated" | "partialCopies" | "budget";
@@ -60,6 +62,8 @@ export interface QuestionResult {
   conditions: Unit[];
   /** Close, but not enough to count the question as covered. */
   near: Unit[];
+  /** How likely the best near passage is to answer, from 0 to 1. It only decides whether to spend more, never what is confirmed. */
+  likely: number;
 }
 export interface Ranking {
   questions: Map<string, QuestionResult>;
@@ -83,6 +87,13 @@ export const givesOrders = (text: string) => {
 
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const CONDITION = /\b(if|unless|except|must|only|as long as|provided that|excluding|excludes|does not apply|no longer|cannot|required to|not (eligible|allowed|entitled|available|included|covered))\b/i;
+/** Headings under which a page says who or what a rule covers. */
+const RULES_HEADING = /\b(eligib\w+|exceptions?|exempt\w*|exclusions?|excluded|restrictions?|requirements?|conditions|limitations|who (can|cannot|can['’]t|must|should|is|qualifies|needs)|(when|if|what|where) you (can|cannot|can['’]t|must|need|do not|don['’]t|might not|may not)|you (cannot|can['’]t|must|do not need))\b/i;
+/** Whether something is allowed or applies, which depends on who is asking. */
+const ASKS_IF_APPLIES = /^(can|could|am|is|are|do|does|did|will|would|should|may|must|have|has)\b|\b(eligib\w+|qualify|entitle\w*|allowed|exempt\w*|appl(y|ies)|claim|required|need to|(can|could|do|will|would|should|must|may|am|are) (i|we|he|she|they|you|my|our|his|her|their|someone|anyone))\b/i;
+/** How much of another section's rules is shown beside an answer. */
+const RULES_TOKENS = 250;
+const PASSAGE_TOKENS = 200;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
 const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
@@ -250,7 +261,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
   for (const slice of doc.slices) {
     if (slice.chrome) continue;
     const headings = termsOf([...slice.path, slice.title].join(" "));
-    const add = (text: string, extra: { columns?: string; start?: number; end?: number; lead?: string; before?: string; after?: string } = {}) => {
+    const add = (text: string, extra: { columns?: string; start?: number; end?: number; lead?: string; line?: number; before?: string; after?: string } = {}) => {
       const { lead, ...rest } = extra;
       if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
       let quote = text;
@@ -294,7 +305,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !givesOrders(sentences[n]) ? sentences[n] : undefined);
       sentences.forEach((sentence, n) => {
         const [before, after] = [beside(n - 1) ?? (n === 0 ? message(i - 1) : undefined), beside(n + 1) ?? (n === sentences.length - 1 ? message(i + 1) : undefined)];
-        add(sentence, { lead, ...(before ? { before } : {}), ...(after ? { after } : {}) });
+        add(sentence, { lead, ...(sentences.length === 1 ? { line: i } : {}), ...(before ? { before } : {}), ...(after ? { after } : {}) });
       });
       // "Limits:" gives the list items below it their meaning.
       if (/:\s*$/.test(line)) lead = line;
@@ -309,6 +320,41 @@ function unitsOf(doc: Doc, index: number): Unit[] {
   }
   return units;
 }
+
+/** Lines that stand together are quoted together: one quote for a list, not one for each item. */
+function passagesOf(units: Unit[]): Unit[] {
+  const out: Unit[] = [];
+  let run: Unit[] = [];
+  const close = () => {
+    const [first] = run;
+    if (run.length < 2) out.push(...run);
+    else {
+      const text = first.slice.text.split("\n").slice(first.line!, run.at(-1)!.line! + 1).join("\n");
+      const { before: _b, after: _a, line: _l, lead: _d, ...rest } = first;
+      out.push({ ...rest, key: `${first.doc}:${first.slice.id}:${text}`, text, terms: termsOf(text), numbers: (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "), negated: isNegated(text), qualifier: QUALIFIER.test(text) });
+    }
+    run = [];
+  };
+  let size = 0;
+  for (const u of units) {
+    const last = run.at(-1);
+    const whole = u.line !== undefined && !u.truncated;
+    // Lines left out in between, such as an order to an agent, end the passage.
+    if (last && !(whole && u.slice === last.slice && u.line === last.line! + 1 && size + countTokens(u.text) <= PASSAGE_TOKENS)) close();
+    if (!whole) {
+      close();
+      out.push(u);
+      continue;
+    }
+    if (!run.length) size = 0;
+    size += countTokens(u.text);
+    run.push(u);
+  }
+  close();
+  return out;
+}
+const sameSection = (a: DocSlice, b: DocSlice) => a === b || (a.kind === b.kind && a.path.length > 0 && a.path.join("\n") === b.path.join("\n"));
+const within = (u: Unit, passages: Unit[]) => passages.some((p) => p !== u && p.slice === u.slice && p.text.includes(u.text));
 
 const sameVersionNumber = (a: string, b: string) => {
   const [x, y] = [a.split("."), b.split(".")];
@@ -399,10 +445,39 @@ export class Pool {
   /** A list is one statement: its items stand or fall together. Prose counts when it says what must hold. */
   private conditionsOf(first: Unit, listOnly = false): Unit[] {
     if (first.columns || first.start !== undefined) return [];
-    const section = this.units.filter((u) => u.slice === first.slice && u !== first && !u.columns && !this.isPromo(u));
+    const section = this.units.filter((u) => u.doc === first.doc && sameSection(u.slice, first.slice) && u !== first && !u.columns && !this.isPromo(u));
     const introduces = /:\s*$/.test(first.text);
-    const listed = (u: Unit) => !!u.lead && (introduces ? u.lead.endsWith(first.text) : u.lead === first.lead) && CONDITION.test(u.lead);
-    return section.filter((u) => listed(u) || (!listOnly && CONDITION.test(u.text)));
+    // A long section is cut into several slices, and a list goes on into the next one without its opening line.
+    const goesOn = (u: Unit) => u.slice !== first.slice && !u.lead && u.line !== undefined && u.slice.text.split("\n")[u.line].startsWith("- ");
+    const listed = (u: Unit) => (u.lead ? (introduces ? u.lead.endsWith(first.text) : u.lead === first.lead) : (introduces || !!first.lead) && goesOn(u));
+    return passagesOf(section.filter((u) => listed(u) || (!listOnly && CONDITION.test(u.text))));
+  }
+
+  /** The page's own rules on who it covers often stand under another heading. The section closest to the question is shown. */
+  private rulesFor(first: Unit, question: string, terms: string[]): Unit[] {
+    if (first.columns || first.start !== undefined || !ASKS_IF_APPLIES.test(question)) return [];
+    const sections = new Map<DocSlice, Unit[]>();
+    for (const u of this.units) {
+      if (u.doc !== first.doc || sameSection(u.slice, first.slice) || u.columns || this.isPromo(u)) continue;
+      sections.set(u.slice, [...(sections.get(u.slice) ?? []), u]);
+    }
+    const titled = (slice: DocSlice) => RULES_HEADING.test(slice.path.at(-1) ?? slice.title);
+    const heading = (slice: DocSlice) => termsOf(slice.path.join(" "));
+    const [best] = [...sections].filter(([slice, units]) => titled(slice) || units.some((u) => u.lead && CONDITION.test(u.lead))).map(([slice, units]) => {
+      const named = heading(slice);
+      const said = new Set(units.flatMap((u) => [...u.terms]));
+      return { units, score: terms.filter((t) => named.has(t)).length * 2 + terms.filter((t) => said.has(t)).length + (titled(slice) ? 2 : 0) };
+    }).sort((a, b) => b.score - a.score);
+    if (!best) return [];
+    let left = RULES_TOKENS;
+    const kept: Unit[] = [];
+    for (const u of passagesOf(best.units.filter((u) => u.lead || /:\s*$/.test(u.text) || CONDITION.test(u.text)))) {
+      const cost = countTokens(u.text);
+      if (cost > left) break;
+      left -= cost;
+      kept.push(u);
+    }
+    return kept;
   }
 
   /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. */
@@ -557,19 +632,21 @@ export class Pool {
             .slice(0, 2)
         : [];
 
-      const conditions = first ? this.conditionsOf(first).filter((u) => !qualifiers.includes(u)) : [];
+      const conditions = first ? [...this.conditionsOf(first), ...this.rulesFor(first, question.text, terms)].filter((u) => !qualifiers.includes(u)) : [];
+      const said = qualifiers.filter((u) => !within(u, conditions));
 
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
       const near = ranked
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
       // An unconfirmed line that opens a list is unreadable without the list.
-      if (!first && near[0]) conditions.push(...this.conditionsOf(near[0], true).filter((u) => !near.includes(u)));
-      questions.set(question.id, { candidates, qualifiers, conditions, near });
+      if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
+      const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
+      questions.set(question.id, { likely, candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

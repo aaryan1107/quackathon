@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
-import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, research } from "./research.js";
+import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, research, saveFindings } from "./research.js";
 import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
@@ -42,6 +42,7 @@ export function createApp() {
     ["/api/research", research],
     ["/api/research/open", openEvidence],
     ["/api/research/check", checkDraft],
+    ["/api/research/save", saveFindings],
     ["/api/research/trace", readTrace],
     ["/api/research/graph", readGraph],
     ["/api/research/delete", deleteTask],
