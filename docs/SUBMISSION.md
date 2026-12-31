@@ -15,6 +15,7 @@ Agents paste whole pages into their context. In 40 of our own past sessions (our
 3. **Open questions stay open.** Each gap says why, and whether the page was read to the end.
 4. **It keeps working.** If a provider runs out, it uses another route. Saved pages are reused inside a project.
 5. **It checks the answer (experimental).** `check_answer` flags details no page gives and shows limits the draft skipped.
+6. **It checks claims against your own passages.** Verify gives a verdict for each claim and quotes the exact sentence behind it. Search says which questions your passages do not clearly answer. Intelligence reuses sourced facts without a second lookup.
 
 It works over MCP, HTTP and a local workbench.
 
@@ -36,10 +37,10 @@ Nine failure tests pass. They use stubbed providers and pages, with calls counte
 | Time | Show | Say |
 | --- | --- | --- |
 | 0–20 | A long article going into an agent, with its token count | "This page costs 5,500 tokens before the agent has answered anything." |
-| 20–60 | A live question in Claude Code through QuackLens, then the trace | "One request. It finds a route through Produck, reads the page and returns the sentences." |
+| 20–60 | A live question in Claude Code through QuackLens, then the trace | "One request. It searches the web through Produck, reads the page and returns the sentences." |
 | 60–85 | The workbench, "Two pasted sources, offline", the monthly limit question | "The page mentions exports but gives no monthly limit. It says so." |
 | 85–115 | Type "The Team plan includes CSV export, up to 40 files per month." and select Check answer | "No page says 40 files. And we forgot that exports are off during the trial." |
-| 115–140 | "One long GitHub page, 1 live call", with "Simulate a Produck outage" on under More settings. Run it twice | "Produck is switched off here, as a labelled simulation. It reads the page directly, and the second time it needs no call at all." |
+| 115–140 | Choose "One long GitHub page, 1 live call" first, then turn on "Simulate a Produck outage" under More settings, because choosing an example turns it off. Run it twice | "Produck is switched off here, as a labelled simulation. It reads the page directly, and the second time it needs no call at all." |
 | 140–165 | The results table | "Nearly the same answers as the whole page, with 73% fewer source tokens." |
 
 Record the live part early. It needs a Produck key and may use credits.
