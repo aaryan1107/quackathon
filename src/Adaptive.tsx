@@ -196,6 +196,7 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                     {v.verdict.replaceAll("_", " ")} {v.matches.map((m) => " [" + (m.index + 1) + "]")}
                   </p>
                   <p className="font-medium">{v.claim}</p>
+                  {v.reworded && <p className="text-soft">The page says it in other words. The rules and a local model agree.</p>}
                   {v.matches.map((m, n) => (
                     <blockquote key={n} className={"mt-1 border-l-2 border-line pl-3" + (data.evidence[m.index]?.record ? "" : " font-serif")}>
                       [{m.index + 1}] {m.quote}

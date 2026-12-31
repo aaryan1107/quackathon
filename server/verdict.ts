@@ -2,6 +2,7 @@ import { givesOrders, sentencesOf } from "./evidence.js";
 import { z } from "zod";
 import { isNegated, queryTerms, words } from "./rank.js";
 import { closeness, disputes } from "./closest.js";
+import { gathered, reworded } from "./reworded.js";
 
 export const passage = z.strictObject({
   text: z.string().trim().min(1).max(4096),
@@ -192,6 +193,8 @@ export interface Verified {
   claim: string;
   verdict: "SUPPORTED" | "PARTIALLY_SUPPORTED" | "CONTRADICTED" | "CONFLICTING_EVIDENCE" | "INSUFFICIENT_EVIDENCE" | "OUTDATED_EVIDENCE" | "INACCESSIBLE_EVIDENCE";
   matches: Match[];
+  /** The words differ from the page. The rules and a local model both found the claim in it. */
+  reworded?: boolean;
   /** With INSUFFICIENT_EVIDENCE only: the closest sentences, for the reader to judge. They are not support. */
   nearest?: { index: number; quote: string }[];
 }
@@ -199,6 +202,13 @@ export interface Verified {
 // Conservative textual alignment. A model may request review but cannot supply a missing citation.
 export function verify(claim: string, rows: Passage[]): Verified {
   return { ...judge(claim.replace(/\s+/g, " ").trim().slice(0, 2000), rows), claim };
+}
+/**
+ * The verdict if other wording is accepted too. On its own this passed 7 of 90 wrong claims it had not seen,
+ * so it may only be used for a claim that a separate model also finds in the evidence.
+ */
+export function restated(claim: string, rows: Passage[]): Verified {
+  return { ...judge(claim.replace(/\s+/g, " ").trim().slice(0, 2000), rows, true), claim };
 }
 /** The whole sentences a quote was taken from. Half a sentence can say the opposite: "It is a myth that ...". */
 function quoted(row: Passage): string[] {
@@ -213,8 +223,11 @@ function quoted(row: Passage): string[] {
   };
   return all.filter((s) => holds(s) || quote.includes(s));
 }
-function judge(claim: string, rows: Passage[]): Verified {
+function judge(claim: string, rows: Passage[], loose = false): Verified {
   const all = rows.map((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : []));
+  // Another passage about the same thing may be the one that gives its full name.
+  const about = loose ? all.map((list) => new Set(list.flatMap((s) => tokens(s).filter((t, i) => i > 0 && named(t)).map((t) => t.key)))) : [];
+  const linked = loose ? rows.map((_, i) => all.flatMap((list, j) => (j !== i && [...about[j]].some((n) => about[i].has(n) && claim.toLowerCase().includes(n)) ? list : []))) : [];
   const matches: Match[] = rows.flatMap((row, index): Match[] => {
     if (!admissible(row)) return [];
     if (row.quote && !row.text.includes(row.quote)) return [];
@@ -223,6 +236,14 @@ function judge(claim: string, rows: Passage[]): Verified {
       const relation = relate(claim, quote);
       return relation ? [{ index, relation, quote }] : [];
     });
+    if (loose && !found.length && !row.inaccessible && !(row.expiresAt && Date.parse(row.expiresAt) <= Date.now())) {
+      for (const quote of statements) {
+        const relation = (DOUBTED.test(quote) && !DOUBTED.test(claim)) || (SAID.test(quote) && !SAID.test(claim) && !DOCUMENT.test(quote)) ? null : reworded(claim, quote, all[index].filter((s) => s !== quote), linked[index]);
+        if (relation) found.push({ index, relation, quote });
+      }
+      const joined = found.length || row.quote ? null : gathered(claim, statements, linked[index]);
+      if (joined && !joined.quotes.some((q) => DOUBTED.test(q) || SAID.test(q))) return joined.quotes.map((quote) => ({ index, relation: joined.relation, quote }));
+    }
     if (!found.length) return [];
     if (row.inaccessible) return [{ index, relation: "blocked" }];
     if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) return [{ index, relation: "expired" }];

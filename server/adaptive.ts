@@ -8,7 +8,7 @@ import { dense, fallback, likeness, linear, modelHealth, propose } from "./plann
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { refuseQuestion } from "./guard.js";
-import { admissible, passage, verify, type Passage } from "./verdict.js";
+import { admissible, passage, restated, verify, type Passage } from "./verdict.js";
 import { produckKey } from "./produck.js";
 import { research } from "./research.js";
 import { questionsIn, rankSupplied } from "./supplied.js";
@@ -201,6 +201,19 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const ranked = indices.map((i) => rows[i]);
   const verdicts = atoms.map((claim) => verify(claim, ranked));
   const reviews: { claimIndex: number; scores: number[] }[] = [];
+  // The page may say it in other words. The rules and the model have to agree, because each alone passes wrong claims.
+  if (neural && ranked.length && check) {
+    const texts = ranked.slice(0, 8).map((r) => r.text);
+    for (const [i, v] of verdicts.entries()) {
+      if (v.verdict !== "INSUFFICIENT_EVIDENCE") continue;
+      const other = restated(v.claim, ranked);
+      if (other.verdict !== "SUPPORTED") continue;
+      const scores = await optional("entailment", () => scorePairs("verify", v.claim, texts, signal, (n) => meter(pairHealth().verify.model, n)));
+      if (!scores) break;
+      level = 4;
+      if (Math.max(...scores) > 0.9) verdicts[i] = { ...other, reworded: true };
+    }
+  }
   if (neural && ranked.length && check) {
     for (const [i, v] of verdicts.entries()) {
       if (v.verdict === "SUPPORTED" || reviews.length === 2 || (complete && v.verdict === "INSUFFICIENT_EVIDENCE"))
