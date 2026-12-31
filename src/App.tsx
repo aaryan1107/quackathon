@@ -1,3 +1,4 @@
+import { Adaptive } from "./Adaptive";
 import { useEffect, useState } from "react";
 import { Memory } from "./Memory";
 import { PageTools } from "./PageTools";
@@ -10,6 +11,7 @@ interface Health {
   error?: string;
 }
 const VIEWS = [
+  ["integrated", "Integrated"], ["search", "Search"], ["verify", "Verify"], ["intelligence", "Intelligence"],
   ["research", "Research"],
   ["memory", "Memory"],
   ["pages", "Page tools"],
@@ -35,7 +37,7 @@ export default function App() {
     <div className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 sm:px-6">
         <h1 className="py-3 text-lg font-semibold tracking-tight">QuackLens</h1>
-        <nav aria-label="Views" className="flex gap-1">
+        <nav aria-label="Views" className="flex flex-wrap gap-1">
           {VIEWS.map(([id, label]) => (
             <a
               key={id}
@@ -59,7 +61,7 @@ export default function App() {
                 : `Produck unavailable: ${health.error ?? "unknown reason"}`}
         </p>
       </header>
-      {/* Both stay mounted so switching views does not lose a result. */}
+      {(view === "integrated" || view === "verify" || view === "search" || view === "intelligence") && <Adaptive key={view} mode={view} />}
       <main className="flex-1" hidden={view !== "research"}>
         <Research />
       </main>
