@@ -17,7 +17,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 | 31 Dec | Verify replies to agents: 281 to 87 tokens in a small example, by leaving out internal notes | PR 32 |
 | 31 Dec | Facts from public records are worded plainly, so claims about them can be checked | PR 31, PR 32 |
 | 31 Dec | Measured: connecting the MCP server costs an agent about 3,140 tokens, 1,202 of them for the `research` tool | PR 32 |
-| 31 Dec | Tuned Qwen3 adapter received from Aaryan. Its fingerprint matches. Not installed, tested or wired in here | [QWEN.md](bench/real/QWEN.md) |
+| 31 Dec | Tuned Qwen3 adapter received from Aaryan. Set up and working on Tirth's Mac, about 2 seconds a question with loading. Not wired into the app, and not scored against today's version | [QWEN.md](bench/real/QWEN.md) |
 | 31 Dec | Website: a duck dives through a sea of words as you scroll. Built by Opus, first version compared with one by Gemini Neon | PR 23, `site/` |
 | 31 Dec | Verify shows the closest sentences and notices sources that disagree. Review findings fixed | PR 27, PR 28 |
 | 31 Dec | 24 unseen questions written by Gemini: Search 6/6, Verify 0/6, Integrated 0/4 | [Report](bench/evaluation/reports/2026-12-31-unseen.md) |
