@@ -1,6 +1,7 @@
 // Orders the passages a caller supplied, and says which questions none of them answers.
 // It is the ranker Research uses, so both modes read a passage the same way.
-import { Pool } from "./evidence.js";
+import { closeness } from "./closest.js";
+import { hasRequestedValue, Pool } from "./evidence.js";
 import { fromUpload } from "./sources.js";
 import type { Passage } from "./verdict.js";
 
@@ -31,6 +32,16 @@ export function rankSupplied(questions: string[], rows: Passage[], meaning?: num
   return asked.map(({ id, text }): Answered => {
     const { candidates, near } = found.get(id)!;
     const best = rowsOf(candidates);
-    return { question: text, candidates: best, near: rowsOf(near).filter((i) => !best.includes(i)) };
+    const nearby = rowsOf(near).filter((i) => !best.includes(i));
+    if (!best.length) {
+      // A different wording may have the right value. Keep the gap and show the clue first.
+      const clues = rows.flatMap((row, i) => {
+        if (!docs[i] || !hasRequestedValue(text, row.text)) return [];
+        const overlap = closeness(text, row.text);
+        return overlap ? [{ i, overlap }] : [];
+      }).sort((a,b) => b.overlap - a.overlap);
+      if (clues.length) nearby.unshift(clues[0].i);
+    }
+    return { question: text, candidates: best, near: [...new Set(nearby)] };
   });
 }

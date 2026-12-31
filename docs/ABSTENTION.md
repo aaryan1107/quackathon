@@ -7,7 +7,7 @@ On the cached development set, QuackLens offered a candidate for 2 of 48 unanswe
 | Unanswerable questions left open | 43/48 | 46/48 |
 | Answerable questions with answer in candidate quote | 16/48 | 16/48 |
 | Answerable questions with answer in quote or surrounding text | 46/48 | 46/48 |
-| Mean returned tokens per question | 535 | 522 |
+| Mean returned tokens per question | 535 | 521–522 |
 | Mean article tokens per question | 4,852 | 4,852 |
 
 ## What changed
