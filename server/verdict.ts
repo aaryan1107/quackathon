@@ -36,7 +36,7 @@ const SAME: Record<string, string> = { establish: "found", cofound: "found", can
 
 const PAST: Record<string, string> = { written: "wrote", run: "ran", drawn: "drew", sung: "sang", given: "gave", taken: "took", chosen: "chose" };
 /** "X was founded by Y in 1998" and "Y founded X in 1998" say the same thing. */
-const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`);
+const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (?!\d|(?:the end|next|early|mid|late|noon|midnight|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b)(.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`);
 interface Token {
   key: string;
   raw: string;
@@ -61,6 +61,14 @@ function readings(list: Token[]): Token[][] {
   const turned = Array.from({ length: Math.min(8, list.length - 2) }, (_, i) => [...list.slice(i + 1), ...list.slice(0, i + 1)]);
   return [list, ...turned.map((t) => t.filter((x, i) => x.key !== "&" || (i > 0 && i < t.length - 1)))];
 }
+/** Somebody's view, a denial or a rumour. The page does not state it itself. */
+const DOUBTED =
+  /\b(myths?|rumou?r(s|ed)?|hoax|alleg(e|es|ed|edly|ation|ations)|believ(e|es|ed)|thinks?|thought|dream(s|ed|t)|imagin(e|es|ed)|pretend(s|ed)?|den(y|ies|ied)|disput(e|es|ed)|doubt(s|ed)?|supposed(ly)?|purported(ly)?|fictional|claim(s|ed) that|(critics?|opponents?|skeptics?|supporters?|some|many|others|people|defendants?|plaintiffs?) (claim|say|argue|insist|suggest)s?|argu(es|ed)|falsely)\b/i;
+const SAID = /\b(said|says|told|according to|insist(s|ed)|suggest(s|ed)|predict(s|ed)|hopes?)\b/i;
+/** "According to the handbook" names the source. "According to the defendant" names a person. */
+const DOCUMENT = /\baccording to (?:[\p{L}\d'’-]+ ){0,6}?(reports?|handbook|page|policy|policies|guide|manual|documentation|docs|website|site|notice|terms|release|records?|schedule|statute|law|contract|agreement|label|specification|spec|dataset|census|register|study|rules?|post)\b/iu;
+/** Left out with the end of a sentence, these take a limit with them: "and Tuesday during August", ", for members". */
+const TAIL_LIMIT = /^(during|for|until|till|through|throughout|in|except|with|without|within|to|among|while|after|before|if|when|unless|only)$/i;
 /** The sentence with one member of a list or one of two joined statements left out: "on Android and iOS" also says "on iOS". */
 function* parts(list: Token[]): Generator<Token[]> {
   yield list;
@@ -94,6 +102,12 @@ function otherValue(claim: Token[], said: Token[], text: string): boolean {
 type Relation = "support" | "partial" | "against";
 /** How one sentence bears on the claim. Null when the words do not settle it. */
 function relate(claim: string, sentence: string): Relation | null {
+  const found = compare(claim, sentence);
+  if (!found || found === "against") return found;
+  if (DOUBTED.test(sentence) && !DOUBTED.test(claim)) return null;
+  return SAID.test(sentence) && !SAID.test(claim) && !DOCUMENT.test(sentence) ? "partial" : found;
+}
+function compare(claim: string, sentence: string): Relation | null {
   const whole = align(claim, sentence);
   // "It is 30 metres deep and safe" when only the depth is stated.
   const first = claim.search(/\s+and\s+/i);
@@ -120,7 +134,11 @@ function align(claim: string, sentence: string): Relation | null {
   let against = false;
   for (const statement of statements)
     for (const part of parts(statement)) {
-      if (wanted.has(keys(part)) || (/^only$/i.test(part[0]?.raw ?? "") && wanted.has(keys(part.slice(1))))) return "support";
+      if (wanted.has(keys(part)) || (/^only$/i.test(part[0]?.raw ?? "") && wanted.has(keys(part.slice(1))))) {
+        // Something was cut from the end. If it held a limit, the claim is wider than the page.
+        const end = part.length ? statement.lastIndexOf(part[part.length - 1]) : -1;
+        return statement.slice(end + 1).some((t) => TAIL_LIMIT.test(t.raw)) ? "partial" : "support";
+      }
       against ||= !isNegated(claim) && !HEDGED.test(claim) && claims.some((c) => otherValue(c, part, sentence));
     }
   if (against) return "against";
@@ -180,11 +198,27 @@ export interface Verified {
 
 // Conservative textual alignment. A model may request review but cannot supply a missing citation.
 export function verify(claim: string, rows: Passage[]): Verified {
+  return { ...judge(claim.replace(/\s+/g, " ").trim().slice(0, 2000), rows), claim };
+}
+/** The whole sentences a quote was taken from. Half a sentence can say the opposite: "It is a myth that ...". */
+function quoted(row: Passage): string[] {
+  const all = statementsIn(row.text);
+  if (!row.quote) return all;
+  const quote = row.quote.replace(/\s+/g, " ").trim();
+  const bare = quote.replace(/[.!?]+$/, "");
+  const holds = (s: string) => {
+    const at = s.indexOf(bare);
+    // "$150" is not in "$1500".
+    return at >= 0 && !/[\p{L}\p{N}]/u.test(s[at - 1] ?? "") && !/[\p{L}\p{N}]/u.test(s[at + bare.length] ?? "");
+  };
+  return all.filter((s) => holds(s) || quote.includes(s));
+}
+function judge(claim: string, rows: Passage[]): Verified {
   const all = rows.map((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : []));
   const matches: Match[] = rows.flatMap((row, index): Match[] => {
     if (!admissible(row)) return [];
     if (row.quote && !row.text.includes(row.quote)) return [];
-    const statements = statementsIn(row.quote ?? row.text);
+    const statements = quoted(row);
     const found = statements.flatMap((quote) => {
       const relation = relate(claim, quote);
       return relation ? [{ index, relation, quote }] : [];
@@ -205,12 +239,14 @@ export function verify(claim: string, rows: Passage[]): Verified {
   if (matches.some((m) => m.relation === "support" || m.relation === "partial") && !matches.some((m) => m.relation === "against"))
     rows.forEach((row, index) => {
       if (row.inaccessible || !admissible(row) || matches.some((m) => m.index === index) || (row.expiresAt && Date.parse(row.expiresAt) <= Date.now())) return;
-      const quote = statementsIn(row.quote ?? row.text).find((s) => disputes(claim, s, all[index].filter((x) => x !== s)));
+      const quote = quoted(row).find((s) => disputes(claim, s, all[index].filter((x) => x !== s)));
       if (quote) matches.push({ index, relation: "against", quote });
     });
-  // "To qualify, the unit must be ..." may stand in another passage.
-  const terms = queryTerms(claim);
-  const rule = rows.flatMap((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : [])).find((s) => QUALIFIES.test(s) && terms.filter((t) => words(s).includes(t)).length >= Math.max(3, 0.4 * terms.length));
+  // "To qualify, the unit must be ..." may stand in another passage. It has to be about the same benefit, not only the same name.
+  const fresh = (row: Passage) => !row.expiresAt || Date.parse(row.expiresAt) > Date.now();
+  const names = new Set(tokens(claim).filter(named).map((t) => t.key));
+  const benefit = queryTerms(claim).filter((t) => !names.has(t));
+  const rule = all.flatMap((list, index) => (fresh(rows[index]) ? list : [])).find((s) => QUALIFIES.test(s) && benefit.filter((t) => words(s).includes(t)).length >= Math.max(2, 0.4 * benefit.length));
   if (rule) for (const m of matches) if (m.relation === "support" && m.quote !== rule) m.relation = "partial";
   const has = (kind: string) => matches.some((m) => m.relation === kind);
   const verdict =
@@ -233,7 +269,6 @@ export function verify(claim: string, rows: Passage[]): Verified {
   if (unread.length) return { claim, verdict: "INACCESSIBLE_EVIDENCE", matches: unread };
   // The words do not settle it, but a reader may. These are the closest sentences, not support.
   // The best of each passage comes first, so that two sources that disagree are both seen.
-  const fresh = (row: Passage) => !row.expiresAt || Date.parse(row.expiresAt) > Date.now();
   const ranked = all.map((list, index) => (fresh(rows[index]) ? list : []).map((quote) => ({ index, quote, score: closeness(claim, quote) })).filter((x) => x.score >= 0.3).sort((a, b) => b.score - a.score));
   const nearest = [...ranked.flatMap((l) => l.slice(0, 1)).sort((a, b) => b.score - a.score), ...ranked.flatMap((l) => l.slice(1)).sort((a, b) => b.score - a.score)]
     .slice(0, 2)

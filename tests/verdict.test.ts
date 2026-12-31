@@ -82,3 +82,30 @@ test("a source that could not be read is reported as that, and is never quoted",
   assert.equal(verdict, "INACCESSIBLE_EVIDENCE");
   assert.deepEqual(matches, [{ index: 0, relation: "blocked" }]);
 });
+
+// Words cut from a sentence can carry who said it, when it holds, or that it is false.
+for (const [statement, text, quote] of [
+  ["The witness lied.", "According to the defendant, the witness lied."],
+  ["The vaccine causes autism.", "Critics claim the drug is safe and the vaccine causes autism."],
+  ["The museum is open on Monday.", "The museum is open on Monday and Tuesday during August."],
+  ["Entry is free.", "Entry is free, for members."],
+  ["The bridge is safe.", "The mayor said the road is closed and the bridge is safe."],
+  ["Mina won the race.", "Leo dreamed that he sang, and Mina won the race."],
+  ["March published the report.", "The report was published by March."],
+  ["Sales were $150.", "Sales were $1500 in May.", "Sales were $150"],
+  ["The Earth is flat.", "It is a myth that the Earth is flat.", "the Earth is flat"],
+  ["Lockers are free.", "Lockers are free. That applies only to residents.", "Lockers are free."],
+])
+  test(`never SUPPORTED: ${statement} / ${text}`, () => assert.notEqual(verify(statement, [{ ...row(text), ...(quote ? { quote } : {}) }]).verdict, "SUPPORTED"));
+for (const [statement, text, quote] of [
+  ["The pass lasts 7 days.", "According to the 2026 handbook, the pass lasts 7 days."],
+  ["The pass lasts 7 days.", "Bring your card. The pass lasts 7 days. It costs $20.", "The pass lasts 7 days."],
+  ["The museum is open on Monday.", "The museum is open on Monday and Tuesday."],
+])
+  test(`still SUPPORTED: ${statement} / ${text}`, () => assert.equal(verify(statement, [{ ...row(text), ...(quote ? { quote } : {}) }]).verdict, "SUPPORTED"));
+test("a claim full of spaces is fast and comes back as it was sent", () => {
+  const started = performance.now();
+  const odd = "Pro" + " ".repeat(60_000) + "includes 20 exports.";
+  assert.equal(verify(odd, [row(claim)]).claim, odd);
+  assert.ok(performance.now() - started < 500);
+});

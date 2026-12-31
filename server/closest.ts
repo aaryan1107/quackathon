@@ -14,8 +14,8 @@ const ALIKE = [
   "approve|authorize|authorise", "photo|picture|image", "cover|insure", "large|big", "small|little", "quick|fast|rapid", "help|assist", "use|utilize|utilise", "repair|fix", "close|shut", "vehicle|car",
   "wage|salary|pay", "leave|depart", "cancel|cancellation", "deliver|delivery", "free|complimentary",
 ];
-const NUMBERS: Record<string, string> = Object.fromEntries("zero one two three four five six seven eight nine ten eleven twelve".split(" ").map((w, i) => [w, String(i)]));
-Object.assign(NUMBERS, { fifteen: "15", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", ninety: "90" });
+const NUMBERS: Record<string, string> = Object.fromEntries("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ").map((w, i) => [w, String(i)]));
+Object.assign(NUMBERS, { twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", seventy: "70", eighty: "80", ninety: "90" });
 /** Joining words. They carry no fact. */
 const LIGHT = new Set(
   ("a an the and or of to in on at by for from with as is are was were be been being it its this that these those they them their there here which who what when where while during into about than then so such do does did has have had " +

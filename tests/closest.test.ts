@@ -43,6 +43,22 @@ test("a rule for who qualifies can stand in another passage", () => {
   const { verdict } = judge("Elmdon Council gives homeowners a $900 grant for loft insulation.", "Elmdon Council gives homeowners a $900 grant for loft insulation.", "To qualify for the Elmdon Council loft insulation grant, the home must be over ten years old.");
   assert.equal(verdict, "PARTIALLY_SUPPORTED");
 });
+test("a rule about something else does not weaken the claim", () => {
+  const claim = "Acme Pro customers can download 20 reports per month.";
+  assert.equal(judge(claim, claim, "Only Acme Pro customers can access the beta.").verdict, "SUPPORTED");
+});
+test("an expired rule does not weaken fresh support", () => {
+  const claim = "Elmdon Council gives homeowners a $900 grant for loft insulation.";
+  const old = { text: "To qualify for the Elmdon Council loft insulation grant, the home must be over ten years old.", source: "old", expiresAt: "2020-01-01T00:00:00Z" };
+  assert.equal(verify(claim, [{ text: claim, source: "new" }, old]).verdict, "SUPPORTED");
+});
+test("a price per month and a price per year do not disagree", () => {
+  assert.equal(judge("Zephyr Gas costs $30 per month.", "Zephyr Gas costs $30 per month.", "Zephyr Gas costs $340 per year.").verdict, "SUPPORTED");
+  assert.equal(judge("Zephyr Gas costs $30 per month.", "Zephyr Gas costs $30 per month.", "Zephyr Gas costs $45 per month.").verdict, "CONFLICTING_EVIDENCE");
+});
+test("a figure written as a word is compared too", () => {
+  assert.equal(judge("The city pass lasts thirteen days.", "The city pass lasts thirteen days.", "The city pass is valid and lasts for 15 days.").verdict, "CONFLICTING_EVIDENCE");
+});
 test("long hostile text stays fast", () => {
   const started = performance.now();
   judge("Acme Pro costs $5 and Acme Max costs $9 for every team of 10 people in 2026.", "Acme Pro and Acme Max cost $5 and $9, ".repeat(100), "a ".repeat(2000), "To qualify ".repeat(300), "$5 ".repeat(1300));
