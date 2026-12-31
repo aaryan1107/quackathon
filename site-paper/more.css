@@ -1,0 +1,27 @@
+/* The claim slips, and the two sections added to the long sheet. */
+.claims{padding:clamp(72px,11vw,180px) var(--edge) 0}
+.claims-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px clamp(24px,5vw,96px);align-items:end}
+.claims-head p,.careful{color:var(--on-mat-soft);max-width:36em}
+.verdicts{list-style:none;margin:clamp(32px,5vw,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,1.8vw,32px);align-items:start}
+.verdicts li{background:var(--paper);color:var(--ink);padding:clamp(18px,1.7vw,30px) clamp(16px,1.6vw,28px) 26px;box-shadow:6px 6px 0 var(--mat-dark);position:relative}
+.verdicts li:nth-child(1){transform:rotate(-1.1deg)}
+.verdicts li:nth-child(2){transform:translateY(26px) rotate(.8deg)}
+.verdicts li:nth-child(3){transform:translateY(-8px) rotate(-.5deg)}
+.verdicts li:nth-child(4){transform:translateY(20px) rotate(1.3deg)}
+.claim{font-weight:600;font-size:clamp(1.125rem,1.35vw,1.5rem);line-height:1.25;letter-spacing:-.01em}
+.says{margin-top:20px;padding-top:12px;border-top:1px dashed #9aa8a5;font-size:.9375rem;color:var(--soft)}
+.line{margin-top:8px;font:400 1.0625rem/1.5 var(--serif)}
+.line.none{color:var(--soft)}
+.verdicts .stamp{margin:24px 0 0 2px;font-size:clamp(1rem,1.2vw,1.3rem);white-space:normal;transform:rotate(-5deg);transform-origin:left center}
+.verdicts li:nth-child(even) .stamp{transform:rotate(3deg)}
+.js .verdicts .stamp.wait{opacity:0}
+.careful{margin-top:clamp(48px,5vw,80px)}
+.more dl{margin:0;display:grid;gap:26px}
+.more dl div{border-top:1px solid var(--line);padding-top:18px}
+.more dt{font-weight:600;font-size:clamp(1.25rem,1.6vw,1.75rem);letter-spacing:-.01em;line-height:1.2}
+.more dd{margin:6px 0 0;color:var(--soft);max-width:38em}
+.figures{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(30px,4vw,64px) clamp(24px,4vw,72px)}
+.figures b{display:block;font-weight:600;font-size:clamp(2.25rem,4.4vw,5rem);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.figures span{display:block;margin-top:12px;color:var(--soft);max-width:24em}
+@media(max-width:1000px){.verdicts{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:44px}}
+@media(max-width:700px){.claims-head,.verdicts,.figures{grid-template-columns:minmax(0,1fr)}.verdicts{row-gap:24px}.verdicts li:nth-child(n){transform:none}.verdicts{margin-right:8px}}

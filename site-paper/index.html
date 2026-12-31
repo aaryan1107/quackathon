@@ -10,6 +10,7 @@
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="torn.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="more.css">
 <script>document.documentElement.className = 'js';</script>
 <script src="lens.js" defer></script>
 <script src="script.js" defer></script>
@@ -157,6 +158,20 @@
   </div>
 </section>
 
+<section class="claims" id="claims" aria-labelledby="h-claims">
+  <div class="claims-head">
+    <h2 id="h-claims">It also checks what an agent wrote.</h2>
+    <p>Send a claim and the page. Each one comes back with a verdict and the sentence behind it. These are real verdicts on the same made-up page.</p>
+  </div>
+  <ul class="verdicts">
+    <li><p class="claim">Every plan starts with a 14 day trial.</p><p class="says">The page says</p><p class="line"><mark>Every plan starts with a 14 day trial.</mark></p><strong class="stamp">Supported</strong></li>
+    <li><p class="claim">The Team plan includes CSV export.</p><p class="says">The page says</p><p class="line"><mark>The Team plan includes CSV export for reports created in the last 12 months.</mark></p><strong class="stamp">Partly supported</strong></li>
+    <li><p class="claim">Every plan starts with a 30 day trial.</p><p class="says">The page says</p><p class="line"><mark>Every plan starts with a 14 day trial.</mark></p><strong class="stamp">Contradicted</strong></li>
+    <li><p class="claim">A seat costs $12 per month.</p><p class="says">The page says</p><p class="line none">Nothing about the price.</p><strong class="stamp">Not enough evidence</strong></li>
+  </ul>
+  <p class="careful">The check is strict. When a page says the same thing in other words, it often answers “not enough evidence” and shows the closest sentences to read.</p>
+</section>
+
 <!-- DEMO VIDEO GOES HERE: put the video embed between this line and the results section. Leave nothing visible until there is a video. -->
 
 <section class="result" id="result" aria-labelledby="h-result">
@@ -202,6 +217,26 @@
     </div>
   </section>
 
+  <section class="more" aria-labelledby="h-more">
+    <h2 id="h-more">What else it does</h2>
+    <dl>
+      <div><dt>Remembers</dt><dd>A lasting answer is kept with its quote and link. The same question later needs no new search.</dd></div>
+      <div><dt>Takes in other tools’ findings</dt><dd>It reads each link again first, and keeps a fact only if the sentence is really on that page.</dd></div>
+      <div><dt>Says when a page was not the page</dt><dd>Bot checks, cookie walls, paywalls and cut-off pages are named and not read as answers.</dd></div>
+      <div><dt>Reads captions with their times</dt><dd>A quote from a captioned video comes with the moment it was said.</dd></div>
+    </dl>
+  </section>
+
+  <section class="checked" aria-labelledby="h-checked">
+    <h2 id="h-checked">How we checked it</h2>
+    <ul class="figures">
+      <li><b>0 of 160</b><span>false or unproven claims were marked as supported. Gemini wrote them, and some were used while fixing the checker.</span></li>
+      <li><b>9 of 9</b><span>provider failures were handled, such as a used-up quota or an outage. The providers were simulated.</span></li>
+      <li><b>289</b><span>automatic tests pass on the final code.</span></li>
+      <li><b>2,882</b><span>tokens is what connecting QuackLens costs an agent before its first question. One long page can earn that back.</span></li>
+    </ul>
+  </section>
+
   <section class="not" aria-labelledby="h-not">
     <h2 id="h-not">What it does not do</h2>
     <ul>
@@ -239,5 +274,6 @@ npm run dev</code></pre>
   </ul>
   <p>QuackLens is an entry in the Produck Quackathon by Aaryan and Tirth.</p>
 </footer>
+<script src="more.js"></script>
 </body>
 </html>
