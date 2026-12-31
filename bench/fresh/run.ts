@@ -13,6 +13,9 @@ import { countTokens } from "../../server/slices.js";
 const args = process.argv.slice(2);
 const flag = (name: string, other: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : other);
 const label = args[0];
+// An option that is not understood must stop the run. Otherwise it scores another version under this label.
+const known = ["--server", "--set", "--only", "--parallel", "--env", "--neural"];
+for (const [i, a] of args.entries()) if (i && !known.includes(a) && !known.slice(0, 5).includes(args[i - 1])) throw new Error(`Unknown option: ${a}`);
 const cwd = resolve(flag("--server", "."));
 const neural = args.includes("--neural");
 const only = flag("--only", "");
