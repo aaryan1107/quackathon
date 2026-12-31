@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
 import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, research, saveFindings } from "./research.js";
+import { receive, received } from "./receive.js";
 import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
@@ -57,11 +58,22 @@ export function createApp() {
       }
     });
 
+  // Other web tools' results, from hooks/quacklens-receive.mjs. The caller never waits for the check.
+  app.post("/api/research/receive", (req, res) => {
+    if (req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ error: "Local use only" });
+    try {
+      receive(req.body);
+      res.status(202).json({ received: true });
+    } catch (err) {
+      res.status((err as { status?: number }).status ?? 500).json({ error: "Not accepted" });
+    }
+  });
+
   app.get("/api/health", async (_req, res) => {
     const liveCalls = { used: liveCallCount(), limit: liveCallLimit() };
-    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay", liveCalls });
+    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay", liveCalls, received: received() });
     const health = await checkProduckHealth();
-    res.status(health.ok ? 200 : 500).json({ ...health, liveCalls });
+    res.status(health.ok ? 200 : 500).json({ ...health, liveCalls, received: received() });
   });
 
   app.post("/api/find", async (req, res) => {

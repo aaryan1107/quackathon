@@ -245,7 +245,16 @@ const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 export function sentencesOf(text: string): string[] {
   const groups: string[][] = [];
   let previous = ""; // only the last piece is looked at, so long runs of initials stay quick
-  for (const { segment } of segmenter.segment(text)) {
+  for (const { segment: found } of segmenter.segment(text)) {
+    let segment = found;
+    // "topped out.[112] The tower": the footnote mark belongs to the sentence before it.
+    const mark = previous.endsWith("[") ? segment.match(/^[\w ]{1,12}\](?:\[[\w ]{1,12}\])*\s*/)?.[0] : undefined;
+    if (mark) {
+      groups.at(-1)!.push(mark);
+      segment = segment.slice(mark.length);
+      previous = mark;
+      if (!segment) continue;
+    }
     if (groups.length && /(\b(Dr|Mr|Mrs|Ms|Prof|St|vs?|approx|No|Fig|Inc|Ltd|Jr|Sr|e\.g|i\.e)|(^|[\s(])\p{Lu})\.\s*$/u.test(previous.slice(-12))) groups.at(-1)!.push(segment);
     else groups.push([segment]);
     previous = segment;

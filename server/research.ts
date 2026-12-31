@@ -1205,7 +1205,7 @@ export async function saveFindings(request: unknown) {
     const held: Array<{ i: number; doc: number; units: Unit[]; qualifiers: Unit[] }> = [];
     for (const f of good.filter((g) => g.question === question)) {
       const doc = pages.get(f.url)!;
-      const quoted = plain(f.quote);
+      const quoted = plain(f.quote).replace(/[\s.…!?"']+$/, ""); // a copy may stop before the sentence does
       if (typeof doc === "string") out[f.i].reason = doc;
       else if (!state.docs[doc]!.slices.some((s) => !s.chrome && plain(s.text).includes(quoted))) out[f.i].reason = "quote_not_found";
       else {
