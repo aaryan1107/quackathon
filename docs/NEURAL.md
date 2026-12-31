@@ -1,0 +1,49 @@
+# Local pair scoring
+
+The optional worker accepts one query or claim and up to eight short passages. It returns one score per passage and a non-padding token count. Ranking scores indicate relevance. Verification scores indicate model support for a claim given one passage. A low score alone cannot distinguish contradiction, missing context and irrelevant evidence. Scores grant no permissions and supply no training labels.
+
+## Setup
+
+Run at the repository root on the M5 with Python 3.12, uv, curl and Node 24.
+
+```sh
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python torch==2.9.1 transformers==4.57.6 sentencepiece==0.2.1
+.venv/bin/python scripts/neural-install.py compact
+node --import tsx scripts/neural-bench.ts
+```
+
+For the larger candidates run the following separately. The environment variable also selects the profile for the server process.
+
+```sh
+.venv/bin/python scripts/neural-install.py full
+QUACK_PAIR_MODELS=full node --import tsx scripts/neural-bench.ts
+```
+
+The installer pins upstream revisions and checks downloaded weights against SHA-256 in [the registry](../scripts/neural-models.json). Rerun it to resume interrupted transfers. The ignored local model cache and virtual environment must be writable only by trusted operators. Health reports file presence. Run the smoke benchmark to check actual inference.
+
+| Profile | Task | Upstream model card | License | Weights |
+|---|---|---|---|---:|
+| compact | Rank | [MS MARCO MiniLM-L6](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) | Apache-2.0 | 91 MB |
+| compact | Verify | [NLI MiniLM2-L6](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768) | Apache-2.0 | 328 MB |
+| full | Rank | [Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) | Apache-2.0 | 1.19 GB |
+| full | Verify | [MiniCheck-Flan-T5-Large](https://huggingface.co/lytang/MiniCheck-Flan-T5-Large) | MIT | 3.13 GB |
+
+The compact English models reduce download size by about 90%. Their generic NLI and passage ranking objectives require separate evaluation on real claims, exceptions and multilingual queries. No quality advantage is assumed. The larger pair follows the Qwen model card and [MiniCheck reference scoring](https://github.com/Liyan06/MiniCheck/blob/main/minicheck/inference.py). Full verification uses the pinned PyTorch checkpoint with weights-only loading. Other profiles use safetensors.
+
+## Runtime
+
+Node sends JSON over private pipes to one local Transformers worker per server process. Inference uses local files only. Switching tasks or profiles replaces the worker. Ten idle seconds release it. The compact profile uses four CPU threads. Full prefers Apple Metal via PyTorch MPS when available. This keeps both model architectures in one runtime with access to class logits. Worker startup, model loading and scoring share the caller deadline with an additional 30 second ceiling. Busy, missing, cancelled, over-limit or malformed results fail explicitly so the caller can use deterministic checks.
+
+Maximum query length is 1,024 UTF-16 code units and each passage is capped at 4,096. The worker rejects complete pairs above 512 tokens for compact and 1,024 for full. It does not silently drop a trailing claim or exception. Model token counts include framing and the MiniCheck decoder start token. They exclude padding. These are local input counts with zero paid API calls.
+
+## Measured smoke check
+
+On the M5 with 24 GiB, Python 3.12 and Node 24, the first local run of `scripts/neural-bench.ts` produced the following results. The script uses two synthetic development examples. Each cold measurement starts a fresh worker. Warm runs reuse that worker and repeat its input once.
+
+| Compact task | Cold ms | Warm ms | Tokens per run | Scores in input order |
+|---|---:|---:|---:|---|
+| Rank two passages | 6,227 | 4 | 36 | 0.99992, 0.000015 |
+| Check three premises | 1,727 | 10 | 47 | 0.98749, 0.000394, 0.000334 |
+
+The positive passage scored highest in each case. Both the contradictory and unrelated premise scored near zero, which illustrates why low entailment alone cannot identify a contradiction. These two samples do not establish calibration, answer accuracy or comparative quality. The Qwen reranker and MiniCheck paths remain unmeasured. Their transfers were interrupted to prioritize runnable compact models on the available connection.

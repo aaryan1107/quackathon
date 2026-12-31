@@ -1,3 +1,4 @@
+import { adaptive, modes, readiness } from "./adaptive.js";
 import express from "express";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -20,6 +21,18 @@ export function createApp() {
     if (req.method === "POST" && !req.is("application/json"))
       return res.status(415).json({ error: "JSON required" });
     next();
+  });
+  app.use("/api/adaptive", (req, res, next) => {
+    if (req.get("sec-fetch-site") === "cross-site") return res.status(403).json({error:"Local use only"});
+    next();
+  });
+  app.get("/api/adaptive/status", async (_req,res) => {res.json(await readiness());});
+  for (const mode of modes) app.post("/api/adaptive/"+mode, express.json({limit:"64kb"}), async (req,res)=>{
+    try {res.json(await adaptive(mode,req.body));}
+    catch(err){
+      const status=(err as {status?:number}).status;
+      res.status(status??500).json({error:status?(err as Error).message:"Adaptive research failed"});
+    }
   });
   app.use("/api/research", express.json({ limit: "5mb" }));
   app.use(express.json({ limit: "1mb" }));

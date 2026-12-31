@@ -22,12 +22,20 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
       }),
     );
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["check_answer", "find", "inspect", "memory", "open", "open_evidence", "research"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["check_answer", "find", "inspect", "memory", "open", "open_evidence", "quacklens_integrated", "quacklens_intelligence", "quacklens_search", "quacklens_verify", "research"]);
     assert(!JSON.stringify(tools).includes('"project"'));
     const call = async (name: string, args: Record<string, unknown>) => {
       const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
       return { isError: r.isError, data: JSON.parse(r.content[0].text) };
     };
+    for (const mode of ["integrated","intelligence","search","verify"]) {
+      const result = await call("quacklens_"+mode, {
+        query:"What does Pro include?",claims:["Pro includes exports."],
+        evidence:[{source:"sample",text:"Pro includes exports only if prepaid."}],
+      });
+      assert.equal(result.data.trace.calls,0);
+      if (["integrated","verify"].includes(mode)) assert.equal(result.data.verdicts[0].verdict,"PARTIALLY_SUPPORTED");
+    }
     const map = await call("research", {
       query: "Can Free export?",
       inputs: [{ kind: "markdown", url: "https://example.org/plans", content: "# Plans\n\nThe free plan does not include exports." }],
