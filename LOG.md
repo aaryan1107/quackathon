@@ -4,14 +4,20 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** Aaryan's side is finishing the engine. Tirth is checking answer keys. A website is ready and needs a host.
-- **Next:** freeze the code, record the video, submit before 1 January 2027, 8 PM.
-- **Blocked:** nothing.
+- **Doing:** nothing is being changed in the engine. Aaryan's full comparison was planned for 8:24 PM on 31 December, with no engine merges while it runs.
+- **Next:** Tirth records the video. One of the two websites is chosen later. After the comparison, rerun the demo and the private questions, then cut the cost of connecting QuackLens. Submit before 1 January 2027, 8 PM.
+- **Blocked:** Aaryan has no Claude usage left for now.
 
 ## Done
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Second website, the paper trail: an article and the answer drawn as paper at one scale | PR 33, draft |
+| 31 Dec | Six answer keys checked by Grok 4.7 and Gemini Neon without seeing them, and read by Claude. All match. No person has checked them | `bench/evaluation/fixtures/` |
+| 31 Dec | Verify replies to agents: 281 to 87 tokens in a small example, by leaving out internal notes | PR 32 |
+| 31 Dec | Facts from public records are worded plainly, so claims about them can be checked | PR 31, PR 32 |
+| 31 Dec | Measured: connecting the MCP server costs an agent about 3,140 tokens, 1,202 of them for the `research` tool | PR 32 |
+| 31 Dec | Tuned Qwen3 adapter received from Aaryan. Its fingerprint matches. Not installed, tested or wired in here | [QWEN.md](bench/real/QWEN.md) |
 | 31 Dec | Website: a duck dives through a sea of words as you scroll. Built by Opus, first version compared with one by Gemini Neon | PR 23, `site/` |
 | 31 Dec | Verify shows the closest sentences and notices sources that disagree. Review findings fixed | PR 27, PR 28 |
 | 31 Dec | 24 unseen questions written by Gemini: Search 6/6, Verify 0/6, Integrated 0/4 | [Report](bench/evaluation/reports/2026-12-31-unseen.md) |
