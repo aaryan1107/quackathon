@@ -209,7 +209,7 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
         if (!needs.every((n) => names.has(n))) continue;
         work += elements * (1 + (selector.match(/[\s>+~]+|[.#[]/g)?.length ?? 0));
         // Each element looks back along all its siblings.
-        if (/[+~]/.test(selector.replace(/\[[^\]]*\]/g, ""))) work += elements ** 2 / 40;
+        if (/[+~]/.test(selector.replace(/\[[^\]]*\]/g, ""))) work += elements ** 2;
         if (work > MAX_STYLE_WORK) return null;
         try {
           $(selector).each((__, el) => apply(el, rule.decls));
