@@ -24,6 +24,8 @@ const YEAR = /^(1[5-9]|20)\d\d$/;
 export const isNumber = (text: string) => NUMBER.test(text.trim());
 /** More words than any page holds. */
 const MAX_WORDS = 20_000;
+/** A hostile page can have every line tried against the next 300. Past this many cells, the rest stays as text. */
+const MAX_TRIED = 5_000_000;
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /** A Markdown table. Bars inside a cell are escaped so that they cannot add a column. */
@@ -33,53 +35,140 @@ export function markdown(rows: string[][]): string {
   return [line(rows[0]), line(Array(width).fill("---")), ...rows.slice(1).map(line)].join("\n");
 }
 
-function lines(labels: Label[], by: "x" | "y" | "left" | "right", tolerance: number): Label[][] {
+/** Labels lined up on one edge. A chain lets each join its neighbour, so a ragged line stays whole. */
+function lines(labels: Label[], by: "x" | "y" | "left" | "right", tolerance: number, chain = false): Label[][] {
   const out: Label[][] = [];
   const at = (l: Label) => l[by] ?? l.x;
   for (const label of [...labels].sort((a, b) => at(a) - at(b))) {
     const last = out.at(-1);
-    if (last && Math.abs(at(last[0]) - at(label)) <= tolerance) last.push(label);
+    if (last && Math.abs(at(last.at(chain ? -1 : 0)!) - at(label)) <= tolerance) last.push(label);
     else out.push([label]);
   }
   return out;
 }
 
-const amount = (text: string) => Number.parseFloat(text.replace(/[−-]\s*(?=[$€£¥₹\d.])/, "-").replace(/[^\d.-]/g, ""));
+const UNITS: Record<string, number> = { ms: 1e-3, k: 1e3, m: 1e6, mn: 1e6, b: 1e9, bn: 1e9, tn: 1e12 };
+const amount = (text: string) =>
+  Number.parseFloat(text.replace(/[−-]\s*(?=[$€£¥₹\d.])/, "-").replace(/[^\d.-]/g, "")) * (UNITS[text.trim().match(/[a-z]*$/i)![0].toLowerCase()] ?? 1);
+/** A number a scale that grows by a factor would print: 1, 2, 3 or 5 times a power of ten, or a power of two such as 16 or 4M. */
+const round = (v: number) =>
+  v > 0 && ([1, 2, 3, 5].includes(Number((v / 10 ** Math.floor(Math.log10(v))).toPrecision(6))) || [v, v / 1000 ** Math.floor(Math.log10(v) / 3)].some((n) => Number.isInteger(Math.log2(n))));
 /** Numbers rising in even steps along one line look like the scale of an axis. */
 function isScale(values: Label[], along: "x" | "y"): boolean {
   const n = [...values].sort((a, b) => a[along] - b[along]).map((v) => amount(v.text));
   return n.length >= 3 && n[1] !== n[0] && n.every((v, i) => !i || Math.abs(v - n[i - 1] - (n[1] - n[0])) <= Math.abs(n[1] - n[0]) * 0.02);
 }
 
+/** Ticks count in round steps. Three values that only happen to be in step, such as 50, 61 and 72, do not. */
+function counted(values: number[]): boolean {
+  const [low, mid, high] = [...values].sort((a, b) => a - b);
+  const [step, other] = [mid - low, high - mid].sort((a, b) => a - b);
+  const lead = Number((step / 10 ** Math.floor(Math.log10(step))).toPrecision(6));
+  return [1, 1.2, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8].includes(lead) && Math.abs(other / step - Math.round(other / step)) < 1e-6;
+}
+
+/** Whether three of these numbers are placed in step with their values, plainly or by powers. */
+function inStep(line: Label[], along: "x" | "y", tolerance: number): boolean {
+  const points = line.map((l) => ({ at: l[along], value: amount(l.text) }));
+  const powers = points.filter((p) => round(p.value)).map((p) => ({ at: p.at, value: Math.log10(p.value) }));
+  return [points, powers].some((set, byPowers) =>
+    set.some((a) => {
+      // Seen from one tick, the others of the same scale all give the same distance for each step in value.
+      const slopes = set
+        .filter((b) => b.value !== a.value && Math.abs(b.at - a.at) > tolerance)
+        .map((b) => ({ b, slope: (b.at - a.at) / (b.value - a.value) }))
+        .sort((p, q) => p.slope - q.slope);
+      return slopes.some(({ b, slope }, i) => {
+        const next = slopes[i + 1]?.b;
+        if (!next || Math.abs(next.at - b.at) <= tolerance) return false;
+        if (Math.abs(a.at + slope * (next.value - a.value) - next.at) > Math.max(1, Math.abs(next.at - a.at) * 0.03)) return false;
+        return Boolean(byPowers) || counted([a.value, b.value, next.value]);
+      });
+    }),
+  );
+}
+
+/** The numbers printed along an axis: every number on a line that holds a scale, so a misread tick goes with it. */
+function ticks(labels: Label[], tolerance: number): Set<Label> {
+  const numbers = labels.filter((l) => isNumber(l.text));
+  const out = new Set<Label>();
+  for (const across of ["x", "left", "right", "y"] as const) {
+    const along = across === "y" ? "x" : "y";
+    // Labels of one axis share an edge closely, which values on bars of nearly equal height do not.
+    for (const line of lines(numbers, across, tolerance / 2, true)) if (inStep(line, along, tolerance)) for (const l of line) out.add(l);
+  }
+  return out;
+}
+
+/**
+ * Whether the values stand where bars of those sizes would put them: a taller bar carries its value higher and a
+ * longer one further right. The labels of a pie go round a circle and keep no such order. Values are in the order
+ * of their names.
+ */
+function measured(values: Label[], upright: boolean, tolerance: number): boolean {
+  const amounts = values.map((v) => amount(v.text));
+  const largest = Math.max(...amounts.map(Math.abs));
+  // Which of two values stands further along the bars: 1, -1, or 0 for neither.
+  const further = (a: Label, b: Label) => {
+    const gaps = upright ? [b.y - a.y] : [(a.left ?? a.x) - (b.left ?? b.x), (a.right ?? a.x) - (b.right ?? b.x)];
+    return gaps.every((g) => g > tolerance) ? 1 : gaps.every((g) => g < -tolerance) ? -1 : 0;
+  };
+  const level = values.every((a) => values.every((b) => !further(a, b)));
+  // Lying values may stand in a column. A level row that only rises or only falls reads like an axis.
+  if (level) return !upright || ![1, -1].some((way) => amounts.every((n, i) => !i || (n - amounts[i - 1]) * way > 0));
+  return values.every((a, i) =>
+    values.every((b, j) => {
+      const order = further(a, b);
+      return order ? (amounts[i] - amounts[j]) * order >= 0 : Math.abs(amounts[i] - amounts[j]) <= largest * 0.1;
+    }),
+  );
+}
+
+/** A chart counts its bars in one unit. A total in the middle of a donut often does not share it. */
+const mixed = (values: Label[]) => new Set(values.map((v) => v.text.match(/[%‰$€£¥₹]/)?.[0])).size > 1;
+/** A pie prints its shares, which make up the whole. */
+const wholePie = (values: Label[]) => values.every((v) => v.text.trim().endsWith("%")) && Math.abs(values.reduce((n, v) => n + amount(v.text), 0) - 100) <= 2;
+
 /**
  * The name under (or to the left of) each bar with the value printed on it. Null unless every name has exactly
  * one value: with two series, or an axis and no printed values, position alone does not say which is which.
+ * A number on the scale of an axis is never a value. Two names prove too little, and the categories of a bar
+ * chart are evenly spaced where the entries of a legend seldom are.
  */
 export function pairValues(labels: Label[], tolerance = 3): Array<[string, string]> | null {
   if (labels.length > 400) return null;
   const short = labels.filter((l) => !isNumber(l.text) && l.text.length <= 24 && l.text.split(" ").length <= 3);
+  const scale = ticks(labels, tolerance);
   let best: { names: Label[]; values: Label[] } | null = null;
   for (const [along, across] of [["x", "y"], ["y", "x"], ["y", "right"], ["y", "left"]] as const) {
     for (const names of lines(labels, across, tolerance)) {
       const words = names.filter((l) => !isNumber(l.text)).length;
       const years = names.every((l) => YEAR.test(l.text.trim()));
-      if (names.length <= (best?.names.length ?? 1) || (words !== names.length && !years)) continue;
+      if (names.length <= (best?.names.length ?? 2) || (words !== names.length && !years)) continue;
+      // A name left on the same line means only part of the chart would be read.
+      const edges = across === "y" ? (["y"] as const) : (["x", "left", "right"] as const);
+      const apart = (a: Label, b: Label, k: (typeof edges)[number]) => Math.abs((a[k] ?? a.x) - (b[k] ?? b.x));
+      if (edges.some((k) => short.some((l) => !names.includes(l) && names.every((n) => apart(n, l, k) <= tolerance)))) continue;
       const row = [...names].sort((a, b) => a[along] - b[along]);
       const at = row.map((l) => l[along]);
-      const reach = Math.min(...at.slice(1).map((v, i) => v - at[i])) * 0.3;
-      if (!(reach > 0)) continue;
+      const gaps = at.slice(1).map((v, i) => v - at[i]);
+      const spacing = Math.min(...gaps);
+      if (!(spacing > 0 && spacing >= Math.max(...gaps) * 0.9)) continue;
+      const reach = spacing * 0.3;
       // The scale of an axis is printed beside the bars. A number between them has to belong to one.
       const others = labels.filter((l) => !names.includes(l) && isNumber(l.text));
       const inside = others.filter((l) => l[along] >= at[0] - reach && l[along] <= at.at(-1)! + reach);
       const found = row.map((n) => inside.filter((v) => Math.abs(v[along] - n[along]) <= reach));
-      if (inside.length !== names.length || found.some((f) => f.length !== 1)) continue;
+      // A value stands almost exactly over or beside its name.
+      if (inside.length !== names.length || found.some((f, i) => f.length !== 1 || Math.abs(f[0][along] - row[i][along]) > spacing * 0.12)) continue;
       const values = found.map((f) => f[0]);
+      if (values.some((v) => scale.has(v)) || mixed(values) || wholePie(values) || !measured(values, along === "x", tolerance)) continue;
       // Names stand under upright bars and to the left of lying ones. A legend above or beside the chart does not.
       if (!values.every((v, i) => (along === "x" ? v.y < row[i].y : v.x > row[i].x))) continue;
       // Years are the names of an axis, hardly ever the values.
       if (values.every((v) => YEAR.test(v.text.trim()))) continue;
       // A legend can stand level with the scale of an axis, which would give every entry a false value.
-      const level = (["x", "left", "right", "y"] as const).filter((k) => (k === "y") === (across === "y")).some((k) => {
+      const level = edges.some((k) => {
         const line = (l: Label) => l[k] ?? l.x;
         if (!values.every((v) => Math.abs(line(v) - line(values[0])) <= tolerance)) return false;
         return isScale(values, along) || others.some((o) => !values.includes(o) && Math.abs(line(o) - line(values[0])) <= tolerance);
@@ -147,6 +236,30 @@ function grid(run: Cell[][]): string[][] | null {
   return out;
 }
 
+/** Answers and marks that fill cells and hardly ever name a column. */
+const MARK = /^(yes|no|none|n\/a|not included|[✓✔✅✗✘❌×•●–—-])$/i;
+const shape = (text: string) => text.toLowerCase().replace(/\d[\d.,]*/g, "9");
+
+/**
+ * Whether the first row reads as column names. A table without a header row must not give up its first row
+ * of data for them, so a "name" that looks like one more value in its column turns the table down.
+ */
+function named([head, ...body]: string[][]): boolean {
+  return head.every((name, c) => {
+    if (!c) return true;
+    // A number names no column, unless it is a year. An address never does.
+    if (isNumber(name)) return YEAR.test(name);
+    if (/@[\w-]+\.\w|:\/\//.test(name)) return false;
+    const below = body.map((r) => r[c]).filter(Boolean);
+    // A value that comes round again is data. Only a plan called Free, in a line of prices, repeats as a name.
+    const again = body.filter((r) => r[c].toLowerCase() === name.toLowerCase());
+    if (again.length && !(/^free$/i.test(name) && again.every((r) => r.some((v) => /[$€£¥₹]\s?\d/.test(v))))) return false;
+    if (MARK.test(name) && below.some((v) => MARK.test(v))) return false;
+    // "5 GB" above "50 GB" and "500 GB" is another amount.
+    return !(/\d/.test(name) && below.every((v) => shape(v) === shape(name)));
+  });
+}
+
 /** A table has short cells and a name for every column. Two columns of prose have neither. */
 function isTable(rows: string[][] | null): rows is string[][] {
   if (!rows || rows.length < 3) return false;
@@ -154,8 +267,7 @@ function isTable(rows: string[][] | null): rows is string[][] {
   const words = filled.map((c) => c.split(/\s+/).length);
   return (
     rows[0].filter(Boolean).length >= rows[0].length - 1 &&
-    // A number names no column, unless it is a year. Without names, the rows may be a chart or a list.
-    rows[0].slice(1).every((c) => c && (!isNumber(c) || YEAR.test(c))) &&
+    rows[0].slice(1).every(Boolean) &&
     rows.slice(1).every((r) => r[0]) &&
     filled.length >= rows.flat().length * 0.7 &&
     words.reduce((a, b) => a + b, 0) / words.length <= 4 &&
@@ -163,22 +275,33 @@ function isTable(rows: string[][] | null): rows is string[][] {
   );
 }
 
+/** Words with text and a box that can be measured. */
+const placed = (words: Word[]) => words.filter((w) => w.text.trim() && w.box.length === 4 && w.box.every(Number.isFinite));
+
 /** Every table on the page with the area it covers. A title above a table is one cell, so it never starts one. */
 export function tables(words: Word[]): Table[] {
-  const usable = words.filter((w) => w.text.trim() && w.box.length === 4 && w.box.every(Number.isFinite));
+  const usable = placed(words);
   if (usable.length > MAX_WORDS) return [];
   // A border read as a tall letter would stretch the table over the text around it.
   const tall = median(usable.map((w) => w.box[3] - w.box[1])) * 2.5;
   const rows = rowsOf(usable.filter((w) => w.box[3] - w.box[1] <= tall));
   const out: Table[] = [];
+  let tried = 0;
   for (let i = 0; i < rows.length; i++) {
     let end = i;
     while (end < rows.length && end - i < 300 && rows[end].length >= 2) end++;
     // The longest run that lines up, so a footnote under the table does not spoil it.
     for (let stop = end; stop - i >= 3 && end - stop < 12; stop--) {
-      const found = grid(rows.slice(i, stop));
+      const run = rows.slice(i, stop);
+      if ((tried += run.reduce((n, r) => n + r.length, 0)) > MAX_TRIED) return out;
+      const found = grid(run);
       if (!isTable(found)) continue;
-      const boxes = rows.slice(i, stop).flat().map((c) => c.box);
+      if (!named(found)) {
+        // Without names the rows may be a chart or a list. The lines after are data too, so none starts a table.
+        while (rows[i + 1]?.length >= 2) i++;
+        break;
+      }
+      const boxes = run.flat().map((c) => c.box);
       const edge = (k: number) => boxes.reduce((n, b) => Math[k < 2 ? "min" : "max"](n, b[k]), boxes[0][k]);
       out.push({ rows: found, box: [0, 1, 2, 3].map(edge) });
       i = stop - 1;
@@ -208,7 +331,7 @@ export function pageText(lines: Array<Word & { paragraph?: string }>, words: Wor
 
 /** The printed values of a chart in a picture, or "" when position does not settle which is which. */
 export function chartText(words: Word[]): string {
-  const found = rowsOf(words).flat();
+  const found = rowsOf(placed(words)).flat();
   const height = median(found.map((c) => c.box[3] - c.box[1]));
   const pairs = pairValues(found.map((c) => ({ text: c.text, left: c.box[0], right: c.box[2], x: (c.box[0] + c.box[2]) / 2, y: (c.box[1] + c.box[3]) / 2 })), height * 0.6);
   return pairs ? markdown([["Label", "Value, matched by position"], ...pairs]) : "";

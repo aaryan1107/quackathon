@@ -240,8 +240,8 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
       }
     }
     if (name === "figure" && !$(el).find("table, pre").length && $(el).find("img, svg, video, canvas").length) {
-      // Nothing inside a canvas is on screen, apart from its own short description.
-      $(el).find("canvas").contents().remove();
+      // What stands inside these is for browsers that cannot show them, so no reader sees it.
+      $(el).find("canvas, video, audio, object, iframe, template, noscript, script, style").contents().remove();
       const caption = squash($(el).find("figcaption").first().text());
       const alt = $(el).find("img[alt]").toArray().map((i) => squash($(i).attr("alt") ?? "")).filter((a) => a && a !== caption);
       const drawn = $(el).find("canvas[aria-label]").toArray().map((c) => safeText($(c).attr("aria-label"))).filter((t) => t && t !== caption);

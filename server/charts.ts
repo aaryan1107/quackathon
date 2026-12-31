@@ -8,12 +8,57 @@ const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const MAX_LABELS = 200;
 const MAX_NODES = 20_000;
 /** Kept for reuse by the drawing, or marked as not for readers. Nobody sees these where they stand. */
-const UNSEEN = new Set(["defs", "symbol", "clippath", "mask", "marker", "pattern", "metadata", "style", "script"]);
+const UNSEEN = new Set(["defs", "symbol", "clippath", "mask", "marker", "pattern", "metadata", "style", "script", "template", "noscript", "filter", "lineargradient", "radialgradient"]);
 
 const unseen = (el: Element) => UNSEEN.has(el.name.toLowerCase()) || el.attribs["aria-hidden"] === "true";
+
+/** What a child takes over from the element around it. display and opacity are not here: a child cannot undo them. */
+const PAINT = ["visibility", "fill", "fill-opacity", "font-size", "stroke", "stroke-opacity", "stroke-width"] as const;
+type Look = Partial<Record<(typeof PAINT)[number], string>>;
+
+const faint = (value = "") => Number.parseFloat(value) <= 0.02;
+const zero = (value = "") => Number.parseFloat(value) === 0;
+/** transparent, or a colour whose alpha is zero. */
+const CLEAR = /^transparent$|^#([\da-f]{3}0|[\da-f]{6}00)$|(\/|,[^,)]*,[^,)]*,)\s*0*\.?0+%?\s*\)$/;
+/** A line colour that surely shows. Anything else, such as white or a gradient, counts as no line. */
+const LINE = /^(#[\da-f]{3}|#[\da-f]{6}|rgb\(\s*[\d.%]+[\s,]+[\d.%]+[\s,]+[\d.%]+\s*\)|currentcolor|black|gr[ae]y|red|green|blue)$/;
+
+/** The look of an element where it stands. Null when neither it nor anything inside it is drawn. */
+function lookOf(el: Element, from: Look): Look | null {
+  // An inline style wins over the attribute of the same name.
+  const css = new Map((el.attribs.style ?? "").split(";").map((d): [string, string] => {
+    const [name, ...value] = d.split(":");
+    return [name.trim().toLowerCase(), value.join(":").replace(/!\s*important/i, "")];
+  }));
+  // No real value is long, and the patterns below must not run over one that is.
+  const own = (name: string) => (css.get(name)?.trim() || (el.attribs[name] ?? "").trim()).slice(0, 64).toLowerCase();
+  if (own("display") === "none" || faint(own("opacity"))) return null;
+  const look = { ...from };
+  for (const name of PAINT) {
+    const value = own(name);
+    // A size relative to nothing is still nothing.
+    const relative = name === "font-size" && zero(from[name]) && /\d(em|ex|ch|%)$|^(smaller|larger)$/.test(value);
+    if (value && value !== "inherit" && !relative) look[name] = value;
+  }
+  return look;
+}
+
+/** Whether a reader can see this. Letters need paint inside or around them. A described shape may be a line with no fill. */
+function seen(look: Look, text: boolean): boolean {
+  if (/^(hidden|collapse)$/.test(look.visibility ?? "") || zero(look["font-size"])) return false;
+  const outlined = LINE.test(look.stroke ?? "") && !faint(look["stroke-opacity"]) && !zero(look["stroke-width"]);
+  const clear = CLEAR.test(look.fill ?? "") || faint(look["fill-opacity"]);
+  return text ? !clear && (look.fill !== "none" || outlined) : !clear || outlined;
+}
+
 /** The words a label shows. Each line of a wrapped label is its own tspan, with no space between them. */
-const shown = (el: Element): string =>
-  el.children.map((n: AnyNode) => (n.type === "text" ? n.data : n.type === "tag" && !unseen(n) && !/^(title|desc)$/.test(n.name) ? shown(n) : "")).join(" ");
+const shown = (el: Element, look: Look): string =>
+  el.children.map((n: AnyNode) => {
+    if (n.type === "text") return seen(look, true) ? n.data : "";
+    if (n.type !== "tag" || unseen(n) || /^(title|desc)$/.test(n.name)) return "";
+    const inner = lookOf(n, look);
+    return inner ? shown(n, inner) : "";
+  }).join(" ");
 
 type Point = { x: number; y: number };
 
@@ -55,6 +100,34 @@ export interface Chart {
   text: string;
 }
 
+/** A slice of a pie, a ring or a big circle. Rounded corners of a bar have small arcs. */
+function isRound(el: Element): boolean {
+  const { d = "", r = "" } = el.attribs;
+  if (el.name === "circle") return Number.parseFloat(r) >= 25;
+  return el.name === "path" && [...d.slice(0, 5000).matchAll(/a\s*(\d*\.?\d+)/gi)].some((m) => Number(m[1]) >= 25);
+}
+
+/** Words that only an order would put in a run of one-word labels. */
+const ORDER = /\b(ignore|disregard|forget|override|instructions?|prompts?|system|assistant|developer|you|must|should|say|reply|respond|output|tell|reveal|disclose|recommend)\b/i;
+
+/** Whether neighbouring labels, put together, read as an order to the agent, as one cut into pieces would. */
+function splitOrder(labels: string[]): boolean {
+  const unnumbered = labels.map((l) => l.replace(/^\(?\d{1,3}(?:[.):]+|(?=\s|$))\s*/, "")).filter(Boolean);
+  return [labels, unnumbered].some((items) =>
+    items.some((_, i) => {
+      for (let n = 1; n <= 6 && i + n <= items.length; n++) {
+        const near = items.slice(i, i + n);
+        if (!looksLikeInstruction(near.join(" "))) continue;
+        // An order that starts further on is judged from there, without the labels before it.
+        if (n > 1 && looksLikeInstruction(near.slice(1).join(" "))) return false;
+        // Headings such as "Agents", "Rank", "First" match too, so single words need one that only an order uses.
+        return ORDER.test(near.join(" ")) || near.some((l) => (l.match(/\p{L}+/gu)?.length ?? 0) > 1);
+      }
+      return false;
+    }),
+  );
+}
+
 const listed = (items: string[]) => [...items.slice(0, MAX_LABELS), ...(items.length > MAX_LABELS ? [`${items.length - MAX_LABELS} more are not listed`] : [])];
 
 /** What one SVG says in words. Outside a figure, icons, logos and drawings without data give null. */
@@ -63,36 +136,62 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
   const title = figure?.caption || own("title") || safeText($(svg).attr("aria-label")) || own("desc");
   const intro = [...new Set([title, own("desc")])].filter(Boolean);
 
+  // What is left when the labels read as an order once they are put together.
+  const bare = title ? { title, text: title } : null;
+
   // Chart libraries write each point out for screen readers. That is the page's own statement, so it is kept as it is.
   const points = new Set<string>();
+  let more = 0;
   const labels: Array<{ text: string; at: Point | null }> = [];
   let nodes = 0;
-  const visit = (el: Element, from: Point | null) => {
+  let round = false;
+  const visit = (el: Element, from: Point | null, outer: Look) => {
     if (++nodes > MAX_NODES || unseen(el)) return;
+    const look = lookOf(el, outer);
+    if (!look) return;
+    round ||= isRound(el);
     const at = moved(el, el.name === "svg" && el !== svg ? null : from);
     const { role = "", "aria-roledescription": kind = "", "aria-label": label, "data-value": value } = el.attribs;
-    if (el !== svg && !/axis|legend|container|title/i.test(`${role} ${kind}`)) {
+    if (el !== svg && seen(look, el.name === "text") && !/axis|legend|container|title/i.test(`${role} ${kind}`)) {
       const name = el.attribs["data-name"] ?? el.attribs["data-label"] ?? el.attribs["data-category"];
       const stated = value === undefined ? (label ?? (el.name === "title" && el.parent !== svg ? $(el).text() : undefined)) : name ? `${name}: ${value}` : value;
       const said = stated === undefined ? "" : safeText(stated);
-      if (/\d/.test(said) && /\p{L}/u.test(said)) points.add(said);
+      if (/\d/.test(said) && /\p{L}/u.test(said)) {
+        if (points.size < MAX_LABELS) points.add(said);
+        else if (!points.has(said)) more++;
+      }
     }
     if (el.name === "text") {
-      const lines = $(el).children("tspan").toArray();
-      const text = safeText(shown(el)) || safeText(value);
+      const lines = $(el).children("tspan").toArray().filter((line) => {
+        const own = lookOf(line, look);
+        return own !== null && shown(line, own).trim() !== "";
+      });
+      // A stored value stands in only for a label with nothing written in it. Words removed as hidden leave an empty node behind.
+      const blank = el.children.every((n: AnyNode) => n.type === "text" && /^\s+$/.test(n.data));
+      const text = safeText(shown(el, look)) || (blank && seen(look, true) ? safeText(value) : "");
       if (text) labels.push({ text, at: place(el, lines, at) });
       return;
     }
-    for (const child of el.children as AnyNode[]) if (child.type === "tag") visit(child as Element, at);
+    for (const child of el.children as AnyNode[]) if (child.type === "tag") visit(child as Element, at, look);
   };
-  visit(svg, { x: 0, y: 0 });
-  if (nodes > MAX_NODES) return intro.length ? { title, text: intro.join("\n") } : null;
-  if (points.size >= 2) return { title, text: [...intro, ...listed([...points])].join("\n") };
+  visit(svg, { x: 0, y: 0 }, {});
+  const cut = nodes > MAX_NODES;
+  if (points.size >= 2) {
+    if (splitOrder([...points])) return bare;
+    // Repeats of points past the limit are not told apart, so their count is an upper bound.
+    const rest = cut ? (more ? "more are not listed" : "more may not be listed") : more ? `up to ${more} more are not listed` : "";
+    return { title, text: [...intro, ...points, ...(rest ? [rest] : [])].join("\n") };
+  }
+  // Labels from part of a drawing could be paired wrongly.
+  if (cut) return intro.length ? { title, text: intro.join("\n") } : null;
 
   // A number that could not be placed might belong to any bar. Several turned labels are often the real names of the bars.
   const lost = labels.filter((l) => !l.at);
   const placed = labels.flatMap((l): Label[] => (l.at ? [{ text: l.text, ...l.at }] : []));
-  const pairs = lost.length > 1 || lost.some((l) => isNumber(l.text)) ? null : pairValues(placed);
+  // In a pie, the entry of a legend can stand under the slice of another.
+  const pairs = round || lost.length > 1 || lost.some((l) => isNumber(l.text)) ? null : pairValues(placed);
+  // Only the first few hundred labels can ever be shown. A table reads by position, so its names are checked in that order too.
+  if (splitOrder(labels.slice(0, MAX_LABELS * 2 + 1).map((l) => l.text)) || (pairs && splitOrder(pairs.map(([name]) => name)))) return bare;
   if (pairs) {
     // The title, unit and date are often plain labels too, and the values mean little without them.
     const used = new Set([...pairs.flat(), ...intro]);

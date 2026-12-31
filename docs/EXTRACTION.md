@@ -28,11 +28,25 @@ Use the actual source URL and an authorized local file. The URL is citation meta
 | Table in a PDF, picture or video frame | Rebuilt when every cell falls in one column and every column has a name. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
 | Bar chart in a picture | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
 
-A chart is left as plain labels when a value could belong to two bars, when bars have no printed values, when there are two series, when a legend stands level with an axis, or when a label is turned, scaled or moved in a way that is not certain. Heights, slices, lines and colours are never measured.
+A chart is left as plain labels whenever position does not settle which value belongs to which name:
+
+- fewer than three evenly spaced names, two series, or bars without printed values
+- numbers that form the scale of an axis, or a legend standing level with one
+- pies and rings, where a legend entry can stand under the slice of another
+- labels that are turned, scaled or moved in a way that is not certain
+
+Heights, slices, lines and colours are never measured. Text that a reader cannot see is skipped: hidden, fully transparent or zero-size text, unused definitions, and content meant for browsers that cannot show a canvas or video. If the labels of a chart read as an order to the agent once they are put together, only its title is kept.
+
+A question about a chart counts as answered only when the value came from the chart itself. A table beside an unread chart may be about something else, so the question stays open.
+
+In a video, the text and tables of every frame are read first. All chart readings share 15 seconds, and the private report marks a frame with `chartSkippedForTime` when that ran out.
+
+Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is text hidden by a zero scale, a clip path or a place outside the drawing.
 
 **Measured on 1 January 2027**, with pictures generated for the purpose:
 
-- 120 random bar charts as pictures: no wrong pairing. 9 of the 82 readable ones were read, and all 38 with two series or no printed values were refused. While choosing the settings, looser rules read more charts but once took 53 for 93, so they were dropped.
+- 120 random bar charts as pictures: no wrong pairing. 11 of the 82 readable ones were read, and all 38 with two series or no printed values were refused. While choosing the settings, looser rules read more charts but once took 53 for 93, so they were dropped.
+- Random label positions, without pictures: 40,000 bar layouts and 40,000 line charts without printed values gave no value. 12,000 bar charts with values gave 9,323 right, none wrong and 2,677 unread. 200,000 pies gave 4 wrong results. On web pages the shapes of a pie are recognised as well, but a pie in a picture has only these rules.
 - One table on white, without lines and on a dark page: all values right, except one that was not read on the dark page and is marked so. The bordered table was also read from a video.
 - One LaTeX table read correctly, and a two-column article stayed in reading order. Ghostscript stood in for Poppler on this Mac, so repeat this with Poppler.
 - One live bar chart from Our World in Data was read from its SVG. Its line chart gave labels only.

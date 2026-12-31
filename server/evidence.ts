@@ -370,8 +370,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     });
   }
   // The last thing on a cut-off copy may itself be cut: "12,0" is not a number the page states.
+  // Text read from a picture is partial because words may be missed, not because it stops early.
   const end = units.at(-1);
-  if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
+  if (doc.partial && !/^local (frame )?OCR$/.test(doc.tool ?? "") && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
     units.pop();
     for (const u of units) if (u.slice === end.slice && u.after?.endsWith(end.text)) delete u.after;
   }
@@ -435,7 +436,7 @@ function similar(a: Set<string>, b: Set<string>): number {
 }
 const isNumber = (t: string) => /^\d+$/.test(t);
 /** Words so general that a passage without them can still be about the same thing. */
-export const LOOSE = new Set(normal(words("type kind name called known people person thing part way example main new first many used use using make made take took place get give gave become became happen include included work different important large small major number amount time year day long high low old great good common general said say considered believed support allow offer provide require available possible apply give have need want set exception exceptions limit rule rules")));
+export const LOOSE = new Set(normal(words("type kind name called known people person thing part way example main new first many used use using make made take took place get give gave become became happen include included work different important large small major number amount time year day long high low old great good common general said say considered believed support allow offer provide require available possible apply give have need want set exception exceptions limit rule rules chart")));
 /** "They can make 20 requests" is about whatever came just before. */
 export const REFERS_BACK = /^(it|they|this|these|those|he|she|his|her|their|its|such)\b/i;
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
