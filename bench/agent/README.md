@@ -1,12 +1,13 @@
 # Does QuackLens help an agent?
 
-The same agent answers the same question with its own web tools and with QuackLens. Written on 31 December 2026, before any scored run. **Only pilots have been run so far. Do not quote them as results.**
+The same agent answers the same question with its own web tools and with QuackLens. Written on 31 December 2026, before any scored run. The scored set and settings below were committed before the scored run started.
 
 ## Rules, fixed before the scored run
 
 - **Agent:** headless Claude Code with Sonnet 5.6, no user settings, plugins or skills. One arm has WebSearch and WebFetch, the other has only the QuackLens tools. Both get the same prompt.
 - **Questions:** FRAMES, which needs facts from several pages, in an order set by hash. The model first answers from memory with no tools. The scored set is the first 24 questions it does not get right that way. Neither compared arm affects the choice. Pilot questions are never scored.
 - **Cold start:** every QuackLens attempt gets a new server and an empty cache.
+- **Settings:** main at `f7d23b2`, word ranking only, no local model, Produck apps off, at most 20 provider calls per question and about 150 in all.
 - **Attempts:** one per question and arm. A finished attempt is never repeated. A crash or an answer in the wrong form counts as not right.
 - **Grading:** Haiku 5.5 sees the question, the answer key and one answer, and is not told which arm wrote it. Grades are saved once.
 - **Main results:** right answers, wrong answers stated as fact, and tokens processed, which includes cached input and the small model behind WebFetch. Also time, list-price cost and calls through Produck.
@@ -30,7 +31,7 @@ QuackLens was slower. The second pilot was graded: both arms got 3 of 4, and so 
 What the pilots changed:
 
 - FreshQA's April 2026 key says WHO made 2 emergency declarations in five years. All three arms said 3, naming one from 2026, so the key looks out of date. Questions with changing answers were dropped.
-- The model answered 31 of 48 FRAMES questions from memory, so an unscreened run would mostly measure what it already knows. That is why the questions are screened.
+- The model answered 31 of the first 48 FRAMES questions from memory (64 of all 96 screened), so an unscreened run would mostly measure what it already knows. That is why the questions are screened.
 
 ## Rules and exceptions, offline
 
@@ -63,6 +64,7 @@ node --test bench/agent/agent.test.mjs
 | --- | --- | --- |
 | `lookup` | 20 | `1ff35f202fd4198987fd46dd3bab09c3eb285e3dce36e751a090fab67d3275aa` |
 | `screen` | 96 | `143786c276987b8928fb4df228ed7187b23164b8213ad33c0cd221bc064d30d8` |
+| `agent`, the scored set | 24 | `c1fe170374ada654b0d0ffb4d94e5e943c1b95be7693244309f728df5d89d171` |
 
 ## Sources
 
