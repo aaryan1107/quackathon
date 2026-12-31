@@ -1,0 +1,1039 @@
+/* Polish layer: fixed navbar, full-bleed hero frame, cutting-mat grounds,
+   section hand-overs, rich closing footer, and reduced-motion/no-JS parity. */
+
+:root {
+  --nav-bg: rgba(9, 34, 30, 0.94);
+  --nav-solid: #0a1f1c;
+  --nav-border: rgba(207, 222, 218, 0.24);
+  --nav-rule: rgba(207, 222, 218, 0.15);
+  --mat-ink: #051613;
+  --grid-major: rgba(212, 236, 230, 0.13);
+  --grid-minor: rgba(212, 236, 230, 0.055);
+  --open-pt: clamp(104px, 13.5svh, 152px);
+}
+
+html {
+  background-color: #092622;
+}
+
+body {
+  position: relative;
+  background-color: transparent;
+  background-image: none;
+}
+
+.stage {
+  background-color: transparent;
+  background-image: none;
+}
+
+.skip {
+  z-index: 200;
+}
+
+#ask,
+#claims,
+#result,
+#how,
+#try {
+  scroll-margin-top: 86px;
+}
+
+#example:not(.live) {
+  scroll-margin-top: 86px;
+}
+
+#example.live {
+  scroll-margin-top: 0;
+}
+
+main {
+  position: relative;
+  z-index: 3;
+  padding-bottom: clamp(44px, 5.5vh, 68px);
+}
+
+/* ==========================================================================
+   1. FIXED CUTTING-MAT GROUNDS & FINE GRID
+   ========================================================================== */
+
+.grounds {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #0b2d28;
+}
+
+.ground-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Hero ground: luminous emerald mat with warm upper-right desk light */
+.ground-hero {
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 56% 52% at 84% 14%, rgba(255, 232, 138, 0.14) 0%, rgba(255, 232, 138, 0.04) 36%, transparent 68%),
+    radial-gradient(ellipse 62% 58% at 14% 88%, rgba(24, 118, 112, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 48% at 8% 12%, rgba(5, 22, 19, 0.34) 0%, transparent 60%),
+    linear-gradient(150deg, #0b302b 0%, #124840 46%, #185b51 78%, #0e3a34 100%);
+}
+
+/* Roll continuation: cooler deep pine-green as the roll unspools down */
+.ground-roll {
+  background:
+    radial-gradient(ellipse 52% 62% at 80% 52%, rgba(30, 122, 112, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 60% at 16% 74%, rgba(5, 19, 17, 0.46) 0%, transparent 64%),
+    linear-gradient(168deg, #092622 0%, #0f3d37 52%, #0a2c27 100%);
+}
+
+/* Reading lens bench: centered optical spotlight around #12463f */
+.ground-lens {
+  background:
+    radial-gradient(ellipse 52% 56% at 50% 48%, rgba(34, 124, 114, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 38% 36% at 92% 88%, rgba(255, 232, 138, 0.08) 0%, transparent 56%),
+    radial-gradient(ellipse 46% 48% at 8% 14%, rgba(5, 21, 19, 0.34) 0%, transparent 60%),
+    linear-gradient(160deg, #0a2d29 0%, #12463f 48%, #0e3d3a 100%);
+}
+
+/* Slip printer: deep near-black pine with cool teal rim light */
+.ground-print {
+  background:
+    radial-gradient(ellipse 54% 58% at 80% 24%, rgba(26, 118, 120, 0.3) 0%, transparent 60%),
+    radial-gradient(ellipse 56% 56% at 18% 84%, rgba(4, 16, 14, 0.56) 0%, transparent 62%),
+    linear-gradient(146deg, #071c19 0%, #0c2d29 50%, #113a37 100%);
+}
+
+/* Claims: deep teal-emerald with subtle warm grazing reflection in bottom-right corner */
+.ground-claims {
+  background:
+    radial-gradient(ellipse 56% 52% at 22% 18%, rgba(32, 136, 134, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 42% 40% at 88% 84%, rgba(255, 224, 128, 0.11) 0%, rgba(255, 224, 128, 0.03) 38%, transparent 64%),
+    linear-gradient(155deg, #0b3433 0%, #134d48 48%, #0d3a36 100%);
+}
+
+/* Result tape & ruler: directional sweep from left origin to deep pine */
+.ground-result {
+  background:
+    radial-gradient(ellipse 60% 48% at 34% 56%, rgba(30, 124, 116, 0.26) 0%, transparent 60%),
+    radial-gradient(ellipse 36% 34% at 92% 16%, rgba(255, 232, 138, 0.09) 0%, transparent 56%),
+    linear-gradient(115deg, #10423b 0%, #0d3733 48%, #082320 100%);
+}
+
+/* Long paper sheet & torn piece: quiet near-black forest frame */
+.ground-sheet {
+  background:
+    radial-gradient(ellipse 36% 62% at 4% 38%, rgba(24, 102, 96, 0.28) 0%, transparent 60%),
+    radial-gradient(ellipse 36% 62% at 96% 68%, rgba(22, 96, 92, 0.24) 0%, transparent 60%),
+    linear-gradient(180deg, #061b18 0%, #0a2a25 52%, #071e1b 100%);
+}
+
+/* Fine cutting-mat grid aligned to script.js --grid-x / --grid-y */
+.mat-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+  background-size:
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    var(--cell) var(--cell),
+    var(--cell) var(--cell);
+  background-position: var(--grid-x) var(--grid-y);
+}
+
+/* Static distinct section grounds when JS is off or reduced-motion is active */
+html:not(.motion-ready) .lens,
+html:not(.motion-ready) .print,
+html:not(.motion-ready) .claims,
+html:not(.motion-ready) .result {
+  background-size:
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    var(--cell) var(--cell),
+    var(--cell) var(--cell),
+    auto,
+    auto;
+}
+
+html:not(.motion-ready) .lens {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    radial-gradient(ellipse 52% 56% at 50% 48%, rgba(34, 124, 114, 0.24) 0%, transparent 62%),
+    linear-gradient(160deg, #0a2d29 0%, #12463f 48%, #0e3d3a 100%);
+}
+
+html:not(.motion-ready) .print {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    radial-gradient(ellipse 54% 58% at 80% 24%, rgba(26, 118, 120, 0.28) 0%, transparent 60%),
+    linear-gradient(146deg, #071c19 0%, #0c2d29 50%, #113a37 100%);
+}
+
+html:not(.motion-ready) .claims {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    radial-gradient(ellipse 56% 52% at 22% 18%, rgba(32, 136, 134, 0.26) 0%, transparent 60%),
+    linear-gradient(155deg, #0b3433 0%, #134d48 48%, #0d3a36 100%);
+}
+
+html:not(.motion-ready) .result {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    radial-gradient(ellipse 60% 48% at 34% 56%, rgba(30, 124, 116, 0.24) 0%, transparent 60%),
+    linear-gradient(115deg, #10423b 0%, #0d3733 48%, #082320 100%);
+}
+
+/* ==========================================================================
+   2. NAVBAR (fixed, high-contrast over green & white, compact on scroll)
+   ========================================================================== */
+
+.top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: block;
+  padding: 0 var(--edge);
+  color: var(--on-mat);
+  pointer-events: none;
+}
+
+/* Full-bleed matte surface when at top of page */
+.top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--nav-rule);
+  opacity: 1;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.top.is-compact::before {
+  opacity: 0;
+}
+
+.top-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: clamp(16px, 2.2vw, 36px);
+  min-height: 66px;
+  padding: 10px 0;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Framed compact matte hardware plate on scroll */
+.top-bar::before {
+  content: "";
+  position: absolute;
+  inset: 4px -16px;
+  background: var(--nav-solid);
+  border: 1px solid var(--nav-border);
+  box-shadow: 5px 5px 0 rgba(5, 19, 17, 0.5);
+  opacity: 0;
+  transform: scaleY(0.92);
+  transform-origin: top center;
+  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.top.is-compact .top-bar {
+  transform: translateY(8px);
+}
+
+.top.is-compact .top-bar::before,
+.top.menu-open .top-bar::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.top.menu-open::before {
+  opacity: 0;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  font-size: 1.1875rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  color: #fff;
+  padding: 6px 2px;
+  white-space: nowrap;
+}
+
+.name:hover {
+  text-decoration: none;
+  opacity: 0.9;
+}
+
+.brand-mark {
+  display: block;
+  flex: none;
+  color: #cfdeda;
+}
+
+.top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.35vw, 22px);
+  font-size: 0.96875rem;
+}
+
+.top-nav a:not(.nav-cta) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 10px;
+  color: #d6e6e2;
+  text-decoration: none;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.top-nav a:not(.nav-cta)::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  opacity: 0;
+}
+
+.top-nav a:not(.nav-cta):hover,
+.top-nav a:not(.nav-cta):focus-visible {
+  color: #fff;
+  text-decoration: none;
+}
+
+.top-nav a:not(.nav-cta):hover::after {
+  transform: scaleX(1);
+  opacity: 0.45;
+}
+
+.top-nav a.is-current,
+.top-nav a[aria-current="location"] {
+  color: #fff;
+  font-weight: 600;
+}
+
+.top-nav a.is-current::after,
+.top-nav a[aria-current="location"]::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.top-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-self: end;
+}
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  background: #fff;
+  color: var(--ink);
+  font: 600 0.9375rem/1 var(--sans);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 rgba(5, 22, 19, 0.65);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.nav-cta:hover {
+  text-decoration: none;
+  transform: translate(1px, 1px);
+}
+
+.nav-cta:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.nav-cta-mobile {
+  display: none;
+}
+
+/* Reset bare button styling from style.css for the mobile menu toggle */
+button.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  font: 600 0.9375rem/1 var(--sans);
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(207, 222, 218, 0.36);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+button.menu-toggle:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: #fff;
+}
+
+button.menu-toggle:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.menu-icon {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 10px;
+}
+
+.menu-icon i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: currentColor;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-icon i:first-child {
+  top: 1px;
+}
+
+.menu-icon i:last-child {
+  bottom: 1px;
+}
+
+.top.menu-open .menu-icon i:first-child {
+  transform: translateY(3px) rotate(45deg);
+}
+
+.top.menu-open .menu-icon i:last-child {
+  transform: translateY(-3px) rotate(-45deg);
+}
+
+/* Hairline scroll progress along the bottom of the compact bar */
+.nav-progress {
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: 4px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.8);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.top.is-compact .nav-progress {
+  opacity: 1;
+}
+
+.top.menu-open .nav-progress {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   3. HERO (full-bleed 100svh, dedicated frame & hand-over to roll below)
+   ========================================================================== */
+
+.opening {
+  position: relative;
+  padding-top: var(--open-pt);
+}
+
+.opening > :not(.hero-stage) {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100svh;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 22%, transparent 80%, rgba(5, 20, 17, 0.28) 100%);
+}
+
+.hero-seam {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(207, 222, 218, 0.42) 0%,
+    rgba(207, 222, 218, 0.16) 60%,
+    rgba(255, 232, 138, 0.3) 100%
+  );
+  transform-origin: left center;
+}
+
+.hero-seam::before,
+.hero-seam::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(207, 222, 218, 0.55);
+}
+
+.hero-seam::before {
+  left: 0;
+}
+
+.hero-seam::after {
+  right: 0;
+}
+
+.hero-cue {
+  display: none;
+  position: absolute;
+  left: var(--edge);
+  bottom: clamp(20px, 3.2svh, 36px);
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-mat-soft);
+  border: 1px solid rgba(207, 222, 218, 0.34);
+  background: rgba(8, 30, 26, 0.42);
+}
+
+@media (min-width: 960px) {
+  .opening {
+    grid-template-rows: minmax(calc(100svh - var(--open-pt)), auto) auto;
+  }
+
+  .intro {
+    align-self: start;
+    padding-top: clamp(2px, 1.4svh, 20px);
+    padding-bottom: clamp(48px, 7svh, 88px);
+  }
+
+  .hero-cue {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   4. SECTION-EDGE HAND-OVERS
+   ========================================================================== */
+
+.section-seam {
+  position: relative;
+  height: 1px;
+  margin: 0 var(--edge);
+  pointer-events: none;
+}
+
+.section-seam span {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(207, 222, 218, 0.44) 0%,
+    rgba(207, 222, 218, 0.16) 50%,
+    rgba(207, 222, 218, 0.44) 100%
+  );
+  transform-origin: center center;
+}
+
+.section-seam::before,
+.section-seam::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: rgba(207, 222, 218, 0.42);
+}
+
+.section-seam::before {
+  left: 0;
+}
+
+.section-seam::after {
+  right: 0;
+}
+
+/* Add a little breathing room under claims before the result seam */
+.claims {
+  padding-bottom: clamp(56px, 8vh, 110px);
+}
+
+/* ==========================================================================
+   5. RICH CLOSING FOOTER (revealed from under the last torn paper)
+   ========================================================================== */
+
+footer.site-footer {
+  position: relative;
+  z-index: 2;
+  display: block;
+  overflow: clip;
+  padding: clamp(112px, 15vh, 176px) var(--edge) clamp(32px, 4.5vh, 56px);
+  color: var(--on-mat);
+  border-top: 1px solid rgba(207, 222, 218, 0.14);
+  background:
+    radial-gradient(ellipse 64% 50% at 80% 104%, rgba(255, 232, 138, 0.12) 0%, rgba(255, 232, 138, 0.03) 38%, transparent 68%),
+    radial-gradient(ellipse 66% 56% at 16% 88%, rgba(24, 116, 114, 0.32) 0%, transparent 64%),
+    linear-gradient(180deg, #041310 0%, #08231f 34%, #0d3632 76%, #11433e 100%);
+}
+
+.footer-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(212, 236, 230, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 236, 230, 0.1) 1px, transparent 1px),
+    linear-gradient(rgba(212, 236, 230, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 236, 230, 0.04) 1px, transparent 1px);
+  background-size:
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    var(--cell) var(--cell),
+    var(--cell) var(--cell);
+  background-position: var(--grid-x) 0;
+}
+
+.footer-reveal {
+  position: relative;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(36px, 5vw, 96px);
+  align-items: start;
+}
+
+/* Torn white paper action slip resting on the dark footer mat */
+.footer-slip-wrap {
+  position: relative;
+  max-width: 27rem;
+  transform: rotate(-0.6deg);
+  transform-origin: left top;
+}
+
+.footer-slip-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: var(--tear-below);
+  background: rgba(2, 11, 9, 0.72);
+  transform: translate(6px, 6px);
+}
+
+.footer-slip {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  clip-path: var(--tear-below);
+  padding: clamp(44px, 4.4vw, 60px) clamp(24px, 2.8vw, 36px) clamp(24px, 2.8vw, 34px);
+}
+
+.footer-slip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+
+.footer-slip a.footer-cta {
+  background: var(--mat);
+  color: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 15px 22px;
+  font-size: 1.0625rem;
+}
+
+.footer-slip a.footer-cta:hover {
+  background: var(--ink);
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.footer-slip a.footer-cta:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.footer-slip-link {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  padding: 6px 0;
+}
+
+.footer-slip-link:focus-visible {
+  outline-color: var(--ink);
+}
+
+.footer-perf {
+  margin: 22px 0 16px;
+  border-top: 1px dashed #93a3a0;
+}
+
+footer.site-footer .footer-slip-meta {
+  max-width: none;
+  font-size: 0.96875rem;
+  color: var(--soft);
+}
+
+.footer-slip-meta a {
+  color: var(--ink);
+}
+
+.footer-slip-meta a:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* Grouped footer link columns */
+.footer-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px clamp(24px, 4vw, 64px);
+  padding-top: 18px;
+}
+
+footer.site-footer .footer-heading {
+  max-width: none;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #a9c6bf;
+  letter-spacing: -0.005em;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(207, 222, 218, 0.22);
+}
+
+footer.site-footer .footer-col ul {
+  display: grid;
+  gap: 10px;
+}
+
+footer.site-footer .footer-col li a {
+  display: inline-block;
+  font-size: clamp(1.0625rem, 1.35vw, 1.3125rem);
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  font-weight: 500;
+  color: #f4faf8;
+  text-decoration: none;
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+footer.site-footer .footer-col li a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 2px;
+}
+
+/* Precision ruler hairline separating links from the giant wordmark */
+.footer-ruler {
+  margin-top: clamp(44px, 7vh, 88px);
+  color: rgba(207, 222, 218, 0.42);
+  border-bottom: 1px solid rgba(207, 222, 218, 0.28);
+}
+
+.footer-ruler svg {
+  display: block;
+  width: 100%;
+  height: 18px;
+}
+
+/* Monumental QuackLens wordmark */
+.footer-brand {
+  margin-top: clamp(18px, 3vh, 36px);
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+
+.footer-wordmark {
+  display: block;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: clamp(3.1rem, 15.8vw, 340px);
+  line-height: 0.88;
+  letter-spacing: -0.048em;
+  color: #e7f3f0;
+  user-select: none;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .footer-wordmark {
+    background: linear-gradient(180deg, #ffffff 0%, #dcebe7 56%, #9bc2b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+/* Final required anonymous line */
+footer.site-footer p.footer-note {
+  max-width: none;
+  margin-top: clamp(20px, 3vh, 36px);
+  padding-top: 18px;
+  border-top: 1px solid rgba(207, 222, 218, 0.16);
+  font-size: 1rem;
+  color: var(--on-mat-soft);
+}
+
+/* ==========================================================================
+   6. RESPONSIVE BREAKPOINTS (360, 390, 768, 1440, 2400)
+   ========================================================================== */
+
+@media (max-width: 920px) {
+  .top-bar {
+    grid-template-columns: 1fr auto;
+    min-height: 58px;
+    padding: 8px 0;
+  }
+
+  .top-bar::before {
+    inset: 4px -10px;
+  }
+
+  .nav-progress {
+    left: -10px;
+    right: -10px;
+  }
+
+  .top.is-compact .top-bar {
+    transform: translateY(4px);
+  }
+
+  /* With JS: accessible mobile drawer menu */
+  html.js .nav-cta-desktop {
+    display: none;
+  }
+
+  html.js button.menu-toggle {
+    display: inline-flex;
+  }
+
+  html.js .top-nav {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: -10px;
+    right: -10px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 14px 16px 18px;
+    background: var(--nav-solid);
+    border: 1px solid var(--nav-border);
+    box-shadow: 6px 6px 0 rgba(4, 15, 13, 0.65);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px);
+    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.22s;
+  }
+
+  html.js .top.menu-open .top-nav {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  }
+
+  html.js .top-nav a:not(.nav-cta) {
+    padding: 12px 6px;
+    font-size: 1.125rem;
+    border-bottom: 1px solid rgba(207, 222, 218, 0.14);
+  }
+
+  html.js .top-nav a:not(.nav-cta)::after {
+    left: 6px;
+    right: auto;
+    width: 28px;
+    bottom: 6px;
+  }
+
+  html.js .nav-cta-mobile {
+    display: inline-flex;
+    margin-top: 14px;
+    padding: 14px 18px;
+    font-size: 1rem;
+  }
+
+  /* Without JS: keep all links visible and usable without overlapping hero */
+  html:not(.js) .top {
+    position: sticky;
+    top: 0;
+  }
+
+  html:not(.js) .top-bar {
+    grid-template-columns: 1fr auto;
+    gap: 8px 16px;
+    padding: 10px 0 12px;
+  }
+
+  html:not(.js) .top-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-top: 4px;
+    border-top: 1px solid var(--nav-rule);
+  }
+
+  html:not(.js) .top-nav a:not(.nav-cta) {
+    padding: 6px 0;
+  }
+
+  html:not(.js) .opening {
+    padding-top: 28px;
+  }
+
+  .footer-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .footer-slip-wrap {
+    transform: none;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .top-bar::before {
+    inset: 4px -8px;
+  }
+
+  .nav-progress {
+    left: -8px;
+    right: -8px;
+  }
+
+  html.js .top-nav {
+    left: -8px;
+    right: -8px;
+  }
+
+  .opening {
+    padding-top: clamp(84px, 11svh, 110px);
+  }
+
+  footer.site-footer {
+    padding-top: clamp(104px, 14vh, 140px);
+  }
+
+  .footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .footer-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .footer-wordmark {
+    font-size: clamp(2.85rem, 15.2vw, 64px);
+  }
+}
+
+/* ==========================================================================
+   7. REDUCED MOTION (no motion, final state shown immediately)
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .top::before,
+  .top-bar,
+  .top-bar::before,
+  .top-nav,
+  .top-nav a,
+  .top-nav a::after,
+  .nav-cta,
+  .menu-icon i,
+  .nav-progress,
+  footer.site-footer .footer-col li a {
+    transition: none !important;
+  }
+
+  .top.is-compact .top-bar {
+    transform: none;
+  }
+
+  .top-bar::before {
+    transform: none;
+  }
+
+  .nav-progress {
+    display: none;
+  }
+
+  .hero-cue {
+    display: none;
+  }
+}

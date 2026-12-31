@@ -1,0 +1,16 @@
+/* The colour of each section. One light moves over the mat: gold, blue, near black, sea blue, olive gold, green, and a warm horizon at the end. */
+.ground-hero{background:radial-gradient(70% 85% at 96% 4%,rgba(255,214,92,.42),rgba(255,214,92,0) 62%),radial-gradient(70% 90% at 8% 100%,rgba(28,150,124,.55),rgba(28,150,124,0) 65%),linear-gradient(135deg,#0b3f38,#0c5a4c 55%,#2d5a35)}
+.ground-roll{background:radial-gradient(60% 80% at 100% 60%,rgba(54,170,190,.42),rgba(54,170,190,0) 65%),linear-gradient(200deg,#0c5a4c,#0a4653 48%,#07303f)}
+.ground-lens{background:radial-gradient(42% 56% at 42% 48%,rgba(38,150,122,.6),rgba(38,150,122,0) 70%),radial-gradient(40% 60% at 100% 100%,rgba(20,86,110,.45),rgba(20,86,110,0) 70%),linear-gradient(180deg,#041512,#03100f)}
+.ground-print{background:radial-gradient(65% 80% at 88% 12%,rgba(84,190,214,.45),rgba(84,190,214,0) 62%),linear-gradient(160deg,#072c3f,#0b4f66 60%,#0a4a4a)}
+.ground-claims{background:radial-gradient(75% 80% at 12% 6%,rgba(255,210,86,.4),rgba(255,210,86,0) 60%),radial-gradient(60% 80% at 100% 100%,rgba(14,104,88,.7),rgba(14,104,88,0) 70%),linear-gradient(150deg,#4d4a16,#2f461f 55%,#0d4038)}
+.ground-result{background:radial-gradient(80% 70% at 50% 108%,rgba(60,200,160,.42),rgba(60,200,160,0) 66%),linear-gradient(180deg,#0a2f3d,#0a4a44 70%,#0d5d4c)}
+.ground-sheet{background:radial-gradient(60% 60% at 0% 20%,rgba(50,150,170,.5),rgba(50,150,170,0) 65%),radial-gradient(60% 60% at 100% 85%,rgba(255,206,84,.34),rgba(255,206,84,0) 65%),linear-gradient(180deg,#0b4a44,#083340)}
+footer.site-footer{background:radial-gradient(90% 60% at 50% 112%,rgba(255,206,84,.62),rgba(255,170,70,.22) 45%,rgba(255,170,70,0) 72%),radial-gradient(60% 70% at 0% 0%,rgba(40,140,170,.4),rgba(40,140,170,0) 65%),linear-gradient(180deg,#041512,#073a3e 48%,#0d5a4c 78%,#2f5a34)}
+
+/* The GitHub mark in the "View the code" buttons. */
+.gh{display:inline-block;width:1.15em;height:1.15em;margin-right:.5em;vertical-align:-.2em}
+
+/* No shade and no line at the end of the first screen. They cut the ground in two. */
+.hero-stage{background:none}
+.hero-seam{display:none}
