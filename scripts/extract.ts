@@ -319,7 +319,7 @@ async function convert() {
           if (text.trim()) lines.push({ text, box: box(line) });
         });
       const words = $(page).find("word").toArray().map((w) => ({ text: $(w).text(), box: box(w) }));
-      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines, text: pageText(lines, words) });
+      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines, text: pageText(lines, words, "", i > 0) });
     });
     if (flag === "--ocr") {
       for (const p of pages.filter((p) => !p.lines.length).slice(0, 5)) {

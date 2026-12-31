@@ -249,10 +249,11 @@ const shape = (text: string) => text.toLowerCase().replace(/\d[\d.,]*/g, "9");
 function named([head, ...body]: string[][]): boolean {
   return head.every((name, c) => {
     if (!c) return true;
-    // A number names no column, unless it is a year. An address never does.
-    if (isNumber(name)) return YEAR.test(name);
-    if (/@[\w-]+\.\w|:\/\//.test(name)) return false;
     const below = body.map((r) => r[c]).filter(Boolean);
+    // A value names no column, unless it is a year over something else than years. An address never does.
+    if (YEAR.test(name)) return !below.every((v) => YEAR.test(v));
+    if (isNumber(name) || (/\d/.test(name) && isValue(name))) return false;
+    if (/@[\w-]+\.\w|:\/\//.test(name)) return false;
     // A value that comes round again is data. Only a plan called Free, in a line of prices, repeats as a name.
     const again = body.filter((r) => r[c].toLowerCase() === name.toLowerCase());
     if (again.length && !(/^free$/i.test(name) && again.every((r) => r.some((v) => /[$€£¥₹]\s?\d/.test(v))))) return false;
@@ -274,6 +275,7 @@ function isSubheading([first, ...rest]: string[][]): boolean {
     const below = rest.map((r) => r[c]).filter(Boolean);
     if (!v || !below.length) return false;
     if (note.test(v) && !below.some((b) => note.test(b))) return true;
+    if (YEAR.test(v) && !below.every((b) => YEAR.test(b))) return true;
     return below.length > 1 && isValue(v) && !MARK.test(v) && below.every((b) => isValue(b) && !MARK.test(b) && kind(b) === kind(below[0])) && kind(v) !== kind(below[0]);
   });
 }
@@ -283,11 +285,24 @@ function isSubheading([first, ...rest]: string[][]): boolean {
  * entry in each row. Newsletter columns, addresses and the second line of a wrapped cell do not.
  */
 function isTable(rows: string[][] | null): rows is string[][] {
-  if (!rows || rows.length < 3) return false;
+  // With fewer than three rows of values, nothing shows whether the lines are evenly spaced.
+  // Two columns are as often a list of facts, such as "Status, Paid" on an invoice, which has no heading at all.
+  if (!rows || rows.length < 4 || rows[0].length < 3) return false;
   const [head, ...body] = rows;
+  // A name with no cell under it stands beside its own column.
+  if (!head.every((_, c) => body.some((r) => r[c]))) return false;
   if (new Set(head.map((name) => name.toLowerCase())).size < head.length) return false;
   const plain = head.map((_, c) => c).filter((c) => c > 0 && body.some((r) => r[c]) && body.every((r) => !r[c] || isValue(r[c])));
   if (!body.every((r) => plain.some((c) => r[c])) || isSubheading(body)) return false;
+  // Names after a column of values, with more values after them, may be a second table. A status such as "Included" repeats.
+  const differ = (c: number) => new Set(body.map((r) => r[c])).size === body.length;
+  if (head.some((_, c) => c > 1 && !plain.includes(c) && plain.includes(c - 1) && plain.some((p) => p > c) && differ(c))) return false;
+  // Neither is a text that runs down one side of it.
+  const wordy = (c: number) => {
+    const side = body.map((r) => r[c]).filter(Boolean);
+    return !plain.includes(c) && side.reduce((n, v) => n + v.split(/\s+/).length, 0) / side.length > 3;
+  };
+  if (wordy(0) || wordy(head.length - 1)) return false;
   const filled = rows.flat().filter(Boolean);
   const words = filled.map((c) => c.split(/\s+/).length);
   return (
@@ -310,17 +325,25 @@ const centre = (row: Cell[]) => median(row.map((c) => (c.box[1] + c.box[3]) / 2)
 function isCut(rows: Cell[][], from: number, to: number): boolean {
   const at = rows.slice(from, to).map(centre);
   const gaps = at.slice(1).map((y, i) => y - at[i]);
-  // Two lines closer together than the rest are one row, or one heading, that wrapped.
-  if (gaps.length > 1 && Math.min(...gaps) < Math.max(...gaps.slice(1)) * 0.75) return true;
+  // Rows of a table are evenly spaced, with the same room or more under the heading. Lines closer together than
+  // the rest are one row, or one heading, that wrapped.
+  const [under, ...between] = gaps;
+  const pitch = median(between);
+  if (Math.min(...between) < Math.max(...between) * 0.85 || under < pitch * 0.9 || under > pitch * 2.2) return true;
+  // Under the title of a section, the first row is data, and its names stand further up.
+  for (let k = from - 1; k >= 0 && at[0] - centre(rows[k]) <= pitch * 5; k--) if (rows[k].length > 1) return true;
   const columns: number[][] = [];
   for (const { box } of rows.slice(from, to).flat().sort((a, b) => a.box[0] - b.box[0])) {
     const last = columns.at(-1);
     if (last && box[0] < last[1]) last[1] = Math.max(last[1], box[2]);
     else columns.push([box[0], box[2]]);
   }
+  // A gap much wider than the others parts two tables that stand side by side.
+  const gutters = columns.slice(1).map(([a], i) => a - columns[i][1]);
+  if (Math.max(...gutters) > median(gutters.length % 2 ? gutters : [...gutters, Math.min(...gutters)]) * 1.8) return true;
   return [[from - 1, from], [to, to - 1]].some(([line, edge]) => {
     const row = rows[line];
-    if (!row || Math.abs(centre(row) - centre(rows[edge])) > median(gaps) * 1.2) return false; // the rest of a cell is no further off than a row
+    if (!row || Math.abs(centre(row) - centre(rows[edge])) > pitch * 1.2) return false; // the rest of a cell is no further off than a row
     const crossed = columns.filter(([a, b]) => row[0].box[0] < b && row[0].box[2] > a).length;
     return row.length > 1 || crossed < 2 || row[0].box[0] > columns[0][1];
   });
@@ -330,21 +353,25 @@ function isCut(rows: Cell[][], from: number, to: number): boolean {
 const placed = (words: Word[]) => words.filter((w) => w.text.trim() && w.box.length === 4 && w.box.every(Number.isFinite));
 
 /** Every table on the page with the area it covers. A title above a table is one cell, so it never starts one. */
-export function tables(words: Word[]): Table[] {
+export function tables(words: Word[], continued = false): Table[] {
   const usable = placed(words);
   if (usable.length > MAX_WORDS) return [];
   // A border read as a tall letter would stretch the table over the text around it.
-  const tall = median(usable.map((w) => w.box[3] - w.box[1])) * 2.5;
-  const rows = rowsOf(usable.filter((w) => w.box[3] - w.box[1] <= tall));
+  const limit = median(usable.map((w) => w.box[3] - w.box[1])) * 2.5;
+  const isTall = (w: Word) => w.box[3] - w.box[1] > limit;
+  const rows = rowsOf(usable.filter((w) => !isTall(w)));
+  // Prices in large letters are part of the table. Without them it would be wrong, and they would be lost.
+  const large = usable.filter((w) => isTall(w) && !/^[|_\[\](){}/\\—–-]+$/.test(w.text));
   const out: Table[] = [];
   let tried = 0;
-  for (let i = 0; i < rows.length; i++) {
+  // At the top of a later page, a table may go on from the page before, without its names.
+  for (let i = continued ? 3 : 0; i < rows.length; i++) {
     // A table starts at the top of its lines. From further down, a row of data would pass for the column names.
     if (rows[i - 1]?.length >= 2 && rows[i + 1] && centre(rows[i]) - centre(rows[i - 1]) <= 2.5 * (centre(rows[i + 1]) - centre(rows[i]))) continue;
     let end = i;
     while (end < rows.length && end - i < 300 && rows[end].length >= 2) end++;
     // The longest run that lines up, so a footnote under the table does not spoil it.
-    for (let stop = end; stop - i >= 3 && end - stop < 12; stop--) {
+    for (let stop = end; stop - i >= 4 && end - stop < 12; stop--) {
       const run = rows.slice(i, stop);
       if ((tried += run.reduce((n, r) => n + r.length, 0)) > MAX_TRIED) return out;
       const found = grid(run);
@@ -357,8 +384,10 @@ export function tables(words: Word[]): Table[] {
       if (isCut(rows, i, stop)) continue;
       const boxes = run.flat().map((c) => c.box);
       const edge = (k: number) => boxes.reduce((n, b) => Math[k < 2 ? "min" : "max"](n, b[k]), boxes[0][k]);
-      out.push({ rows: found, box: [0, 1, 2, 3].map(edge) });
+      const box = [0, 1, 2, 3].map(edge);
       i = stop - 1;
+      if (large.some((w) => w.box[0] < box[2] && w.box[2] > box[0] && w.box[1] < box[3] && w.box[3] > box[1])) break;
+      out.push({ rows: found, box });
       break;
     }
   }
@@ -366,8 +395,8 @@ export function tables(words: Word[]): Table[] {
 }
 
 /** A page in its own reading order, with the lines that make up a table replaced by the table. */
-export function pageText(lines: Array<Word & { paragraph?: string }>, words: Word[], blank = ""): string {
-  const found = tables(words);
+export function pageText(lines: Array<Word & { paragraph?: string }>, words: Word[], blank = "", continued = false): string {
+  const found = tables(words, continued);
   const used = new Set<Table>();
   let [text, paragraph] = ["", lines[0]?.paragraph];
   for (const line of lines) {

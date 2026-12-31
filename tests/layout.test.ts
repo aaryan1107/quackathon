@@ -157,18 +157,22 @@ test("a table without a header row does not take its first row as column names",
 
 test("ordinary header rows are still column names", () => {
   for (const rows of [
-    [["Plan", "Seats", "Support"], ["Free", "3", "Email"], ["Team", "25", "Chat"]],
-    [["Region", "2023", "2024"], ["North", "56", "61"], ["South", "23", "30"]],
-    [["Question", "Yes", "No"], ["Q1", "40", "60"], ["Q2", "55", "45"]],
-    [["Feature", "Required", "Optional"], ["Login", "✓", "—"], ["Export", "—", "✓"]],
-    [["Metric", "Q1 2024", "Q2 2024"], ["Sales", "10", "12"], ["Cost", "8", "9"]],
-    [["", "Basic plan", "Pro plan"], ["Storage", "5 GB", "50 GB"], ["Users", "1", "10"]],
+    [["Plan", "Seats", "Support"], ["Free", "3", "Email"], ["Team", "25", "Chat"], ["Pro", "80", "Phone"]],
+    [["Region", "2023", "2024"], ["North", "56", "61"], ["South", "23", "30"], ["East", "41", "44"]],
+    [["Question", "Yes", "No"], ["Q1", "40", "60"], ["Q2", "55", "45"], ["Q3", "51", "49"]],
+    [["Feature", "Required", "Optional"], ["Login", "✓", "—"], ["Export", "—", "✓"], ["Alerts", "—", "✓"]],
+    [["Metric", "Q1 2024", "Q2 2024"], ["Sales", "10", "12"], ["Cost", "8", "9"], ["Staff", "4", "5"]],
+    [["", "Basic plan", "Pro plan"], ["Users", "1", "10"], ["Storage", "5 GB", "50 GB"], ["Sites", "1", "4"]],
     // A plan called Free costs "Free".
-    [["Feature", "Free", "Pro"], ["Price", "Free", "$20"], ["Seats", "3", "25"]],
+    [["Feature", "Free", "Pro"], ["Seats", "3", "25"], ["Price", "Free", "$20"], ["Sites", "1", "4"]],
   ])
     assert.deepEqual(found(rows), [rows]);
-  const words = sheet([["Plan", "Seats"], ["Free", "3"], ["Team", "25"]]);
-  assert.match(pageText(words, words), /^\| Plan \| Seats \|/);
+  // "5 GB" straight under the names could be a second line of the heading, so this one stays text.
+  assert.deepEqual(found([["", "Basic plan", "Pro plan"], ["Storage", "5 GB", "50 GB"], ["Users", "1", "10"], ["Sites", "1", "4"]]), []);
+  const words = sheet([["Plan", "Seats", "Price"], ["Free", "3", "$0"], ["Team", "25", "$12"], ["Pro", "80", "$49"]]);
+  assert.match(pageText(words, words), /^\| Plan \| Seats \| Price \|/);
+  // At the top of a later page it may go on from the page before, so its first row may be data.
+  assert.deepEqual(tables(words, true), []);
 });
 
 test("empty, broken and very large input neither throws nor stalls", () => {
@@ -215,4 +219,27 @@ test("review: a heading on two lines is not split, and no row of data becomes th
   assert.deepEqual(tables(put([[100, ["Service", "Standard", "Priority"]], [120, ["(USD)", "≤ 50 kg", "> 50 kg"]], [140, ["Domestic", "$15", "$40"]], [160, ["Express", "$30", "$75"]]])), []);
   // A heading with more room under it is ordinary.
   assert.equal(tables(put([[100, ["Product", "Year", "Price"]], [130, ["Alpha", "2022", "$5"]], [150, ["Beta", "2023", "$6"]], [170, ["Gamma", "2024", "$7"]]]))[0].rows.length, 4);
+});
+
+test("review: only a regular table is rebuilt, and no word is lost when it is not", () => {
+  type Row = [top: number, height: number, cells: Array<[text: string, left: number, right: number]>];
+  const put = (rows: Row[]): Word[] => rows.flatMap(([y, h, row]) => row.map(([text, a, b]) => ({ text, box: [a, y, b, y + h] })));
+  const kept = (name: string, rows: Row[]) => {
+    const words = put(rows);
+    assert.deepEqual(tables(words), [], name);
+    const text = pageText(words, words);
+    for (const w of words) assert.ok(text.includes(w.text), `${name}: ${w.text}`);
+  };
+  const lines = (rows: string[][], left: number[], right: number[]): Row[] => rows.map((row, i) => [10 + i * 20, 12, row.map((t, c) => [t, left[c], right[c]])]);
+  kept("a heading on two lines, a little closer", [[10, 12, [["Region", 0, 50], ["Actual", 100, 145], ["Budget", 200, 250]]], [24, 12, [["Code", 0, 35], ["2024", 100, 130], ["2025", 200, 230]]], [42, 12, [["North", 0, 40], ["120", 100, 125], ["150", 200, 225]]], [60, 12, [["South", 0, 40], ["140", 100, 125], ["180", 200, 225]]], [78, 12, [["East", 0, 40], ["141", 100, 125], ["181", 200, 225]]]]);
+  kept("no heading, amounts", lines([["Weight", "1.2 kg"], ["Battery", "18 hr"], ["Warranty", "2 yr"], ["Display", "14 in"]], [0, 120], [45, 155]));
+  kept("no heading, years", lines([["Inception", "2010"], ["Interstellar", "2014"], ["Dunkirk", "2017"], ["Tenet", "2020"]], [0, 120], [60, 150]));
+  kept("two tables side by side", lines([["Region", "Sales", "Product", "Units"], ["North", "$120", "Widget", "50"], ["South", "$140", "Gadget", "80"], ["East", "$150", "Gizmo", "90"]], [0, 100, 250, 350], [45, 135, 300, 385]));
+  kept("tables of different length side by side", lines([["Product", "Price", "Region", "Sales"], ["Bolt", "$1", "North", "$120"], ["Nut", "$2", "South", "$140"], ["Pin", "$3", "East", "$150"], ["Cap", "$4", "West", "$160"]], [0, 100, 250, 350], [45, 135, 300, 385]));
+  kept("a second table that starts with a year", lines([["Asset", "Weight", "Year", "Return"], ["Gold", "10", "2021", "4"], ["Silver", "12", "2022", "5"], ["Copper", "13", "2023", "6"]], [0, 100, 250, 350], [45, 135, 290, 385]));
+  kept("facts on an invoice", lines([["Status", "Paid"], ["Subtotal", "$450.00"], ["Shipping", "$15.00"], ["Tax", "$36.00"], ["Total", "$501.00"]], [0, 120], [60, 180]));
+  kept("a section inside a table", [...lines([["Feature", "Free", "Pro", "Enterprise"], ["Users", "1", "10", "Unlimited"]], [0, 150, 220, 300], [60, 180, 250, 370]), [50, 12, [["Security & Compliance", 0, 170]]], ...lines([["Audit logs", "Basic", "Standard", "Advanced"], ["SSO", "No", "No", "Yes"], ["SAML", "No", "No", "Yes"], ["SCIM", "No", "No", "Yes"]], [0, 150, 220, 300], [70, 190, 280, 370]).map(([y, h, row]): Row => [y + 60, h, row])]);
+  kept("a line far above", [[10, 12, [["Acme Corp", 0, 80], ["Confidential", 300, 400], ["2027", 420, 450]]], ...lines([["Subtotal", "$450.00", "1"], ["Tax", "$36.00", "2"], ["Total", "$486.00", "3"]], [0, 320, 420], [70, 390, 430]).map(([y, h, row]): Row => [y + 190, h, row])]);
+  kept("a centred name beside short codes", [[10, 12, [["Country", 50, 95], ["Revenue", 120, 165], ["Margin", 200, 240]]], ...["US", "UK", "DE"].map((c, i): Row => [30 + i * 20, 12, [[c, 0, 18], [`$${6 + i}M`, 120, 150], [`${12 + i}%`, 200, 225]]])]);
+  kept("prices in large letters", [[10, 12, [["Starter", 100, 150], ["Pro", 200, 230], ["Team", 300, 340]]], [36, 32, [["$19", 100, 145], ["$49", 200, 245], ["$99", 300, 345]]], ...["Users", "Storage", "Seats"].map((n, i): Row => [80 + i * 24, 12, [[n, 0, 50], [`${i + 5}`, 100, 110], [`${i + 25}`, 200, 220], [`${i + 100}`, 300, 325]]])]);
 });

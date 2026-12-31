@@ -158,8 +158,8 @@ test("a chart answers a question with its row, and a chart without printed value
 });
 
 test("review: a border read as a tall letter does not swallow the text around a table", () => {
-  const rows = [["Plan", "Price"], ["Free", "$0"], ["Pro", "$20"]].flatMap(([a, b], i) => [...say(10, 80 + i * 20, a), ...say(150, 80 + i * 20, b)]);
+  const rows = [["Plan", "Price", "Seats"], ["Free", "$0", "3"], ["Pro", "$20", "25"], ["Team", "$30", "80"]].flatMap(([a, b, c], i) => [...say(10, 80 + i * 20, a), ...say(150, 80 + i * 20, b), ...say(290, 80 + i * 20, c)]);
   const above = { text: "Prices exclude tax.", box: [10, 10, 170, 22] };
-  const text = pageText([above, ...rows], [...say(10, 10, above.text), ...rows, { text: "|", box: [190, 0, 194, 212] }]);
-  assert.match(text, /^Prices exclude tax\.\n\n\| Plan \| Price \|/);
+  const text = pageText([above, ...rows], [...say(10, 10, above.text), ...rows, { text: "|", box: [340, 0, 344, 212] }]);
+  assert.match(text, /^Prices exclude tax\.\n\n\| Plan \| Price \| Seats \|/);
 });

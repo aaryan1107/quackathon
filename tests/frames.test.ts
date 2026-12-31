@@ -88,7 +88,7 @@ function convert(t: TestContext, cells: Cell[], chart = "exit 0") {
   return { request: JSON.parse(r.stdout), report: JSON.parse(r.stderr), calls: readFileSync(log, "utf8").trim().split("\n") };
 }
 
-const plans: Cell[] = [["Plan", "Seats", "Price"], ["Team", "25", "$12"], ["Business", "100", "$30"]].flatMap((row, y) =>
+const plans: Cell[] = [["Plan", "Seats", "Price"], ["Team", "25", "$12"], ["Business", "100", "$30"], ["Partner", "150", "$45"]].flatMap((row, y) =>
   row.map((text, x): Cell => [text, 20 + x * 200, 20 + y * 60]),
 );
 
@@ -97,7 +97,7 @@ test("a sentence wrapped under a table stays whole", (t) => {
   if (!made) return;
   assert.deepEqual(
     made.request.inputs[0].segments.filter((s: { startSeconds: number }) => s.startSeconds === 0).map((s: { text: string }) => s.text),
-    [team, business, "CSV export is not available on Free."],
+    [team, business, "Plan: Partner; Seats: 150; Price: $45", "CSV export is not available on Free."],
   );
 });
 
