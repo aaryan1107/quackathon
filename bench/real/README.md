@@ -31,6 +31,8 @@ Twelve other articles were used for development. The sealed ones were first open
 | Gemini Carbon | 102/112 | 84/112 | **97/112** |
 | Source tokens per article | 5,504 | 927 | **1,475 (73% fewer)** |
 
+**On the code of 1 January (`d638b42`, PR 46):** both sides were run once more with Sonnet 5.6. The whole article got 99/112 and answered 10 of 56 unanswerable questions. QuackLens got 96/112 with 1,461 source tokens (73% fewer) and answered 6 of 56. No call failed.
+
 **On the code of 31 December, evening (`c57156c`):** one more Sonnet run with QuackLens only got 97/112 with 1,465 source tokens (73% fewer), and answered 6 of 56 unanswerable questions. The whole-article side was not run again. Retrieval alone: the answer is in the result for 51/56, and 48/56 unanswerable questions are left open, at 509 tokens a question.
 
 In the four earlier runs with Sonnet, it answered 5 of 56 unanswerable questions each time. With the whole article it answered 8 to 10.
