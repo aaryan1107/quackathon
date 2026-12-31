@@ -22,7 +22,7 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
       }),
     );
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["check_answer", "find", "inspect", "memory", "open", "open_evidence", "quacklens_integrated", "quacklens_intelligence", "quacklens_search", "quacklens_verify", "research"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["check_answer", "find", "inspect", "memory", "open", "open_evidence", "quacklens_integrated", "quacklens_intelligence", "quacklens_search", "quacklens_verify", "research", "save_findings"]);
     assert(!JSON.stringify(tools).includes('"project"'));
     const call = async (name: string, args: Record<string, unknown>) => {
       const r = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: { text: string }[] };
