@@ -1,6 +1,7 @@
 /** Plain words for the reason codes in an Evidence Map. */
 export const GAP_TEXT: Record<string, string> = {
   missing_evidence: "Nothing that was read answers this.",
+  answer_unchecked: "The local readers were busy, so this was matched on words alone.",
   weak_match: "Only related passages turned up. None clearly answers this.",
   version_unavailable: "Only other versions were found.",
   visual_unexamined: "This depends on something shown on screen, which was not examined.",

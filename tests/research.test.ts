@@ -1497,6 +1497,7 @@ test("a local reader can take back what the word rules chose, and the gap then s
   assert.equal(gap(map, "weak_match").question, "q1");
   const near = map.evidence.find((e: any) => e.id === map.questions[0].near[0]);
   assert.equal(near.unconfirmed, true);
+  assert.equal(map.questions[0].answer, "not_found");
   const none = await research({ query: "Tern Harbour", questions: ["How much does the ferry cost?"], inputs: request.inputs, budget: { maxCalls: 0 } });
   assert.deepEqual([none.questions[0].candidates, gap(none, "weak_match").missing], [[], "a price"]);
 });
@@ -1519,10 +1520,19 @@ test("a reader of short answers does not turn down a yes or no question, or one 
   assert.match(await ask("How many requests can a key make, and which keys are the exception?", "# Limits\n\nA key can make 100 requests. Trial keys are the exception."), /100 requests/);
 });
 
-test("when a local reader fails, the word rules decide and the trace says so", async () => {
+test("when a local reader fails, the word rules decide and the reply says so", async () => {
   setReader(async () => { throw new Error("busy"); });
   const request = { query: "Tern Harbour", questions: ["When was the harbour opened?"], inputs: [md("https://h.example/t", HARBOUR)] };
   const map = await research({ ...request, budget: offline });
   assert.deepEqual(quotes(map), ["The harbour opened in 1911."]);
   assert.equal(map.usage.read, undefined);
+  assert.equal(map.questions[0].answer, "unchecked_candidate");
+  assert.equal(gap(map, "answer_unchecked").question, "q1");
+  // Neither is said when nobody asked for the readers, and a failed check is not kept for the next time.
+  const words = await research({ ...request, budget: { maxCalls: 0 } });
+  assert.equal(words.questions[0].answer, "candidate");
+  assert(!words.gaps.some((g: any) => g.reason === "answer_unchecked"));
+  setReader(async (_q, passages) => passages.map((p) => (/1911/.test(p.text) ? 9 : -9)));
+  const again = await research({ ...request, budget: offline });
+  assert.deepEqual([again.questions[0].answer, again.usage.read], ["candidate", true]);
 });

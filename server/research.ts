@@ -114,7 +114,8 @@ export interface Source {
 export interface EvidenceMap {
   status: Status;
   notice: string;
-  questions: Array<Question & { candidates: string[]; qualifiers?: string[]; near?: string[] }>;
+  /** answer says in a word where each question stands. unchecked_candidate: the local readers were asked for and did not run. */
+  questions: Array<Question & { answer: "candidate" | "unchecked_candidate" | "not_found"; candidates: string[]; qualifiers?: string[]; near?: string[] }>;
   evidence: Evidence[];
   sources: Source[];
   gaps: Gap[];
@@ -827,10 +828,13 @@ async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<st
 }
 
 /** Local readers look at the best passages for every question. Without them the word rules decide, and usage.read is absent. */
-async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Meter): Promise<Map<string, Map<string, number>> | undefined> {
+async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Meter): Promise<{ opinions?: Map<string, Map<string, number>>; unchecked: Set<string> }> {
+  const unchecked = new Set<string>();
   const read = reader();
-  if (!read || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
-  const signal = AbortSignal.timeout(Math.min(15000, meter.remainingMs()));
+  if (!read || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unchecked };
+  for (const q of state.questions) if (ranking.questions.get(q.id)!.top.length) unchecked.add(q.id);
+  // A busy machine can take this long. The request's own deadline still comes first.
+  const signal = AbortSignal.timeout(Math.max(1, Math.min(25_000, meter.remainingMs())));
   const started = Date.now();
   const opinions = new Map<string, Map<string, number>>();
   let ok = true;
@@ -838,18 +842,20 @@ async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Mete
     for (const q of state.questions) {
       const { top } = ranking.questions.get(q.id)!;
       if (!top.length) continue;
+      signal.throwIfAborted();
       state.counters.modelCalls++;
       const scores = await read(q.text, top.map((u) => {
         const about = [...new Set([docTitle(state.docs[u.doc]!), u.slice.path.at(-1)])].filter(Boolean).map((t) => `${t!.slice(0, 120)}. `).join("");
         return { before: about + (u.before ? `${u.before} ` : ""), text: u.text, after: u.after ? ` ${u.after}` : "" };
       }), signal);
       opinions.set(q.id, new Map(top.map((u, i) => [u.key, scores[i]])));
+      unchecked.delete(q.id);
     }
   } catch {
     ok = false; // the questions read so far keep their result
   }
   state.steps.push({ step: "read", route: "local readers", ok, ...(ok ? {} : { reason: "model_unavailable" }), ms: Date.now() - started });
-  return opinions.size ? opinions : undefined;
+  return { ...(opinions.size ? { opinions } : {}), unchecked };
 }
 /** An upload without a title is named after its address, which says nothing about it. */
 const docTitle = (d: Doc) => (/^\S*[./]\S*$/.test(d.title) ? undefined : d.title);
@@ -873,7 +879,7 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
 const CONDITIONS = 6;
 
-function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean, read: boolean): EvidenceMap {
+function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean, read: boolean, unchecked: Set<string>): EvidenceMap {
   const { docs, budget, counters } = state;
   const id = (unit: Unit) => {
     const known = Object.entries(state.registry).find(([, r]) => r.doc === unit.doc && r.slice === unit.slice.id && r.quote === unit.text && r.start === unit.start);
@@ -925,6 +931,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       });
     }
   });
+  for (const question of unchecked) gap({ question, reason: "answer_unchecked" }, false);
   const unresolved = open.some(Boolean) || state.enumerate;
   if (meter.stopped) gap({ reason: meter.stopped, resume: state.id });
   for (const chain of state.chains) {
@@ -1045,6 +1052,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
         const qualifiers = ids([...results[i].qualifiers, ...results[i].conditions]);
         return {
           ...q,
+          answer: !results[i].candidates.some(has) ? "not_found" : unchecked.has(q.id) ? "unchecked_candidate" : "candidate",
           candidates: ids(results[i].candidates),
           ...(qualifiers.length ? { qualifiers } : {}),
           ...(near.length ? { near } : {}),
@@ -1242,15 +1250,15 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     const pool = new Pool(state.docs, state);
     const similarity = await byMeaning(state, pool, meter);
     const first = pool.rank(similarity);
-    const read = await byReading(state, pool, first, meter);
-    const ranking = read ? pool.rank(similarity, read) : first;
-    const map = buildMap(state, ranking, meter, !!similarity, !!read);
+    const { opinions, unchecked } = await byReading(state, pool, first, meter);
+    const ranking = opinions ? pool.rank(similarity, opinions) : first;
+    const map = buildMap(state, ranking, meter, !!similarity, !!opinions, unchecked);
     state.counters.elapsedMs = map.usage.elapsedMs;
     state.ranked = [...ranking.omitted, ...state.extraOmitted];
     state.map = map;
     if (state.memory && cacheMode() === "live") await learn(ns, state, map).catch(() => {}); // the answer stands without it
     await writeJson(taskFile(ns, state.id), state);
-    if (body.continuation === undefined) await keepForRepeat(ns, state, meter).catch(() => {});
+    if (body.continuation === undefined && !unchecked.size) await keepForRepeat(ns, state, meter).catch(() => {});
     return map;
   } finally {
     running.delete(state.id);
