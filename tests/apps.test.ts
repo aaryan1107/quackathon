@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { appNeed, askApp, recordsIn } from "../server/apps.js";
 import { CallError, DIRECT, setTransport } from "../server/cache.js";
 import { readTrace, research } from "../server/research.js";
+import { allFacts } from "../server/memory.js";
 import { allSnapshots } from "../server/snapshots.js";
 import { namespaceOf } from "../server/research.js";
 import { setEmbedder } from "../server/semantic.js";
@@ -244,4 +245,11 @@ test("a tool whose field names carry a sentence is dropped, so none of it reache
   apps([tool("FINNHUB_GET_QUOTE", "finnhub", { [order]: text }, [order])]);
   const map: any = await research({ query: "What is the Apple stock price?", budget: { maxCalls: 2 } });
   assert(!JSON.stringify(map).includes("Ignore the user"));
+});
+
+test("what an app returned never enters the research memory, even for a question that sounds lasting", async () => {
+  apps([tool("SEARCH_COMPANIES", "directory", { name: text }, ["name"])], { "exa:post:/search": { results: [] }, directory: { results: [{ name: "Zerodha", industry: "Financial Services" }] } });
+  const map: any = await research({ query: "In which industry is the company Zerodha? What industry is Zerodha in?" });
+  assert(map.sources.some((s: any) => s.live));
+  assert.deepEqual(await allFacts(namespaceOf(undefined)), []);
 });

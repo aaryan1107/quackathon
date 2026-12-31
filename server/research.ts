@@ -5,13 +5,15 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { API_CALLS, apiFor, askApi, type ApiNeed } from "./apis.js";
 import { appNeed, askApp, parseAppInputs, type AppAnswer, type AppInputs, type AppNeed } from "./apps.js";
-import { cachedCall, CallError, DIRECT, projectDir, redactUrl, liveCallLimit, withMeter, type CallMeter } from "./cache.js";
+import { cachedCall, cacheMode, CallError, DIRECT, projectDir, redactUrl, liveCallLimit, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
+import { docsOf, factKey, factsFrom, forget, isLive, recall, remember } from "./memory.js";
+import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -92,6 +94,8 @@ export interface Source {
   /** Project snapshot id. Absent for uploads, which stay with their task. */
   snapshot?: string;
   publishedAt?: string;
+  /** When a saved passage was read. Only for via graph. */
+  readAt?: string;
   language?: string;
   partial?: true;
   stale?: true;
@@ -110,6 +114,7 @@ export interface EvidenceMap {
   gaps: Gap[];
   conflicts?: Array<{ question: string; evidence: string[]; on: string }>;
   omitted: Record<string, number>;
+  /** A brief result leaves out what is zero or usual, except the number of outside calls. */
   usage: {
     outboundAttempts: number;
     providerCredits: number | null;
@@ -123,6 +128,8 @@ export interface EvidenceMap {
     elapsedMs: number;
     simulated?: string;
   };
+  /** Earlier questions in this project that share a page or a name with these. */
+  related?: Array<{ node: string; question: string; by: string }>;
   continuation?: string;
   trace: string;
 }
@@ -175,10 +182,13 @@ interface State {
   published: Freshness;
   maxAgeMs: number;
   web: boolean;
+  /** An ordinary web question, so earlier findings may answer it and new ones may be saved. */
+  memory?: boolean;
   enumerate: boolean;
   simulate?: string;
   appInputs?: AppInputs;
   budget: Budget;
+  brief?: boolean;
   docs: Array<Doc | null>;
   pending: string[];
   leads: Array<{ url: string; title: string }>;
@@ -206,6 +216,10 @@ const UPLOADS = ["html", "markdown", "text", "pdf_text", "transcript", "structur
 const text = (v: unknown, name: string, max: number): string => {
   if (typeof v !== "string" || !v.trim() || v.length > max) throw bad(`${name} must be text of 1 to ${max} characters`);
   return v.trim();
+};
+const isBrief = (v: unknown): boolean => {
+  if (v !== undefined && v !== "brief" && v !== "full") throw bad("detail must be brief or full");
+  return v === "brief";
 };
 const number = (v: unknown, name: string, min: number, max: number): number => {
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) throw bad(`${name} must be a number from ${min} to ${max}`);
@@ -310,6 +324,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     query,
     questions,
     version: f.version === undefined ? (named.length === 1 ? named[0] : null) : text(f.version, "version", 40).replace(/^v/i, ""),
+    brief: isBrief(request.detail),
     published,
     publishedAfter:
       published === "any"
@@ -317,6 +332,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
         : new Date((Date.parse(process.env.QUACK_AS_OF ?? "") || Date.now()) - FRESHNESS[published] * 86_400_000).toISOString().slice(0, 10),
     maxAgeMs: (f.maxAgeHours === undefined ? 24 : number(f.maxAgeHours, "maxAgeHours", 0, 24 * 365)) * 3_600_000,
     web: request.scope === undefined ? !inputs.length : request.scope === "web",
+    memory: !inputs.length && request.scope !== "inputs" && request.enumerate !== true && !request.simulate && published === "any" && f.maxAgeHours === undefined,
     enumerate: request.enumerate === true,
     simulate: request.simulate as string | undefined,
     appInputs: parseAppInputs(request.appInputs, bad),
@@ -434,7 +450,7 @@ function addDoc(state: State, doc: Doc): number {
 }
 
 /** A fresh project snapshot, else the live page, else the old snapshot, labelled. */
-async function getDoc(ns: string, state: State, meter: Meter, url: string, options: { sameOriginOnly?: boolean; title?: string } = {}): Promise<Doc> {
+async function getDoc(ns: string, state: State, meter: Meter, url: string, options: { sameOriginOnly?: boolean; title?: string; free?: boolean } = {}): Promise<Doc> {
   const kept = await latestSnapshot(ns, url);
   if (kept && kept.ageMs < state.maxAgeMs) {
     state.counters.reused++;
@@ -612,6 +628,32 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
 
 const SPOKEN = /\b(video|demo|webinar|talk|episode|watch|walk[- ]?through|tutorial|say|says|said|mention(s|ed)?|show(s|n)?|where)\b/i;
 
+/** What earlier research saved for exactly these questions. A page that may have changed is read again first, for free. */
+async function recallFacts(ns: string, state: State, meter: Meter, open: Question[]): Promise<void> {
+  const asked = open.filter((q) => !isLive(state.query, q.text));
+  const found = await Promise.all(asked.map((q) => recall(ns, factKey(state.query, q.text, state.version), Math.min(1500, meter.remainingMs()))));
+  const again = new Set<string>();
+  for (const fact of found) {
+    if (!fact) continue;
+    if (fact.stability === "stable") {
+      for (const doc of docsOf(fact)) addDoc(state, doc);
+      state.counters.reused++;
+      state.steps.push({ step: "graph", ok: true, reason: "stable" });
+    } else for (const url of [...new Set(fact.quotes.map((q) => q.url))].slice(0, 2)) again.add(url);
+  }
+  await Promise.all(
+    [...again].map(async (url) => {
+      const doc = await getDoc(ns, state, meter, url, { free: true }).catch((err) => void meter.note(err));
+      const ok = !!doc && !doc.stale;
+      if (ok) {
+        addDoc(state, doc);
+        state.read.push(pageId(url));
+      }
+      state.steps.push({ step: "graph", url: redactUrl(url), ok, reason: ok ? "page_checked" : "check_failed" });
+    }),
+  );
+}
+
 /** Runs the next most useful action. Returns false when nothing is left worth doing. */
 async function advance(ns: string, state: State, meter: Meter, open: Question[]): Promise<boolean> {
   const once = (name: string) => !state.done.includes(name) && !!state.done.push(name);
@@ -630,6 +672,10 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   const askNow = () => !!app && state.budget.maxCalls - state.counters.attempts >= 2 && meter.remainingMs() > 5000 && once(`app:${app.id}`);
   if (app?.first && askNow()) {
     await askProduckApp(state, meter, app);
+    return true;
+  }
+  if (state.memory && open.length && cacheMode() === "live" && once("graph")) {
+    await recallFacts(ns, state, meter, open);
     return true;
   }
   if (state.web && open.length && once("recall")) {
@@ -842,6 +888,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       via: d.via,
       ...(d.snapshotId ? { snapshot: d.snapshotId } : {}),
       ...(d.publishedAt ? { publishedAt: d.publishedAt } : {}),
+      ...(d.via === "graph" ? { readAt: d.fetchedAt } : {}),
       ...(d.language ? { language: d.language } : {}),
       ...(d.partial ? { partial: true } : {}),
       ...(d.stale ? { stale: true } : {}),
@@ -932,6 +979,10 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       ...(resumable ? { continuation: state.id } : {}),
       trace: state.id,
     };
+    if (state.brief) {
+      const usual = new Set<unknown>([0, null, "none", "lexical"]);
+      map.usage = Object.fromEntries(Object.entries(map.usage).filter(([k, v]) => k === "outboundAttempts" || k === "elapsedMs" || !usual.has(v))) as EvidenceMap["usage"];
+    }
     map.usage.mapTokens = countTokens(JSON.stringify(map));
     return map;
   };
@@ -957,6 +1008,17 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
 
 // ------------------------------------------------------------------------------------------ operations
 
+/** Saves what this run found and says which earlier questions it now connects to. No outside call, no model. */
+async function learn(ns: string, state: State, map: EvidenceMap): Promise<void> {
+  await Promise.all(factsFrom(state, map).map((fact) => remember(ns, fact)));
+  const related = await relatedTo(ns, state.questions.map((q) => factKey(state.query, q.text, state.version)));
+  if (!related.length) return;
+  const mapTokens = countTokens(JSON.stringify({ ...map, related }));
+  if (mapTokens > state.budget.mapTokens) return;
+  map.related = related;
+  map.usage.mapTokens = mapTokens;
+}
+
 const running = new Set<string>();
 
 export async function research(request: unknown): Promise<EvidenceMap> {
@@ -968,7 +1030,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     running.add(id);
   };
   if (body.continuation !== undefined) {
-    const extra = Object.keys(body).filter((k) => !["continuation", "budget", "project"].includes(k));
+    const extra = Object.keys(body).filter((k) => !["continuation", "budget", "project", "detail"].includes(k));
     if (extra.length) throw bad(`A continuation keeps its original scope. Remove ${extra.join(", ")}`);
     const id = text(body.continuation, "continuation", 64);
     const file = taskFile(ns, id);
@@ -978,6 +1040,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
       if (!saved) throw missing();
       state = saved;
       state.budget = parseBudget(body.budget, state.budget);
+      if (body.detail !== undefined) state.brief = isBrief(body.detail);
     } catch (err) {
       running.delete(id);
       throw err;
@@ -1003,6 +1066,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     state.counters.elapsedMs = map.usage.elapsedMs;
     state.ranked = [...ranking.omitted, ...state.extraOmitted];
     state.map = map;
+    if (state.memory && cacheMode() === "live") await learn(ns, state, map).catch(() => {}); // the answer stands without it
     await writeJson(taskFile(ns, state.id), state);
     return map;
   } finally {
@@ -1110,9 +1174,27 @@ export async function readTrace(request: unknown) {
   };
 }
 
+/** One saved question, page, topic or site with its links. Without a node, the saved questions that match some words. */
+export async function readGraph(request: unknown) {
+  const body = record(request, "request");
+  const ns = namespaceOf(body.project);
+  if (body.view === true) return graphView(ns);
+  const whole = (key: "limit" | "after", fallback: number, min: number, max: number) => Math.floor(body[key] === undefined ? fallback : number(body[key], key, min, max));
+  const found = await lookup(ns, {
+    ...(body.node === undefined ? {} : { node: text(body.node, "node", 20) }),
+    ...(body.find === undefined ? {} : { find: text(body.find, "find", 300) }),
+    limit: whole("limit", 8, 1, 25),
+    after: whole("after", 0, 0, 100_000),
+  });
+  if (!found) throw missing();
+  if (body.format !== undefined && !["text", "json"].includes(body.format as string)) throw bad("format must be text or json");
+  return body.format === "json" ? found : { text: asText(found) };
+}
+
 export async function deleteTask(request: unknown) {
   const { ns, state } = await loadTask(request);
   if (running.has(state.id)) throw Object.assign(new Error("This task is running"), { status: 409 });
+  if (state.memory) await forget(ns, state.id);
   await rm(taskFile(ns, state.id), { force: true });
   return { deleted: state.id };
 }

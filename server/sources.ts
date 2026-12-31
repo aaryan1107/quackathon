@@ -24,7 +24,7 @@ export interface Doc {
   url: string;
   title: string;
   kind: DocKind;
-  via: "direct" | "produck" | "snapshot" | "upload";
+  via: "direct" | "produck" | "snapshot" | "upload" | "graph";
   /** The tool a caller says an upload came from. */
   tool?: string;
   publishedAt: string | null;
@@ -310,15 +310,16 @@ async function readScraped(url: string): Promise<Doc> {
   );
 }
 
-/** The site first, then one recovery through Produck. */
-export async function readUrl(url: string, options: { sameOriginOnly?: boolean } = {}): Promise<Doc> {
+/** The site first, then one recovery through Produck, unless only a free read is wanted. */
+export async function readUrl(url: string, options: { sameOriginOnly?: boolean; free?: boolean } = {}): Promise<Doc> {
+  if (options.free && (isDirectVideoOrSocialUrl(url) || isPdf(url) || !canReadDirectly(url))) throw new ReadError("needs_provider");
   if (isDirectVideoOrSocialUrl(url)) return readMedia(url, url);
   if (isPdf(url) || !canReadDirectly(url)) return readScraped(url);
   let first: unknown;
   try {
     return await readDirect(url, !!options.sameOriginOnly);
   } catch (err) {
-    if (!recoverable(err)) throw err;
+    if (options.free || !recoverable(err)) throw err;
     first = err;
   }
   try {
