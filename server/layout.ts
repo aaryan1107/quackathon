@@ -22,6 +22,8 @@ export interface Table {
 const NUMBER = /^[~≈<>]?\s?[-+−]?\s?[$€£¥₹]?\s?(\d[\d,]*(?:\.\d+)?|\.\d+)\s?(?:%|‰|°[CF]?|[kKmMbB]n?|bn|tn|ms|s|x)?$/;
 const YEAR = /^(1[5-9]|20)\d\d$/;
 export const isNumber = (text: string) => NUMBER.test(text.trim());
+/** More words than any page holds. */
+const MAX_WORDS = 20_000;
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /** A Markdown table. Bars inside a cell are escaped so that they cannot add a column. */
@@ -42,29 +44,54 @@ function lines(labels: Label[], by: "x" | "y" | "left" | "right", tolerance: num
   return out;
 }
 
+const amount = (text: string) => Number.parseFloat(text.replace(/[−-]\s*(?=[$€£¥₹\d.])/, "-").replace(/[^\d.-]/g, ""));
+/** Numbers rising in even steps along one line look like the scale of an axis. */
+function isScale(values: Label[], along: "x" | "y"): boolean {
+  const n = [...values].sort((a, b) => a[along] - b[along]).map((v) => amount(v.text));
+  return n.length >= 3 && n[1] !== n[0] && n.every((v, i) => !i || Math.abs(v - n[i - 1] - (n[1] - n[0])) <= Math.abs(n[1] - n[0]) * 0.02);
+}
+
 /**
- * The name under (or beside) each bar with the value printed on it. Null unless every name has exactly
+ * The name under (or to the left of) each bar with the value printed on it. Null unless every name has exactly
  * one value: with two series, or an axis and no printed values, position alone does not say which is which.
  */
 export function pairValues(labels: Label[], tolerance = 3): Array<[string, string]> | null {
   if (labels.length > 400) return null;
-  let best: Array<[string, string]> | null = null;
+  const short = labels.filter((l) => !isNumber(l.text) && l.text.length <= 24 && l.text.split(" ").length <= 3);
+  let best: { names: Label[]; values: Label[] } | null = null;
   for (const [along, across] of [["x", "y"], ["y", "x"], ["y", "right"], ["y", "left"]] as const) {
     for (const names of lines(labels, across, tolerance)) {
       const words = names.filter((l) => !isNumber(l.text)).length;
       const years = names.every((l) => YEAR.test(l.text.trim()));
-      if (names.length <= (best?.length ?? 1) || (words !== names.length && !years)) continue;
-      const at = names.map((l) => l[along]).sort((a, b) => a - b);
+      if (names.length <= (best?.names.length ?? 1) || (words !== names.length && !years)) continue;
+      const row = [...names].sort((a, b) => a[along] - b[along]);
+      const at = row.map((l) => l[along]);
       const reach = Math.min(...at.slice(1).map((v, i) => v - at[i])) * 0.3;
       if (!(reach > 0)) continue;
       // The scale of an axis is printed beside the bars. A number between them has to belong to one.
-      const values = labels.filter((l) => !names.includes(l) && isNumber(l.text) && l[along] >= at[0] - reach && l[along] <= at.at(-1)! + reach);
-      const found = names.map((n) => values.filter((v) => Math.abs(v[along] - n[along]) <= reach));
-      if (values.length !== names.length || found.some((f) => f.length !== 1)) continue;
-      best = names.map((n, i): [Label, string] => [n, found[i][0].text.trim()]).sort((a, b) => a[0][along] - b[0][along]).map(([n, v]) => [n.text.trim(), v]);
+      const others = labels.filter((l) => !names.includes(l) && isNumber(l.text));
+      const inside = others.filter((l) => l[along] >= at[0] - reach && l[along] <= at.at(-1)! + reach);
+      const found = row.map((n) => inside.filter((v) => Math.abs(v[along] - n[along]) <= reach));
+      if (inside.length !== names.length || found.some((f) => f.length !== 1)) continue;
+      const values = found.map((f) => f[0]);
+      // Names stand under upright bars and to the left of lying ones. A legend above or beside the chart does not.
+      if (!values.every((v, i) => (along === "x" ? v.y < row[i].y : v.x > row[i].x))) continue;
+      // Years are the names of an axis, hardly ever the values.
+      if (values.every((v) => YEAR.test(v.text.trim()))) continue;
+      // A legend can stand level with the scale of an axis, which would give every entry a false value.
+      const level = (["x", "left", "right", "y"] as const).filter((k) => (k === "y") === (across === "y")).some((k) => {
+        const line = (l: Label) => l[k] ?? l.x;
+        if (!values.every((v) => Math.abs(line(v) - line(values[0])) <= tolerance)) return false;
+        return isScale(values, along) || others.some((o) => !values.includes(o) && Math.abs(line(o) - line(values[0])) <= tolerance);
+      });
+      if (!level) best = { names: row, values };
     }
   }
-  return best;
+  if (!best) return null;
+  // Another row of names as long as this one could be the real one, with this one its legend.
+  const chosen = best.names;
+  const rival = (["x", "y"] as const).some((by) => lines(short.filter((l) => !chosen.includes(l)), by, tolerance).some((g) => g.length >= chosen.length));
+  return rival ? null : chosen.map((n, i) => [n.text.trim(), best!.values[i].text.trim()]);
 }
 
 type Cell = { text: string; box: number[] };
@@ -84,15 +111,18 @@ function cells(words: Word[]): Cell[] {
 }
 
 function rowsOf(words: Word[]): Cell[][] {
-  const rows: Word[][] = [];
+  const rows: Array<{ words: Word[]; middle: number; height: number }> = [];
   const middle = (w: Word) => (w.box[1] + w.box[3]) / 2;
   for (const w of [...words].sort((a, b) => middle(a) - middle(b))) {
     const last = rows.at(-1);
-    const height = last && median(last.map((o) => o.box[3] - o.box[1]));
-    if (last && Math.abs(median(last.map(middle)) - middle(w)) <= Math.max(height!, w.box[3] - w.box[1]) * 0.45) last.push(w);
-    else rows.push([w]);
+    const height = w.box[3] - w.box[1];
+    if (last && Math.abs(last.middle - middle(w)) <= Math.max(last.height, height) * 0.45) {
+      last.words.push(w);
+      last.middle += (middle(w) - last.middle) / last.words.length;
+      last.height += (height - last.height) / last.words.length;
+    } else rows.push({ words: [w], middle: middle(w), height });
   }
-  return rows.map(cells);
+  return rows.map((r) => cells(r.words));
 }
 
 /** The cells of these lines placed under shared columns, or null when a cell belongs to two columns. */
@@ -129,13 +159,17 @@ function isTable(rows: string[][] | null): rows is string[][] {
     rows.slice(1).every((r) => r[0]) &&
     filled.length >= rows.flat().length * 0.7 &&
     words.reduce((a, b) => a + b, 0) / words.length <= 4 &&
-    Math.max(...words) <= 12
+    words.every((n) => n <= 12)
   );
 }
 
 /** Every table on the page with the area it covers. A title above a table is one cell, so it never starts one. */
 export function tables(words: Word[]): Table[] {
-  const rows = rowsOf(words.filter((w) => w.text.trim() && w.box.length === 4 && w.box.every(Number.isFinite)));
+  const usable = words.filter((w) => w.text.trim() && w.box.length === 4 && w.box.every(Number.isFinite));
+  if (usable.length > MAX_WORDS) return [];
+  // A border read as a tall letter would stretch the table over the text around it.
+  const tall = median(usable.map((w) => w.box[3] - w.box[1])) * 2.5;
+  const rows = rowsOf(usable.filter((w) => w.box[3] - w.box[1] <= tall));
   const out: Table[] = [];
   for (let i = 0; i < rows.length; i++) {
     let end = i;
@@ -145,7 +179,7 @@ export function tables(words: Word[]): Table[] {
       const found = grid(rows.slice(i, stop));
       if (!isTable(found)) continue;
       const boxes = rows.slice(i, stop).flat().map((c) => c.box);
-      const edge = (k: number) => Math[k < 2 ? "min" : "max"](...boxes.map((b) => b[k]));
+      const edge = (k: number) => boxes.reduce((n, b) => Math[k < 2 ? "min" : "max"](n, b[k]), boxes[0][k]);
       out.push({ rows: found, box: [0, 1, 2, 3].map(edge) });
       i = stop - 1;
       break;

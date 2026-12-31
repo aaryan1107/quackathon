@@ -300,7 +300,7 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
   $("img[alt], svg[aria-label], svg [aria-label], canvas[aria-label], [title]").each((_, el) => {
     for (const attr of ["alt", "aria-label", "title"]) {
       const value = $(el).attr(attr);
-      if (value && looksLikeInstruction(value)) {
+      if (value && looksLikeInstruction(stripInvisible(value))) {
         note(el, "image-alt", value);
         $(el).removeAttr(attr);
       }

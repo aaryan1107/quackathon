@@ -65,12 +65,14 @@ function readChart(image: Buffer, words: Line[]): string {
 /** One line for each fact, because a timed line is quoted on its own: a table row carries its column names. */
 function timedLines(text: string): string[] {
   let names: string[] | undefined;
-  return text.split("\n").flatMap((line) => {
-    if (!line.startsWith("|")) return (names = undefined), line.trim() ? [line.trim()] : [];
-    const cells = line.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim());
-    if (!names) return (names = cells), [];
-    if (cells.every((c) => c === "---")) return [];
-    return [cells.map((c, i) => `${names![i]}: ${c}`).join("; ")];
+  const all = text.split("\n");
+  const cut = (line: string) => line.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim());
+  return all.flatMap((line, i) => {
+    if (/^\|( --- \|)+$/.test(all[i + 1] ?? "")) return (names = cut(line)), [];
+    if (names && /^\|( --- \|)+$/.test(line)) return [];
+    if (names && line.startsWith("|") && line.endsWith("|")) return [cut(line).map((c, k) => `${names![k]}: ${c}`).join("; ")];
+    names = undefined;
+    return line.trim() ? [line.trim()] : [];
   });
 }
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");

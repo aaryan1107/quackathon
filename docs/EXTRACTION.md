@@ -23,12 +23,12 @@ Use the actual source URL and an authorized local file. The URL is citation meta
 | Source | What is read |
 | --- | --- |
 | Chart drawn on the page (SVG), inside or outside a figure | The points a chart library describes for screen readers, as written. Otherwise each printed value goes to the one label it lines up with, under the heading "Value, matched by position". |
-| Canvas chart | Only the page's own description and fallback table. The drawing itself cannot be read. |
+| Canvas chart | Only the page's own short description. The drawing cannot be read, and fallback content is never on screen, so it is ignored. |
 | Table in HTML | Merged cells are filled in under every header they cover. |
 | Table in a PDF, picture or video frame | Rebuilt when every cell falls in one column and every column has a name. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
 | Bar chart in a picture | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
 
-A chart is left as plain labels when a value could belong to two bars, when bars have no printed values, or when there are two series. Heights, slices, lines and colours are never measured.
+A chart is left as plain labels when a value could belong to two bars, when bars have no printed values, when there are two series, when a legend stands level with an axis, or when a label is turned, scaled or moved in a way that is not certain. Heights, slices, lines and colours are never measured.
 
 **Measured on 1 January 2027**, with pictures generated for the purpose:
 
