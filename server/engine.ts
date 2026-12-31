@@ -15,6 +15,8 @@ import {
   type WarningItem,
 } from "./analyzer.js";
 import { cachedCall } from "./cache.js";
+import { givesOrders } from "./evidence.js";
+import { isHiddenService, refuseHidden } from "./guard.js";
 import { loadPage } from "./pages.js";
 import { extractProduckBody } from "./produck.js";
 import { backingSentences, isNegated, relevance } from "./rank.js";
@@ -206,6 +208,8 @@ export interface FindSource {
   networkMs: number;
   results: number;
   error?: string;
+  /** Links left out because they lead to the dark web. */
+  dropped?: number;
   /** Routes the Produck catalogue offered, before the allow-list was applied. */
   offered?: string[];
 }
@@ -286,15 +290,17 @@ export async function find(params: {
       engine !== "exa" && engine !== "tavily"
         ? specialistHits(engine, outcome.value.response)
         : (extractProduckBody<{ results?: Hit[] }>(outcome.value.response).results ?? []);
+    const dropped = hits.filter((hit) => hit.url && isHiddenService(hit.url)).length;
     sources.push({
       route,
       ok: true,
       cached: outcome.value.cached,
       networkMs: outcome.value.networkMs,
       results: hits.length,
+      ...(dropped ? { dropped } : {}),
     });
     hits.forEach((hit, rank) => {
-      if (!hit.url || !/^https?:\/\//i.test(hit.url)) return;
+      if (!hit.url || !/^https?:\/\//i.test(hit.url) || isHiddenService(hit.url)) return;
       const key = pageKey(hit.url);
       const date = (hit.publishedDate ?? hit.published_date)?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
       const entry = merged.get(key) ?? { url: hit.url, title: hit.title || hit.url, date, engines: [], fused: 0 };
@@ -328,10 +334,11 @@ export async function find(params: {
     .slice(0, 8)
     .map(({ entry, trustScore, whyItFits }) => ({
       url: entry.url,
-      title: entry.title,
+      // A hostile title says nothing about the page, so the page stays and only its title is withheld.
+      title: givesOrders(entry.title) ? (URL.parse(entry.url)?.hostname ?? "") : entry.title,
       date: entry.date,
       trustScore,
-      whyItFits: entry.engines.length > 1 ? `found by multiple engines; ${whyItFits}` : whyItFits,
+      whyItFits: `${givesOrders(entry.title) ? "title withheld: it gives orders to an agent; " : ""}${entry.engines.length > 1 ? "found by multiple engines; " : ""}${whyItFits}`,
       engines: entry.engines,
       hasVideoHint: isDirectVideoOrSocialUrl(entry.url),
     }));
@@ -363,6 +370,7 @@ export async function inspect({
   query?: string;
   all?: boolean;
 }) {
+  refuseHidden(input);
   const url = normalize(input),
     started = performance.now(),
     dir = folder(url);

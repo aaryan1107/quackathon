@@ -3,6 +3,7 @@
 import { lookup } from "node:dns";
 import { get } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { isHiddenHost, isHiddenService } from "./guard.js";
 import { CallError } from "./produck.js";
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 
@@ -36,16 +37,16 @@ export function isPublicAddress(address: string): boolean {
   return GLOBAL6.check(address, "ipv6") && !TUNNEL6.check(address, "ipv6");
 }
 
-/** Names that can only mean this machine or a private network. */
+/** False for names that can only mean this machine or a private network, and for hidden services and their gateways. */
 export function isPublicHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   if (isIP(host)) return isPublicAddress(host);
-  return host.includes(".") && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/.test(host);
+  return host.includes(".") && !isHiddenHost(host) && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/.test(host);
 }
 
 export function canReadDirectly(url: string): boolean {
   const u = URL.parse(url);
-  return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && isPublicHost(u.hostname);
+  return !!u && u.protocol === "https:" && !u.port && !u.username && !u.password && isPublicHost(u.hostname) && !isHiddenService(url);
 }
 
 /** Final: another route would only pass the address to someone else. */

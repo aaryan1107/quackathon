@@ -7,6 +7,7 @@ import { pairHealth, scorePairs } from "./neural.js";
 import { dense, fallback, fuse, linear, modelHealth, order, propose } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
+import { refuseQuestion } from "./guard.js";
 import { admissible, passage, verify, type Passage } from "./verdict.js";
 import { research } from "./research.js";
 
@@ -50,10 +51,17 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
     models.push({ model, tokens: Number.isSafeInteger(tokens) ? tokens : null });
   const failures: string[] = [],
     gaps: string[] = [];
-  const budget =
-    evidence.length > 0 || mode === "verify" || cacheMode() === "replay" || process.env.QUACK_PUBLIC_LOOKUP !== "1"
-      ? 0
-      : maxCalls;
+  // Supplied passages are data. Only a question can be an order, and only one that would be looked up.
+  if (mode !== "verify") refuseQuestion(query);
+  // The caller's allowance is used as given or not at all, and then the trace says why.
+  const withheld =
+    mode === "verify" ? "verify_makes_no_calls"
+    : evidence.length ? "evidence_supplied"
+    : cacheMode() === "replay" ? "replay_mode"
+    : process.env.QUACK_PUBLIC_LOOKUP !== "1" ? "public_lookup_off"
+    : null;
+  const budget = withheld ? 0 : maxCalls;
+  if (maxCalls && (withheld === "replay_mode" || withheld === "public_lookup_off")) gaps.push(`Allowed calls were not made: ${withheld}.`);
   const rows: Passage[] = evidence.filter(admissible);
   if (rows.length !== evidence.length) gaps.push("Excluded unsafe or invalid evidence.");
   const check = mode === "verify" || mode === "integrated";
@@ -63,7 +71,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
         .filter(Boolean)
     : [];
   if (atoms.length > 16) throw Object.assign(Error("Limit the request to 16 statements"), { status: 400 });
-  const needs = !evidence.length && !givesOrders(query) && mode !== "verify";
+  const needs = !evidence.length && mode !== "verify";
   const questions = needs ? [...new Set(query.split(/(?<=\?)\s+/))] : [];
   if (questions.length > 2) throw Object.assign(Error("Submit at most two lookup questions"), { status: 400 });
   const probes = await Promise.all(questions.map((q) => knowledge(q, 0, signal)));
@@ -139,17 +147,17 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       process.env.QUACK_WEB_FALLBACK === "1" &&
       budget > calls &&
       !signal.aborted &&
-      Date.now() - start < 42000 &&
-      !calls
+      Date.now() - start < 42000
     ) {
       route = "research";
+      if (result.calls) gaps.push(...result.gaps); // what the public record's own failure was
       level = Math.max(level, 2);
       const map = await optional("research", () =>
         research({
           query,
           project: "adaptive-local",
           scope: "web",
-          budget: { maxCalls: budget, maxCredits: 0, localModel: false, deadlineMs: 44000 - (Date.now() - start) },
+          budget: { maxCalls: budget - calls, maxCredits: 0, localModel: false, deadlineMs: 44000 - (Date.now() - start) },
         }),
       );
       if (map) {
@@ -228,6 +236,8 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
     level,
     alternatives: ["supplied", "graph", "public", "research"],
     budget,
+    requestedCalls: maxCalls,
+    ...(maxCalls && withheld ? { withheld } : {}),
     calls,
     reused: recalled,
     models,

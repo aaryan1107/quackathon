@@ -8,6 +8,7 @@ import { appNeed, askApp, parseAppInputs, type AppAnswer, type AppInputs, type A
 import { cachedCall, cacheMode, CallError, DIRECT, projectDir, redactUrl, liveCallLimit, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
+import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
@@ -202,6 +203,8 @@ interface State {
   steps: Step[];
   extraOmitted: Omitted[];
   registry: Record<string, Registered>;
+  /** Why the last run ended. */
+  ended?: "answered" | "call_budget" | "deadline" | "nothing_left";
   map?: EvidenceMap;
   ranked?: Omitted[];
 }
@@ -232,6 +235,7 @@ const record = (v: unknown, name: string): Record<string, unknown> => {
 
 function readableUrl(v: unknown): string {
   const url = normalize(text(v, "url", 2048));
+  refuseHidden(url);
   if (!isPublicHost(new URL(url).hostname)) throw bad("Only public web addresses can be read. For a private page, paste its text instead.");
   return url;
 }
@@ -243,14 +247,18 @@ function parseInput(value: unknown): Input {
   if (kind === "snapshot") return { kind, id: text(input.id, "snapshot id", 64) };
   if (kind === "search_results") {
     if (!Array.isArray(input.results)) throw bad("search_results needs a results list");
+    const dropped: string[] = [];
     const results = input.results.slice(0, 20).flatMap((r) => {
       try {
         return [{ url: readableUrl(r?.url), title: typeof r?.title === "string" ? r.title.slice(0, 200) : "" }];
       } catch {
+        // One bad link is left out by itself. The address is not repeated: it may be an attack.
+        const u = URL.parse(String(r?.url));
+        dropped.push(!u ? "invalid_address" : isHiddenService(u.href) ? "hidden_service" : isPublicHost(u.hostname) ? "invalid_address" : "private_address");
         return [];
       }
     });
-    return { kind, results };
+    return { kind, results, dropped };
   }
   if (typeof kind !== "string" || !UPLOADS.includes(kind)) throw bad(`Unknown input kind. Use url, snapshot, search_results, ${UPLOADS.join(", ")}`);
   const upload: Upload = { kind: kind as Upload["kind"], url: normalize(text(input.url, "input url", 2048)) };
@@ -303,12 +311,15 @@ const taskFile = (ns: string, id: string) => {
   return path.join(projectDir(ns), "tasks", `${id}.json`);
 };
 
+const dropLinks = (state: State, reasons: string[]) => void state.steps.push(...reasons.map((reason) => ({ step: "drop_link", ok: false, reason })));
+
 async function createState(request: Record<string, unknown>, ns: string): Promise<State> {
   const query = text(request.query, "query", 1000);
   if (request.questions !== undefined && (!Array.isArray(request.questions) || request.questions.length > 8))
     throw bad("Use at most 8 questions, as a list");
   const asked = (request.questions as unknown[] | undefined)?.map((q) => text(q, "question", 300)) ?? [];
   const questions = (asked.length ? asked : [query.slice(0, 300)]).map((t, i) => ({ id: `q${i + 1}`, text: t }));
+  [query, ...asked].forEach(refuseQuestion);
   if (request.inputs !== undefined && (!Array.isArray(request.inputs) || request.inputs.length > 20))
     throw bad("Use at most 20 inputs, as a list");
   const inputs = ((request.inputs as unknown[]) ?? []).map(parseInput);
@@ -342,7 +353,10 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
   };
   for (const input of inputs) {
     if (input.kind === "url") state.pending.push(input.url);
-    else if (input.kind === "search_results") state.leads.push(...input.results.map((r) => ({ url: r.url, title: r.title ?? "" })));
+    else if (input.kind === "search_results") {
+      state.leads.push(...input.results.map((r) => ({ url: r.url, title: r.title ?? "" })));
+      dropLinks(state, input.dropped ?? []);
+    }
     else if (input.kind === "snapshot") {
       const found = await snapshotById(ns, input.id);
       if (!found) state.failures.push({ reason: "snapshot_unavailable" });
@@ -428,11 +442,15 @@ class Meter implements CallMeter {
 
   /** Errors that end or shape the whole task, rather than one source. */
   note(err: unknown): string {
-    if (err instanceof ReadError) return err.reason;
+    if (err instanceof ReadError) {
+      if (err.reason === "hidden_service") this.state.steps.push({ step: "skip", ok: false, reason: err.reason });
+      return err.reason;
+    }
     if (!(err instanceof CallError)) return "source_failed";
     if (err.scope === "local") {
       if (err.kind === "deadline" || err.kind === "call_budget") this.stopped ??= err.kind;
       else this.refused.add(err.kind);
+      if (err.kind === "hidden_service") this.state.steps.push({ step: "skip", ok: false, reason: err.kind });
       return err.kind;
     }
     if (err.scope === "site") return err.status === 401 || err.status === 403 ? "access_restricted" : err.status === 429 ? "site_rate_limited" : err.status && err.status < 500 ? "page_missing" : "source_failed";
@@ -614,8 +632,11 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
   const query = [state.query, ...(engine === "exa" ? focus : focus.slice(0, 1))].join(" ").slice(0, 380);
   try {
     const found = await find({ query, freshness: state.published, engines: [engine] });
-    const fresh = found.results.filter(
-      (r) => isPublicHost(URL.parse(r.url)?.hostname ?? "") && !state.read.includes(pageId(r.url)) && !state.leads.some((l) => pageId(l.url) === pageId(r.url)),
+    dropLinks(state, found.sources.flatMap((s) => Array<string>(s.dropped ?? 0).fill("hidden_service")));
+    const reachable = found.results.filter((r) => isPublicHost(URL.parse(r.url)?.hostname ?? ""));
+    dropLinks(state, Array<string>(found.results.length - reachable.length).fill("private_address"));
+    const fresh = reachable.filter(
+      (r) => !state.read.includes(pageId(r.url)) && !state.leads.some((l) => pageId(l.url) === pageId(r.url)),
     );
     state.leads.push(...fresh.map((r) => ({ url: r.url, title: r.title })));
     state.leadsRead = 0;
@@ -652,6 +673,13 @@ async function recallFacts(ns: string, state: State, meter: Meter, open: Questio
       state.steps.push({ step: "graph", url: redactUrl(url), ok, reason: ok ? "page_checked" : "check_failed" });
     }),
   );
+}
+
+async function readLeads(ns: string, state: State, meter: Meter): Promise<true> {
+  const batch = state.leads.splice(0, 2);
+  state.leadsRead += batch.length;
+  await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
+  return true;
 }
 
 /** Runs the next most useful action. Returns false when nothing is left worth doing. */
@@ -726,10 +754,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   }
   // Four results per search are enough before trying something else. Links the caller supplied are all wanted.
   if (state.leads.length && (state.leadsRead < 4 || !state.web)) {
-    const batch = state.leads.splice(0, 2);
-    state.leadsRead += batch.length;
-    await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
-    return true;
+    return readLeads(ns, state, meter);
   }
   // One search and its best pages have not answered it. An app that holds such records comes before a second search.
   if (app && state.done.includes("exa") && askNow()) {
@@ -742,6 +767,8 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
         await search(state, meter, engine, open);
         return true;
       }
+  // Every other route is spent. Results already found are read before giving up, as far as the caller's budget goes.
+  if (state.leads.length) return readLeads(ns, state, meter);
   return false;
 }
 
@@ -1052,12 +1079,16 @@ export async function research(request: unknown): Promise<EvidenceMap> {
   }
   try {
     const meter = new Meter(ns, state);
+    state.ended = undefined;
     await withMeter(meter, async () => {
       while (!meter.stopped) {
         const { questions } = new Pool(state.docs, state).rank();
         const open = state.questions.filter((q) => !questions.get(q.id)!.candidates.length);
-        if (!(await advance(ns, state, meter, open))) break;
+        if (await advance(ns, state, meter, open)) continue;
+        state.ended = open.length ? "nothing_left" : "answered";
+        break;
       }
+      state.ended = meter.stopped ?? state.ended;
     });
     const pool = new Pool(state.docs, state);
     const similarity = await byMeaning(state, pool, meter);
@@ -1158,6 +1189,8 @@ export async function readTrace(request: unknown) {
     query: state.query,
     status: state.map?.status,
     budget: state.budget,
+    used: { calls: state.counters.attempts, elapsedMs: state.counters.elapsedMs },
+    ended: state.ended,
     scope: state.web ? "web" : "inputs",
     steps: state.steps,
     sources: state.docs.flatMap((d, i) =>

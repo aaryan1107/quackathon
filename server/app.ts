@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
 import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, research } from "./research.js";
+import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
 import { find, inspect, open, AgentRole, Freshness } from "./engine.js";
@@ -78,6 +79,7 @@ export function createApp() {
         res.status(400).json({ error: "query is required" });
         return;
       }
+      refuseQuestion(query);
       const result = await find({ query: query.trim(), role, freshness, discover: req.body.discover === true });
       res.json(result);
     } catch (err) {
@@ -145,7 +147,8 @@ export function createApp() {
       return res.status(400).json({ error: "Two URLs required" });
     try {
       res.json({ changes: await watch(before, after) });
-    } catch {
+    } catch (err) {
+      if ((err as { status?: number }).status === 403) return res.status(403).json({ error: (err as Error).message });
       res.status(422).json({ error: "Could not compare snapshots" });
     }
   });

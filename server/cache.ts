@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchDirect, requirePublic } from "./direct.js";
+import { isHiddenService } from "./guard.js";
 import { CallError, callProduck, type ProduckPayload } from "./produck.js";
 import { callProduckApp, isAppRoute } from "./produck-apps.js";
 
@@ -227,6 +228,9 @@ async function run(route: string, payload: ProduckPayload, dir: string, name: st
 
 /** maxAgeMs shortens how long a recording is reused, for replies that change by the minute. */
 export function cachedCall(route: string, payload: ProduckPayload, maxAgeMs = Infinity): Promise<CachedCall> {
+  // Every page read passes here, one redirect at a time, before the cache or the network is asked.
+  const target = targetOf(payload);
+  if (target && isHiddenService(target)) return Promise.reject(new CallError("local", "hidden_service", "Dark web addresses are not opened"));
   const meter = meters.getStore();
   const dir = meter ? path.join(projectDir(meter.namespace), "calls") : cacheDir();
   const name = `${cacheKey(route, payload)}.json`;
