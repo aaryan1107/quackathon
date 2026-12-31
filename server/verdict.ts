@@ -1,6 +1,7 @@
 import { givesOrders, sentencesOf } from "./evidence.js";
 import { z } from "zod";
 import { isNegated, queryTerms, words } from "./rank.js";
+import { closeness, disputes } from "./closest.js";
 
 export const passage = z.strictObject({
   text: z.string().trim().min(1).max(4096),
@@ -147,6 +148,8 @@ function statementsIn(text: string): string[] {
 }
 /** "This does not apply to discounted tickets", said straight after. */
 const TAKES_BACK = /^(this|that|these|those|it|they)\b.{0,30}\b(appl(y|ies)|covers?|extends?|holds?|only|unless|except|excludes?|if)\b/i;
+/** Says who or what a benefit is for. */
+const QUALIFIES = /^(to (qualify|be eligible)|in order to (qualify|be eligible)|eligib(le|ility)\b|only\b)/i;
 /** Another sentence of the passage restricts the same thing. */
 function restricted(claim: string, others: string[]): boolean {
   const terms = queryTerms(claim);
@@ -167,8 +170,17 @@ export interface Match {
   quote?: string;
 }
 
+export interface Verified {
+  claim: string;
+  verdict: "SUPPORTED" | "PARTIALLY_SUPPORTED" | "CONTRADICTED" | "CONFLICTING_EVIDENCE" | "INSUFFICIENT_EVIDENCE" | "OUTDATED_EVIDENCE" | "INACCESSIBLE_EVIDENCE";
+  matches: Match[];
+  /** With INSUFFICIENT_EVIDENCE only: the closest sentences, for the reader to judge. They are not support. */
+  nearest?: { index: number; quote: string }[];
+}
+
 // Conservative textual alignment. A model may request review but cannot supply a missing citation.
-export function verify(claim: string, rows: Passage[]) {
+export function verify(claim: string, rows: Passage[]): Verified {
+  const all = rows.map((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : []));
   const matches: Match[] = rows.flatMap((row, index): Match[] => {
     if (!admissible(row)) return [];
     if (row.quote && !row.text.includes(row.quote)) return [];
@@ -189,6 +201,17 @@ export function verify(claim: string, rows: Passage[]) {
     }
     return [support ?? best("partial"), best("against")].filter((m) => m !== undefined);
   });
+  // One source supports it. Another may give a different figure for the same thing.
+  if (matches.some((m) => m.relation === "support" || m.relation === "partial") && !matches.some((m) => m.relation === "against"))
+    rows.forEach((row, index) => {
+      if (row.inaccessible || !admissible(row) || matches.some((m) => m.index === index) || (row.expiresAt && Date.parse(row.expiresAt) <= Date.now())) return;
+      const quote = statementsIn(row.quote ?? row.text).find((s) => disputes(claim, s, all[index].filter((x) => x !== s)));
+      if (quote) matches.push({ index, relation: "against", quote });
+    });
+  // "To qualify, the unit must be ..." may stand in another passage.
+  const terms = queryTerms(claim);
+  const rule = rows.flatMap((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : [])).find((s) => QUALIFIES.test(s) && terms.filter((t) => words(s).includes(t)).length >= Math.max(3, 0.4 * terms.length));
+  if (rule) for (const m of matches) if (m.relation === "support" && m.quote !== rule) m.relation = "partial";
   const has = (kind: string) => matches.some((m) => m.relation === kind);
   const verdict =
     has("against") && (has("support") || has("partial"))
@@ -207,5 +230,13 @@ export function verify(claim: string, rows: Passage[]) {
   if (verdict !== "INSUFFICIENT_EVIDENCE") return { claim, verdict, matches };
   // Nothing readable settles it, and one source could not be read.
   const unread = rows.flatMap((row, index): Match[] => (row.inaccessible && admissible(row) ? [{ index, relation: "blocked" }] : []));
-  return { claim, verdict: unread.length ? "INACCESSIBLE_EVIDENCE" : verdict, matches: unread };
+  if (unread.length) return { claim, verdict: "INACCESSIBLE_EVIDENCE", matches: unread };
+  // The words do not settle it, but a reader may. These are the closest sentences, not support.
+  // The best of each passage comes first, so that two sources that disagree are both seen.
+  const fresh = (row: Passage) => !row.expiresAt || Date.parse(row.expiresAt) > Date.now();
+  const ranked = all.map((list, index) => (fresh(rows[index]) ? list : []).map((quote) => ({ index, quote, score: closeness(claim, quote) })).filter((x) => x.score >= 0.3).sort((a, b) => b.score - a.score));
+  const nearest = [...ranked.flatMap((l) => l.slice(0, 1)).sort((a, b) => b.score - a.score), ...ranked.flatMap((l) => l.slice(1)).sort((a, b) => b.score - a.score)]
+    .slice(0, 2)
+    .map(({ index, quote }) => ({ index, quote }));
+  return { claim, verdict, matches, ...(nearest.length ? { nearest } : {}) };
 }

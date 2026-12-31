@@ -201,6 +201,16 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                       [{m.index + 1}] {m.quote}
                     </blockquote>
                   ))}
+                  {v.nearest && (
+                    <>
+                      <p className="mt-2 text-soft">Closest sentences. They do not clearly settle it, so read them yourself.</p>
+                      {v.nearest.map((m, n) => (
+                        <p key={n} className="mt-1 border-l-2 border-line pl-3 font-serif text-soft">
+                          [{m.index + 1}] {m.quote}
+                        </p>
+                      ))}
+                    </>
+                  )}
                 </div>
               ))}
               {data.questions.length > 1 &&
