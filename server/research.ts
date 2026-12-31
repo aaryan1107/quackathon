@@ -99,7 +99,7 @@ export interface EvidenceMap {
   gaps: Gap[];
   conflicts?: Array<{ question: string; evidence: string[]; on: string }>;
   omitted: Record<string, number>;
-  /** A brief result leaves out the time, and what is zero or usual except the number of outside calls. */
+  /** A brief result leaves out what is zero or usual, except the number of outside calls. */
   usage: {
     outboundAttempts: number;
     providerCredits: number | null;
@@ -302,6 +302,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     query,
     questions,
     version: f.version === undefined ? (named.length === 1 ? named[0] : null) : text(f.version, "version", 40).replace(/^v/i, ""),
+    brief: isBrief(request.detail),
     published,
     publishedAfter:
       published === "any"
@@ -312,7 +313,6 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     enumerate: request.enumerate === true,
     simulate: request.simulate as string | undefined,
     budget: parseBudget(request.budget, DEFAULTS),
-    brief: isBrief(request.detail),
     docs: [], pending: [], leads: [], chains: [], read: [], failures: [], notes: [], done: [], leadsRead: 0, steps: [], extraOmitted: [], registry: {},
     counters: { attempts: 0, produck: 0, cacheHits: 0, modelCalls: 0, reused: 0, elapsedMs: 0, depleted: [] },
   };
@@ -888,7 +888,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     };
     if (state.brief) {
       const usual = new Set<unknown>([0, null, "none", "lexical"]);
-      map.usage = Object.fromEntries(Object.entries(map.usage).filter(([k, v]) => k === "outboundAttempts" || (k !== "elapsedMs" && !usual.has(v)))) as EvidenceMap["usage"];
+      map.usage = Object.fromEntries(Object.entries(map.usage).filter(([k, v]) => k === "outboundAttempts" || k === "elapsedMs" || !usual.has(v))) as EvidenceMap["usage"];
     }
     map.usage.mapTokens = countTokens(JSON.stringify(map));
     return map;
@@ -959,7 +959,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     const similarity = await byMeaning(state, pool, meter);
     const ranking = pool.rank(similarity);
     const map = buildMap(state, ranking, meter, !!similarity);
-    state.counters.elapsedMs += meter.elapsed();
+    state.counters.elapsedMs = map.usage.elapsedMs;
     state.ranked = [...ranking.omitted, ...state.extraOmitted];
     state.map = map;
     await writeJson(taskFile(ns, state.id), state);

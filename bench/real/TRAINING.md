@@ -69,7 +69,7 @@ A Firecrawl highlight is about 50 to 65 tokens and a QuackLens result about 450.
 
 The rule set beforehand was to keep it only if no answer was lost, so it is not in use. Changing the limits after seeing the held-out miss would have been tuning on held-out data. Simply returning the best one or two sentences was much worse: on Wikipedia training questions, one passage with its neighbours kept 270 of 360 answers and two kept 299, against 324 for the full result.
 
-**Kept: `detail: "brief"`.** The evidence is identical. Only usage figures that are zero or usual are left out, which saves about 37 tokens a result. The number of outside calls and any simulation are always reported. Agents get this form by default through MCP. The HTTP default is unchanged, and `open_evidence` still gives the full section.
+**Kept: `detail: "brief"`.** The evidence is identical. Only usage figures that are zero or usual are left out, which saves about 32 tokens a result. The number of outside calls and any simulation are always reported. Agents get this form by default through MCP. The HTTP default is unchanged, and `open_evidence` still gives the full section.
 
 24 fresh questions on 12 other live Wikipedia pages of about 23,000 tokens, 31 December 2026:
 
@@ -77,7 +77,7 @@ The rule set beforehand was to keep it only if no answer was lost, so it is not 
 | --- | --- | --- | --- | --- |
 | Answer is in the text | 8/12 | 8/12 | 8/12 | 8/12 |
 | Says nothing was found, for a question without an answer | 10/12 | 10/12 | 10/12 | 5/12 |
-| Tokens per question | 449 | 412 | 371 | **65** |
+| Tokens per question | 449 | 417 | 371 | **65** |
 
 - Answers are a tie, and Firecrawl is still about six times shorter.
 - Three of the four misses are the same questions for both. For one of them the live page now gives a different date from the answer key, and both tools quote it.

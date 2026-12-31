@@ -1325,7 +1325,7 @@ test("brief: only the usage figures get shorter, and what was spent or simulated
   const { usage: a, trace: _a, ...found } = full;
   const { usage: b, trace: _b, ...same } = brief;
   assert.deepEqual(same, found);
-  assert.deepEqual(Object.keys(b).sort(), ["mapTokens", "outboundAttempts", "sourceTokens"]);
+  assert.deepEqual(Object.keys(b).sort(), ["elapsedMs", "mapTokens", "outboundAttempts", "sourceTokens"]);
   assert.ok(b.mapTokens < a.mapTokens - 25, `${b.mapTokens} of ${a.mapTokens}`);
   assert.equal((await research({ ...request, detail: "brief", simulate: "produck_outage" })).usage.simulated, "produck_outage");
   assert.equal((await research({ project: "brief", continuation: brief.trace, detail: "full" })).usage.creditStatus, "none");
