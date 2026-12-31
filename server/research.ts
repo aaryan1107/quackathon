@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { API_CALLS, apiFor, askApi, type ApiNeed } from "./apis.js";
-import { cachedCall, CallError, DIRECT, projectDir, redactUrl, withMeter, type CallMeter } from "./cache.js";
+import { cachedCall, CallError, DIRECT, projectDir, redactUrl, liveCallLimit, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
@@ -51,6 +51,8 @@ export interface Gap {
   source?: string;
   url?: string;
   provider?: string;
+  /** The server's own limit on live calls, when that is the reason. */
+  limit?: number;
   resume?: string;
   /** On an unanswered question: was everything that was found read to its end? */
   reading?: "complete" | "incomplete";
@@ -137,6 +139,8 @@ interface Chain {
   hashes: string[];
   docs: number[];
   stopped?: string;
+  /** Known, but not to be followed: the caller supplied one page and asked for no more. */
+  held?: boolean;
 }
 interface Counters {
   attempts: number;
@@ -170,7 +174,7 @@ interface State {
   leads: Array<{ url: string; title: string }>;
   chains: Chain[];
   read: string[];
-  failures: Array<{ url?: string; reason: string }>;
+  failures: Array<{ url?: string; reason: string; provider?: string }>;
   notes: Array<{ doc: number; reason: string }>;
   done: string[];
   leadsRead: number;
@@ -317,13 +321,14 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
       if (!found) state.failures.push({ reason: "snapshot_unavailable" });
       else {
         state.counters.reused++;
-        addDoc(state, { ...found.doc, via: "snapshot", stale: found.ageMs > state.maxAgeMs && state.maxAgeMs > 0 });
+        startChain(state, addDoc(state, { ...found.doc, via: "snapshot", stale: found.ageMs > state.maxAgeMs && state.maxAgeMs > 0 }));
       }
     } else
       try {
         const index = addDoc(state, fromUpload(input));
         if (state.docs[index]!.next && !isPublicHost(new URL(input.url).hostname)) state.notes.push({ doc: index, reason: "page_limit" });
-        else startChain(state, index);
+        // An uploaded page may be private, so its links are followed only when the caller asked for more than the upload.
+        else startChain(state, index, input.url, !state.web && !state.enumerate);
       } catch (err) {
         state.failures.push({ url: input.url, reason: err instanceof ReadError ? err.reason : "unreadable_input" });
       }
@@ -428,7 +433,7 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
   try {
     const doc = options.title ? await readMedia(url, options.title) : await readUrl(url, options);
     if (doc.partial || doc.kind === "page_description") return doc;
-    const snapshotId = await saveSnapshot(ns, doc);
+    const snapshotId = await saveSnapshot(ns, doc, url);
     if (kept) state.steps.push({ step: "refresh", url: redactUrl(url), ok: true, reason: kept.doc.snapshotId === snapshotId ? "unchanged" : "changed" });
     return { ...doc, snapshotId };
   } catch (err) {
@@ -441,10 +446,10 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
 }
 
 /** Remember that a page links to a next one, whether we read it or were given it. */
-function startChain(state: State, index: number, url = state.docs[index]!.url): void {
+function startChain(state: State, index: number, url = state.docs[index]!.url, held = false): void {
   const doc = state.docs[index]!;
   if (!doc.next || state.chains.some((c) => c.docs[0] === index)) return; // the same copy may be supplied twice
-  state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageId(url)], hashes: [doc.contentHash], docs: [index] });
+  state.chains.push({ next: doc.next, page: 1, thisRun: 1, visited: [pageId(url)], hashes: [doc.contentHash], docs: [index], ...(held ? { held } : {}) });
   doc.chainPage = 1;
 }
 
@@ -531,7 +536,10 @@ function specialistFor(state: State): { role: AgentRole; text: string } | null {
 
 async function askSpecialist(ns: string, state: State, meter: Meter, need: { role: AgentRole; text: string }): Promise<void> {
   const trace: FindSource[] = [];
-  const route = await discover(need.role, need.text, trace);
+  const failed = (err: unknown) => {
+    if (meter.note(err) === "source_failed") state.failures.push({ reason: "search_failed", provider: trace[0]?.route.replace("discovery:", "") });
+  };
+  const route = await discover(need.role, need.text, trace, failed);
   const [found] = trace;
   state.steps.push({ step: "discover", route: found?.route, ok: !!route, reason: found?.error, offered: found?.offered });
   if (!route) return;
@@ -540,7 +548,7 @@ async function askSpecialist(ns: string, state: State, meter: Meter, need: { rol
     const docs = fromSpecialist(route.engine as Specialist, call.response, call.fetchedAt);
     for (const doc of docs) addDoc(state, { ...doc, snapshotId: await saveSnapshot(ns, doc) });
   } catch (err) {
-    meter.note(err);
+    failed(err);
   }
 }
 
@@ -570,6 +578,7 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
   } catch (err) {
     const reason = meter.note((err as Error).cause ?? err);
     if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== engine);
+    else if (reason === "source_failed") state.failures.push({ reason: "search_failed", provider: engine });
   }
 }
 
@@ -595,7 +604,10 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
       const { questions } = new Pool(kept.map((k) => k.doc), state).rank();
       const useful = new Set([...questions.values()].flatMap((q) => q.candidates.slice(0, 3).map((u) => u.doc)));
       for (const i of useful) {
-        addDoc(state, { ...kept[i].doc, via: "snapshot" });
+        const index = addDoc(state, { ...kept[i].doc, via: "snapshot" });
+        // Its next page is worth a call only if every page was asked for. If that page was recalled too, nothing is unread.
+        const next = kept[i].doc.next;
+        if (next && ![...useful].some((j) => pageId(kept[j].doc.url) === pageId(next))) startChain(state, index, undefined, !state.enumerate);
         state.read.push(pageId(kept[i].doc.url));
         state.counters.reused++;
         state.steps.push({ step: "recall", url: redactUrl(kept[i].doc.url), ok: true });
@@ -604,7 +616,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     return true;
   }
   if (open.length || state.enumerate) {
-    const chain = state.chains.find((c) => c.next && !c.stopped && c.thisRun < state.budget.pagesPerChain);
+    const chain = state.chains.find((c) => c.next && !c.stopped && !c.held && c.thisRun < state.budget.pagesPerChain);
     if (chain) {
       await followChain(ns, state, meter, chain);
       return true;
@@ -632,7 +644,8 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     await askSpecialist(ns, state, meter, specialist);
     return true;
   }
-  if (state.leads.length && state.leadsRead < 4) {
+  // Four results per search are enough before trying something else. Links the caller supplied are all wanted.
+  if (state.leads.length && (state.leadsRead < 4 || !state.web)) {
     const batch = state.leads.splice(0, 2);
     state.leadsRead += batch.length;
     await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
@@ -748,11 +761,11 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   for (const chain of state.chains) {
     const source = `s${chain.docs[0] + 1}`;
     if (chain.stopped === "cursor_loop" || chain.stopped === "repeated_page") gap({ source, reason: chain.stopped }, false);
-    else if (chain.next && !chain.stopped && unresolved && !meter.stopped) gap({ source, reason: "page_limit", resume: `page_${chain.page + 1}` });
+    else if (chain.next && !chain.stopped && unresolved && !meter.stopped) gap({ source, reason: "page_limit", ...(chain.held ? {} : { resume: `page_${chain.page + 1}` }) });
   }
   if (meter.router) gap({ reason: "produck_unavailable" }, false);
   for (const provider of new Set(counters.depleted)) gap({ reason: "provider_quota", provider }, false);
-  for (const reason of meter.refused) if (["unpriced_call", "process_cap", "replay_miss"].includes(reason)) gap({ reason }, false);
+  for (const reason of meter.refused) if (["unpriced_call", "process_cap", "replay_miss"].includes(reason)) gap({ reason, ...(reason === "process_cap" ? { limit: liveCallLimit() } : {}) }, false);
   for (const note of state.notes) gap({ source: `s${note.doc + 1}`, reason: note.reason });
   docs.forEach((d, i) => {
     if (!d) return;
@@ -765,7 +778,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     if (!docs[i]!.publishedAt) gap({ source: `s${i + 1}`, reason: "date_unknown" }, false);
     if (state.version && !docs[i]!.version) gap({ source: `s${i + 1}`, reason: "version_unknown" }, false);
   }
-  const failures = state.failures.map(({ url, reason }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}) }));
+  const failures = state.failures.map(({ url, reason, provider }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}), ...(provider ? { provider } : {}) }));
 
   const examined = docs.filter((d) => d).length;
   const none = open.every(Boolean) && results.every((r) => !r.near.length);

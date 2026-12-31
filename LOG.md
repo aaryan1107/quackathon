@@ -12,6 +12,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Nine bugs found by checking the code against the design, each with a test | `tests/honest-results.test.ts` |
 | 31 Dec | npm audit: 6 warnings to 0 | `vendor/domutils`, `package.json` |
 | 31 Dec | Agent review of PR 7, 5 confirmed bugs fixed | PR 7 |
 | 31 Dec | GitHub releases and Stack Overflow answers as sources, no key needed | `server/apis.ts` |

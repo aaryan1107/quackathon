@@ -28,7 +28,7 @@ function canFill(card: Card | undefined, payload: ProduckPayload): boolean {
   );
 }
 
-export async function discover(role: AgentRole, text: string, trace: FindSource[]) {
+export async function discover(role: AgentRole, text: string, trace: FindSource[], onError?: (err: unknown) => void) {
   const [engine, query, route] = profiles[role];
   const step: FindSource = { route: "discovery:" + engine, ok: false, cached: false, networkMs: 0, results: 0 };
   trace.push(step);
@@ -63,7 +63,8 @@ export async function discover(role: AgentRole, text: string, trace: FindSource[
     step.ok = true;
     step.results = 1;
     return { engine, route, payload };
-  } catch {
+  } catch (err) {
+    onError?.(err);
     step.error = "Discovery unavailable";
   }
 }

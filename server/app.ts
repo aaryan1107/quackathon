@@ -2,6 +2,7 @@ import express from "express";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
+import { liveCallCount, liveCallLimit } from "./cache.js";
 import { checkDraft, deleteTask, openEvidence, readTrace, research } from "./research.js";
 import { watch } from "./watch.js";
 import { checkProduckHealth } from "./produck.js";
@@ -41,9 +42,10 @@ export function createApp() {
     });
 
   app.get("/api/health", async (_req, res) => {
-    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay" });
+    const liveCalls = { used: liveCallCount(), limit: liveCallLimit() };
+    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay", liveCalls });
     const health = await checkProduckHealth();
-    res.status(health.ok ? 200 : 500).json(health);
+    res.status(health.ok ? 200 : 500).json({ ...health, liveCalls });
   });
 
   app.post("/api/find", async (req, res) => {
