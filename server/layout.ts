@@ -265,6 +265,19 @@ function named([head, ...body]: string[][]): boolean {
 /** A number, a mark, or a number with a short unit: "3", "Yes", "$12", "50 GB". */
 const isValue = (text: string) => isNumber(text) || MARK.test(text) || /^\D{0,2}\d[\d.,]*\s?[\p{L}/%]{0,5}$/u.test(text);
 
+/** How a value is written: with a currency, a unit, a percent sign, a limit, or bare. */
+const kind = (text: string) => (/[$€£¥₹]/.test(text) ? "$" : text.includes("%") ? "%" : /^[≤≥<>]/.test(text) ? "<" : /\p{L}/u.test(text) ? "unit" : "");
+/** The first line of values may be the second line of the heading: "(USD)" or "≤ 50 kg" over "$15" and "$30". */
+function isSubheading([first, ...rest]: string[][]): boolean {
+  const note = /^(\(.*\)|[≤≥<>].*|(per|in|each)\b.*)$/i;
+  return first.some((v, c) => {
+    const below = rest.map((r) => r[c]).filter(Boolean);
+    if (!v || !below.length) return false;
+    if (note.test(v) && !below.some((b) => note.test(b))) return true;
+    return below.length > 1 && isValue(v) && !MARK.test(v) && below.every((b) => isValue(b) && !MARK.test(b) && kind(b) === kind(below[0])) && kind(v) !== kind(below[0]);
+  });
+}
+
 /**
  * A table has short cells, a name of its own for every column, and at least one column of plain values with an
  * entry in each row. Newsletter columns, addresses and the second line of a wrapped cell do not.
@@ -274,7 +287,7 @@ function isTable(rows: string[][] | null): rows is string[][] {
   const [head, ...body] = rows;
   if (new Set(head.map((name) => name.toLowerCase())).size < head.length) return false;
   const plain = head.map((_, c) => c).filter((c) => c > 0 && body.some((r) => r[c]) && body.every((r) => !r[c] || isValue(r[c])));
-  if (!body.every((r) => plain.some((c) => r[c]))) return false;
+  if (!body.every((r) => plain.some((c) => r[c])) || isSubheading(body)) return false;
   const filled = rows.flat().filter(Boolean);
   const words = filled.map((c) => c.split(/\s+/).length);
   return (
@@ -297,8 +310,8 @@ const centre = (row: Cell[]) => median(row.map((c) => (c.box[1] + c.box[3]) / 2)
 function isCut(rows: Cell[][], from: number, to: number): boolean {
   const at = rows.slice(from, to).map(centre);
   const gaps = at.slice(1).map((y, i) => y - at[i]);
-  // Two lines closer together than the rest are one row that wrapped.
-  if (gaps.length > 2 && Math.min(...gaps.slice(1)) < Math.max(...gaps.slice(1)) * 0.75) return true;
+  // Two lines closer together than the rest are one row, or one heading, that wrapped.
+  if (gaps.length > 1 && Math.min(...gaps) < Math.max(...gaps.slice(1)) * 0.75) return true;
   const columns: number[][] = [];
   for (const { box } of rows.slice(from, to).flat().sort((a, b) => a.box[0] - b.box[0])) {
     const last = columns.at(-1);
@@ -326,6 +339,8 @@ export function tables(words: Word[]): Table[] {
   const out: Table[] = [];
   let tried = 0;
   for (let i = 0; i < rows.length; i++) {
+    // A table starts at the top of its lines. From further down, a row of data would pass for the column names.
+    if (rows[i - 1]?.length >= 2 && rows[i + 1] && centre(rows[i]) - centre(rows[i - 1]) <= 2.5 * (centre(rows[i + 1]) - centre(rows[i]))) continue;
     let end = i;
     while (end < rows.length && end - i < 300 && rows[end].length >= 2) end++;
     // The longest run that lines up, so a footnote under the table does not spoil it.

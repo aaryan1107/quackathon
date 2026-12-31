@@ -205,3 +205,14 @@ test("review: a table whose cells wrap, or that has no plain values, stays text"
   text([["Late fee", "Twenty pounds"], ["Renewal fee", "Ten pounds"], ["Lost card fee", "Five pounds"]]);
   assert.equal(tables(put([["Ticket", "Refundable", "Price"], ["Flexible", "Yes", "$40"], ["Saver", "No", "$20"], ["Promo", "No", "$10"]])).length, 1);
 });
+
+test("review: a heading on two lines is not split, and no row of data becomes the heading", () => {
+  const at = [10, 160, 300];
+  const put = (rows: Array<[number, string[]]>): Word[] =>
+    rows.flatMap(([y, row]) => row.flatMap((cell, c) => { let x = at[c]; return cell.split(" ").map((text) => { const box = [x, y, x + text.length * 6, y + 10]; x = box[2] + 4; return { text, box }; }); }));
+  assert.deepEqual(tables(put([[100, ["Service", "Standard", "Priority"]], [112, ["(USD)", "≤ 50 kg", "> 50 kg"]], [136, ["Domestic", "$15", "$40"]], [160, ["Express", "$30", "$75"]], [184, ["Insured", "$45", "$95"]]])), []);
+  assert.deepEqual(tables(put([[88, ["Product", "Release", "Current"]], [100, ["Name", "Year", "Status"]], [128, ["Alpha", "2022", "Retired"]], [148, ["Beta", "2023", "Legacy"]], [168, ["Gamma", "2024", "Active"]], [188, ["Delta", "2025", "Preview"]]])), []);
+  assert.deepEqual(tables(put([[100, ["Service", "Standard", "Priority"]], [120, ["(USD)", "≤ 50 kg", "> 50 kg"]], [140, ["Domestic", "$15", "$40"]], [160, ["Express", "$30", "$75"]]])), []);
+  // A heading with more room under it is ordinary.
+  assert.equal(tables(put([[100, ["Product", "Year", "Price"]], [130, ["Alpha", "2022", "$5"]], [150, ["Beta", "2023", "$6"]], [170, ["Gamma", "2024", "$7"]]]))[0].rows.length, 4);
+});
