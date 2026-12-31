@@ -480,13 +480,14 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
   }
   try {
     const doc = options.title ? await readMedia(url, options.title) : await readUrl(url, options);
+    if (isRevoked(doc.url)) throw new ReadError("source_revoked"); // where a redirect led
     if (doc.partial || doc.kind === "page_description") return doc;
     const snapshotId = await saveSnapshot(ns, doc, url);
     if (kept) state.steps.push({ step: "refresh", url: redactUrl(url), ok: true, reason: kept.doc.snapshotId === snapshotId ? "unchanged" : "changed" });
     return { ...doc, snapshotId };
   } catch (err) {
     const reason = meter.note(err);
-    if (!kept || ["access_restricted", "paywall", "page_missing"].includes(reason)) throw err;
+    if (!kept || ["access_restricted", "paywall", "page_missing", "source_revoked"].includes(reason)) throw err;
     state.counters.reused++;
     state.steps.push({ step: "reuse", url: redactUrl(url), ok: true, reason: `stale_after_${reason}` });
     return { ...kept.doc, via: "snapshot", stale: true };
@@ -1086,16 +1087,16 @@ interface Repeat {
 }
 const HOUR = 3_600_000;
 /** Worth asking about again at once. */
-const PASSING = new Set(["produck_unavailable", "provider_quota", "process_cap", "transcript_pending", "app_not_connected"]);
+const PASSING = new Set(["produck_unavailable", "provider_quota", "process_cap", "transcript_pending", "app_not_connected", "source_revoked"]);
 /** Will not be different within the day. Any other failure is tried again after an hour. */
-const LASTING = new Set(["access_restricted", "paywall", "page_missing", "empty_page", "not_text", "redirect_loop", "redirect_refused", "hidden_service", "private_link", "speech_unavailable", "too_complex", "source_revoked"]);
+const LASTING = new Set(["access_restricted", "paywall", "page_missing", "empty_page", "not_text", "redirect_loop", "redirect_refused", "hidden_service", "private_link", "speech_unavailable", "too_complex"]);
 /** The same words with the same settings. Another wording is another question: it may find what this one did not. */
 const repeatFile = (ns: string, { query, questions, version, brief, budget, web, appInputs }: State) =>
   path.join(projectDir(ns), "repeats", `${hash(JSON.stringify([questions.map((q) => factKey(query, q.text, version)), !!brief, budget, web, appInputs]))}.json`);
 const repeats = (state: State) => !!state.memory && cacheMode() === "live" && !isLive(state.query, ...state.questions.map((q) => q.text));
 
 async function keepForRepeat(ns: string, state: State, meter: Meter): Promise<void> {
-  const reasons = state.failures.map((f) => f.reason);
+  const reasons = [...state.failures, ...state.steps.filter((s) => s.step === "source" && !s.ok)].map((f) => f.reason ?? "unknown");
   if (!repeats(state) || state.ended === "deadline" || meter.router || state.counters.depleted.length || [...meter.refused, ...reasons].some((r) => PASSING.has(r))) return;
   const at = Date.now();
   await writeJson(repeatFile(ns, state), { task: state.id, at, until: at + (reasons.every((r) => LASTING.has(r)) ? state.maxAgeMs : HOUR) } satisfies Repeat);

@@ -629,8 +629,17 @@ test("a revoked source is not reused from a repeat, a saved fact or a saved page
       assert.deepEqual([map.evidence, map.sources], [[], []]);
       assert(!calls.includes(`GET ${BRIDGE}`));
     }
+    // Another address that leads to it does not bring it back.
+    setTransport(async (route, payload) => {
+      calls.push(route);
+      if (payload.query?.url === "https://short.example.com/b") return { status: 302, location: BRIDGE, body: {} };
+      return { status: 200, body: { html: pages[BRIDGE] } };
+    });
+    const { map } = await ask({ ...fact, inputs: [{ url: "https://short.example.com/b" }] });
+    assert.deepEqual([map.evidence, map.gaps.some((g) => g.reason === "source_revoked")], [[], true]);
   } finally {
     delete process.env.QUACK_REVOKED_SOURCES;
   }
   assert.equal((await ask(fact)).map.status, "found", "taking it off the list brings it back");
+  assert.equal((await ask(OPEN)).map.evidence.length > 0, true, "for an open question too");
 });
