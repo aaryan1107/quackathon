@@ -1508,6 +1508,15 @@ test("a sure reader does not get past another number, version or plan", async ()
   assert.equal(await ask("In which town were about 2,000 parcels lost?", "# Post\n\nBy September 25,000 parcels had been lost in Tern alone."), "");
   assert.equal(await ask("What does version 4 of the client require?", "# Client\n\nVersion 3 of the client requires a token."), "");
   assert.equal(await ask("How long does the scan take?", "# Scanner\n\nThe scan runs every 40 seconds."), "");
+  assert.equal(await ask("How many jobs can run at the same time?", "# Jobs\n\nEach job can contain up to 250 rows."), "");
+});
+
+test("a reader of short answers does not turn down a yes or no question, or one that asks two things", async () => {
+  setReader(async (_q, passages) => passages.map(() => -9));
+  const ask = async (question: string, content: string) =>
+    quotes(await research({ query: "Kestrel", questions: [question], inputs: [md("https://h.example/y", content)], budget: offline })).join(" ");
+  assert.match(await ask("Can Free export?", "# Plans\n\nThe free plan does not include exports."), /does not include/);
+  assert.match(await ask("How many requests can a key make, and which keys are the exception?", "# Limits\n\nA key can make 100 requests. Trial keys are the exception."), /100 requests/);
 });
 
 test("when a local reader fails, the word rules decide and the trace says so", async () => {

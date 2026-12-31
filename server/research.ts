@@ -1004,6 +1004,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
 
   // Neighbours are the first thing to go when space is short, and are not repeated when quoted already.
   const beside = (evidence: Evidence, unit: Unit, picks: typeof wanted): Evidence => {
+    if (evidence.relation) return evidence; // a condition is quoted whole, and its neighbours answer nothing
     const quoted = new Set(picks.filter((p) => p.unit.doc === unit.doc).map((p) => p.unit.text));
     return {
       ...evidence,

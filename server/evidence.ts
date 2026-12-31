@@ -458,16 +458,20 @@ function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): b
     return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`, question);
   });
 }
+/** Takes turns between what a reader liked best and the ranker's own order. */
+function byOpinion<T>(ranked: T[], opinion: (x: T) => number | undefined): T[] {
+  const read = ranked.filter((x) => opinion(x) !== undefined).sort((a, b) => opinion(b)! - opinion(a)!);
+  return [...new Set(ranked.flatMap((x, i) => (read[i] ? [read[i], x] : [x])))];
+}
+const YES_NO = /^(is|are|was|were|am|do|does|did|can|could|has|have|had|will|would|should|shall|may|might|must)\b/i;
 /** For the local embedding model, where unrelated text already scores around 0.5. */
 const SAME_MEANING = 0.66;
 /** How many passages a local reader looks at for each question. */
-const READ = Number(process.env.T_READ ?? 8);
+const READ = 8;
 /** What a reader must score before a passage is a candidate, and before one that the word rules chose may stay one. Set on the check parts of bench/real/train_data.py. */
-const ANSWERS = Number(process.env.T_ANS ?? 5);
-const STAYS = Number(process.env.T_STAY ?? 4);
-/** The same, once a reader has found a passage that answers. */
-const CONFIRMED_NEAR = Number(process.env.T_CN ?? 0);
-/** Unconfirmed passages shown for each question. */
+const ANSWERS = 5;
+const STAYS = 4;
+/** Unconfirmed passages shown for each question. None once a reader has found one that answers. */
 const NEAR = 3;
 
 export interface RankOptions {
@@ -641,7 +645,7 @@ export class Pool {
           terms.filter(isNumber).every(placed);
         // A reader understands other wording, but passes over a different number, version or measure.
         const beside = termsOf(`${unit.before ?? ""} ${unit.after ?? ""}`);
-        const readable = same && !speaker && compatibleMeasure(question.text, unit.text) && terms.filter(isNumber).every((t) => placed(t) || beside.has(t) || unit.title.has(t));
+        const readable = same && !speaker && compatibleMeasure(question.text, unit.text) && countsThese(unit.text, question.text) && terms.filter(isNumber).every((t) => placed(t) || beside.has(t) || unit.title.has(t));
         const cosine = similarity?.get(question.id)?.get(unit.key) ?? 0;
         const sum = (list: string[]) => list.reduce((n, t) => n + idf.get(t)!, 0);
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
@@ -694,12 +698,14 @@ export class Pool {
             anchors.every(({ exact }) => exact.test(s.unit.text));
       const leading = scored.filter(({ unit }) => !unit.columns && unit.start === undefined && !this.isPromo(unit)).slice(0, READ).map((s) => s.unit);
       const opinions = read?.get(question.id);
+      // The readers look for one short answer. They cannot turn down a passage for a yes or no question, or for one that asks two things.
+      const simple = parts.length <= 1 && !YES_NO.test(question.text);
       if (opinions) {
         for (const s of scored) {
           const opinion = opinions.get(s.unit.key);
           if (opinion === undefined) continue;
           s.reading = opinion;
-          s.strong = (s.readable && opinion >= ANSWERS) || (s.strong && opinion >= STAYS);
+          s.strong = (s.readable && opinion >= ANSWERS) || (s.strong && (opinion >= STAYS || !simple));
         }
         // What was read and found to answer comes first, the surest first.
         const sure = (s: (typeof scored)[number]) => (s.strong ? s.reading : 0);
@@ -757,15 +763,15 @@ export class Pool {
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
-      const near = ranked
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+      const near = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
       const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
-      questions.set(question.id, { likely, top: leading, candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)).slice(0, opinions && first ? CONFIRMED_NEAR : NEAR) });
+      questions.set(question.id, { likely, top: leading, candidates, qualifiers: said, conditions, near: opinions && first ? [] : near.filter((u) => u === near[0] || !within(u, conditions)) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)
