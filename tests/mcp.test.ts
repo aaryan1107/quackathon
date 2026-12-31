@@ -33,7 +33,8 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
         query:"What does Pro include?",claims:["Pro includes exports."],
         evidence:[{source:"sample",text:"Pro includes exports only if prepaid."}],
       });
-      assert.equal(result.data.trace.calls,0);
+      assert.equal(result.data.calls, 0);
+      assert.ok(result.data.evidence.length && !("plan" in result.data) && !("trace" in result.data), "internal notes stay out of the agent's reply");
       if (["integrated","verify"].includes(mode)) assert.equal(result.data.verdicts[0].verdict,"PARTIALLY_SUPPORTED");
     }
     const map = await call("research", {

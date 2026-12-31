@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { verify } from "../server/verdict.js";
-import { knowledge } from "../server/knowledge.js";
+import { knowledge, worded } from "../server/knowledge.js";
 
 const base = "http://dbpedia.org/resource/";
 const dbo = "http://dbpedia.org/ontology/";
@@ -40,7 +40,7 @@ test("one source supports direct, aliased, inverse and two-hop reads", async () 
   assert.match(first.evidence[0].text, /Ada Anson/);
   assert.deepEqual(calls, ["https://dbpedia.org/data/Example.json"]);
   const alias = await ask("When was Example Corp founded?");
-  assert.match(alias.evidence[0].text, /1989-08-15/);
+  assert.match(alias.evidence[0].text, /in 1989, on 15 August/);
   const inverse = await ask("Which companies did Ada Anson found?");
   assert.match(inverse.evidence[0].text, /Example/);
   assert.ok(inverse.gaps.length, "inverse graph is partial");
@@ -158,7 +158,7 @@ test("a record that holds only the founding year answers when, and settles a sta
   assert.equal((await knowledge("Who founded Example?", 0, signal, undefined, ["Other was founded in 1991."])).evidence.length, 1);
   fresh();
   const both = await knowledge("When was Example founded?", 1, signal, founded({ ...year("1989"), [dbo + "foundingDate"]: [{ type: "literal", value: "1989-08-15" }] }));
-  assert.deepEqual(both.evidence.map((e) => e.text), ["Example was founded on 1989-08-15."], "the full date is enough");
+  assert.deepEqual(both.evidence.map((e) => e.text), ["Example was founded in 1989, on 15 August."], "the full date is enough");
 });
 
 test("a copy saved before a field was read is fetched again", async () => {
@@ -178,7 +178,14 @@ test("a founding date can be asked for in the usual ways", async () => {
   await ask("Who founded Example?");
   for (const q of ["When was Example founded?", "In what year was Example founded?", "What year was Example established?", "In which year was Example founded?", "On what date was Example founded?", "What is the founding year of Example?", "What was the founding date of Example?"]) {
     const { evidence, calls } = await ask(q, 0);
-    assert.deepEqual([evidence.map((e) => e.text), calls], [["Example was founded on 1989-08-15."], 0], q);
+    assert.deepEqual([evidence.map((e) => e.text), calls], [["Example was founded in 1989, on 15 August."], 0], q);
   }
   for (const q of ["In what year was Example sold?", "In what year was Example's rival founded by Ada Anson closed?"]) assert.equal((await ask(q, 0)).evidence.length, 0, q);
+});
+
+test("a record is worded plainly, and an unusual date is never bent", () => {
+  const founded = (object: string) => worded({ subject: "Example", predicate: "foundingDate", object });
+  assert.equal(founded("1976"), "Example was founded in 1976.");
+  assert.equal(founded("1976-04-01"), "Example was founded in 1976, on 1 April.");
+  for (const odd of ["1976-04", "1976-1980", "1976-04-00", "1976-13-15", "-0500-08-15", "1976-04-01T00:00:00Z"]) assert.equal(founded(odd), `Example was founded on ${odd}.`);
 });

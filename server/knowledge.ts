@@ -185,15 +185,28 @@ const TOPICS: [RegExp, Relation][] = [
   [/\b(?:owns|subsidiar(?:y|ies))\b/i, "subsidiary"],
 ];
 
+/** A record as a plain sentence, so that a claim about it reads the same way. An unusual date is given as it stands. */
+export function worded({ subject, predicate, object }: Edge): string {
+  const [, year, month, day] = /^(\d{4})(?:-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$/.exec(object) ?? [];
+  switch (predicate) {
+    case "foundedBy": return `${subject} was founded by ${object}.`;
+    case "foundingDate":
+      if (!year) return `${subject} was founded on ${object}.`;
+      return `${subject} was founded in ${year}${day ? `, on ${Number(day)} ${MONTHS[Number(month) - 1]}` : ""}.`;
+    case "industry": return `${subject} operates in the ${object}${/\bindustry$/i.test(object) ? "" : " industry"}.`;
+    case "subsidiary": return `${subject} has subsidiary ${object}.`;
+    default: return `${subject} has ${predicate} ${object}.`;
+  }
+}
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
 function select(need: Need, records: Snapshot[], gaps: string[], claims: string[]) {
   const evidence: Evidence[] = [];
   const inverse = need.relation === "inverse" || need.relation === "hops";
   const edges = records.filter(s => s.provider === need.provider).flatMap(s =>
     s.edges.filter(e => Date.now() < expires(s, e)).map(e => ({ e, s })));
   const emit = ({ e, s }: typeof edges[number]) => {
-    const verbs = { foundedBy: "was founded by", industry: "has industry", foundingDate: /^\d{4}$/.test(e.object) ? "was founded in" : "was founded on", subsidiary: "has subsidiary",
-      alias: "has alias", title: "has title", description: "description", author: "has author" };
-    const text = e.predicate === "description" ? e.object : e.subject + " " + verbs[e.predicate] + " " + e.object + ".";
+    const text = e.predicate === "description" ? e.object : worded(e);
     if (!evidence.some(x => x.text === text) && evidence.length < 10)
       evidence.push({ text, source: url(s), acquiredAt: s.acquiredAt, expiresAt: new Date(expires(s, e)).toISOString(), ...(e.predicate === "description" ? {} : { record: true }) });
   };

@@ -109,3 +109,15 @@ test("a claim full of spaces is fast and comes back as it was sent", () => {
   assert.equal(verify(odd, [row(claim)]).claim, odd);
   assert.ok(performance.now() - started < 500);
 });
+
+test("a claim about a public record is judged against its sentence", () => {
+  const facts = ["Example Inc. was founded in 1976, on 1 April.", "Example Inc. operates in the Retail industry.", "Example Inc. has subsidiary Sample Labs."].map((text) => ({ ...row(text), record: true }));
+  for (const [statement, expected] of [
+    ["Example Inc. was founded in 1976.", "SUPPORTED"],
+    ["Example Inc. was founded in 1998.", "CONTRADICTED"],
+    ["Example Inc. operates in the retail industry.", "SUPPORTED"],
+    ["Example Inc. owns Sample Labs.", "INSUFFICIENT_EVIDENCE"],
+    ["Example Inc. operates in the mining industry.", "INSUFFICIENT_EVIDENCE"],
+  ])
+    assert.equal(verify(statement, facts).verdict, expected, statement);
+});
