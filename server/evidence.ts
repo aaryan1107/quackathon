@@ -107,6 +107,8 @@ const without = (text: string, ...parts: RegExp[]) => parts.reduce((t, re) => t.
 const DATE = /\b(19|20)\d\d-\d\d(-\d\d)?\b/g;
 /** "Painted in 2019" gives no height. */
 const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
+/** "One can see" supplies no measurement. Keep "one can of paint". */
+const PRONOUN = /\bone\s+(can(?!\s+of\b)|could|may|might|must|should|would|will)\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
@@ -207,7 +209,7 @@ const ASKS: Asks[] = [
   },
   {
     asked: /\bhow (fast|big|large|hot|cold|old|high|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
-    stated: (t, q) => number.test(without(t, REFERENCE, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
+    stated: (t, q) => number.test(without(t, REFERENCE, PRONOUN, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
     column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
   },
   {
@@ -531,6 +533,9 @@ export class Pool {
       const quantity = QUANTITY.test(question.text);
       const asks = ASKS.filter(({ asked }) => asked.test(question.text));
       const names = namesIn(question.text).map((n) => [...termsOf(n)]);
+      // Token overlap loses the ordering of symbolic names such as X-Y-Z.
+      const symbols = (question.text.match(/\b[A-Z](?:-[A-Z]){2,}\b/g) ?? [])
+        .map((code) => new RegExp("\\b" + code + "\\b"));
       const speaker = SPEAKER.test(question.text);
       const idf = new Map(
         terms.map((t) => {
@@ -564,8 +569,15 @@ export class Pool {
         const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
         const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
+        // Partial matches spread across separate list items can invent a relation.
+        const splitMatch = !unit.columns && parts.length <= 1 && near + titled.length < terms.length &&
+          own.length >= 2 && unit.text.includes(";") && unit.text.split(";").every((item) => {
+            const local = termsOf(item);
+            return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
+          });
         const allowed =
-          answered && !otherVersion && (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
+          answered && !otherVersion && !splitMatch && symbols.every((code) => code.test(said) || code.test(doc.title)) &&
+          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
