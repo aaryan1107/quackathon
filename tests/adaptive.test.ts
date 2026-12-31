@@ -66,3 +66,23 @@ test("HTTP boundary rejects cross-site and invalid requests and exposes all four
     server.close();
   }
 });
+
+test("a settled supplied claim needs no model or operational notes", async () => {
+  const result = await adaptive("integrated", {
+    query:"What do visitors need to do?", claims:["Visitors must sign in."],
+    evidence:[{source:"policy",text:"Visitors are required to sign in."},{source:"guide",text:"Parking closes early."}],
+    neural:true, maxCalls:2,
+  });
+  assert.equal(result.verdicts[0].verdict,"SUPPORTED");
+  assert.deepEqual(result.context, []);
+  assert.deepEqual(result.trace.models, []);
+  assert.deepEqual(result.trace.failures, []);
+  assert.equal(result.trace.estimate.maxExternalCalls, 0);
+  assert.equal(result.trace.estimate.modelStages.length, 0);
+});
+test("no evidence and no budget skips model planning", async () => {
+  const r = await adaptive("search",{query:"Who founded UnrecordedCo?",neural:true});
+  assert.deepEqual(r.trace.failures, []);
+  assert.equal(r.trace.estimate.pendingQuestions, 1);
+  assert.equal(r.trace.estimate.maxExternalCalls, 0);
+});

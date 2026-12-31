@@ -85,9 +85,26 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
     level = 0;
   let plan = fallback(query, complete || !needs ? 0 : budget);
   const provider = knowledgeProvider(questions.find((_, i) => !probes[i].reused) ?? questions[0] ?? query);
-  let context = (
+  // Only reorder when two live options actually compete for a call.
+  const pendingQuestions = probes.filter((p) => !p.reused).length;
+  const maxExternalCalls = pendingQuestions ? budget : 0;
+  const planning = neural && pendingQuestions > 1 && budget === 1;
+  const settled = neural && !!atoms.length && !!rows.length && atoms.every((c) => verify(c, rows).verdict === "SUPPORTED");
+  const canRank = neural && !complete && !settled && mode !== "verify" &&
+    (rows.length > 1 || !!maxExternalCalls || probes.some((p) => p.reused));
+  const canReview = neural && !settled && !!atoms.length && (!!rows.length || recalled || !!maxExternalCalls);
+  const estimate = {
+    pendingQuestions, maxExternalCalls,
+    suppliedTokens: rows.reduce((sum, row) => sum + countTokens(row.text), 0),
+    modelStages: [
+      ...(planning ? ["context embedding", "planner"] : []),
+      ...(canRank ? ["embedding"] : []),
+      ...(canReview ? ["entailment"] : []),
+    ],
+  };
+  let context = mode === "intelligence" || planning ? (
     await operational(query + " " + (provider ?? "") + " " + (check ? "evidence verification" : "entity retrieval"))
-  ).filter((c) => !givesOrders(c.text));
+  ).filter((c) => !givesOrders(c.text)) : [];
   let planner = "rules";
   const optional = async <T>(stage: string, fn: () => Promise<T>) => {
     try {
@@ -97,7 +114,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       failures.push(stage + " unavailable or invalid");
     }
   };
-  if (neural && needs && !complete) {
+  if (planning) {
     if (context.length > 1) {
       const list = await optional("context embedding", () =>
         dense(
@@ -177,7 +194,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const texts = rows.map((r) => r.text);
   const asked = mode === "verify" || !rows.length ? [] : questionsIn(query);
   let meaning: number[][] | undefined;
-  if (neural && !complete && rows.length > 1 && asked.length) {
+  if (canRank && rows.length > 1 && asked.length) {
     meaning = await optional("embedding", async () => {
       const list: number[][] = [];
       for (const q of asked) list.push(await likeness(q, texts, signal, meter));
@@ -201,9 +218,9 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const ranked = indices.map((i) => rows[i]);
   const verdicts = atoms.map((claim) => verify(claim, ranked));
   const reviews: { claimIndex: number; scores: number[] }[] = [];
-  if (neural && ranked.length && check) {
+  if (canReview && ranked.length && check) {
     for (const [i, v] of verdicts.entries()) {
-      if (v.verdict === "SUPPORTED" || reviews.length === 2 || (complete && v.verdict === "INSUFFICIENT_EVIDENCE"))
+      if (v.verdict !== "INSUFFICIENT_EVIDENCE" || reviews.length === 2 || complete)
         continue;
       const scores = await optional("entailment", () =>
         scorePairs(
@@ -225,6 +242,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   const trace = {
     mode,
     route,
+    estimate,
     lookups,
     provider:
       questions.length > 1
@@ -267,5 +285,5 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       { mode: 0o600 },
     );
   }
-  return { planner, plan, context: context.slice(0, 3), evidence: ranked, questions: found, verdicts, reviews, gaps, trace };
+  return { planner, plan, context: mode === "intelligence" ? context.slice(0, 3) : [], evidence: ranked, questions: found, verdicts, reviews, gaps, trace };
 }
