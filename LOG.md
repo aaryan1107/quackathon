@@ -4,14 +4,15 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** nothing open. Everything built so far is on main.
-- **Next:** make the repository public, record the video, submit before 1 January 2027, 8 PM.
+- **Doing:** Aaryan's side is finishing the engine. Tirth is checking answer keys and writing unseen questions.
+- **Next:** freeze the code, record the video, submit before 1 January 2027, 8 PM.
 - **Blocked:** nothing.
 
 ## Done
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | First run on a fresh clone with Node 24: everything starts, six findings for the demo | [Report](bench/evaluation/reports/2026-12-31-first-run.md) |
 | 31 Dec | Nine bugs found by checking the code against the design, each with a test | `tests/honest-results.test.ts` |
 | 31 Dec | npm audit: 6 warnings to 0 | `vendor/domutils`, `package.json` |
 | 31 Dec | Agent review of PR 7, 5 confirmed bugs fixed | PR 7 |
@@ -73,4 +74,4 @@ What we are doing, what is done, which problems came up and how each was solved.
 - **Videos over about 40 minutes** are read in part, and the result says so. Reading the rest needs a connected Supadata account.
 - **The draft check is experimental.** On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions. False alarms on 5 good answers were 0, 1, 1 and 0.
 - **Slack data** was not used. No connection was available, and private messages would need consent.
-- No person has reviewed the code or the answer keys. Tested on Node 26.13 only.
+- No person has reviewed the code or the answer keys. Tested on Node 24.16 and 26.13.
