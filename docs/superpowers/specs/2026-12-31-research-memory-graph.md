@@ -21,7 +21,7 @@ Page copies younger than 24 hours were already reused before this. The graph add
 | May change | Everything else, including anything unclear | Page read again first |
 | Live | Prices, news, "latest", "current", "today" and similar | Never saved or looked up |
 
-A question is saved only if it has a candidate and no conflict. Uploads, supplied pages, private links, incomplete or stale copies, media and simulated runs are never saved. Requests with their own freshness limit skip the graph.
+A question is saved only if it has a candidate and no conflict. Uploads, supplied pages, private links, incomplete or stale copies, media and simulated runs are never saved. An answer taken from an already saved page, with no search leading there, is kept only if that page mentions a name from the question. Requests with their own freshness limit skip the graph.
 
 ## Rules
 

@@ -122,6 +122,7 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
   return map.questions.flatMap((q): Fact[] => {
     if (!q.candidates.length || isLive(state.query, q.text)) return [];
     if (map.gaps.some((g) => g.question === q.id) || map.conflicts?.some((c) => c.question === q.id)) return [];
+    const topics = topicsOf(state.query, q.text);
     const quotes: SavedQuote[] = [];
     for (const id of new Set([...q.candidates, ...(q.qualifiers ?? [])])) {
       const entry = state.registry[id];
@@ -131,6 +132,10 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
       if (!doc || !slice || !["direct", "produck", "snapshot"].includes(doc.via) || doc.partial || doc.stale) return [];
       if (!["page", "structured"].includes(doc.kind) || slice.segments || slice.text.length > PASSAGE_CHARS || !publicUrl(doc.url)) return [];
       if ([entry.quote, doc.title, slice.title, ...slice.path, ...slice.text.split("\n")].some(givesOrders)) return [];
+      // No search led to a page that was only recalled, so it must at least mention what the question names.
+      // Without this, "when was the school formed?" kept a line from a saved page about geology.
+      const about = [doc.title, ...slice.path, slice.text].join("\n").toLowerCase();
+      if (doc.via === "snapshot" && !topics.some((t) => about.includes(t.toLowerCase()))) return [];
       quotes.push({
         text: entry.quote, url: doc.url, title: doc.title, readAt: doc.fetchedAt, publishedAt: doc.publishedAt, version: doc.version,
         passage: { kind: slice.kind, title: slice.title, path: slice.path, text: slice.text },
@@ -139,7 +144,7 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
     return [{
       key: factKey(state.query, q.text, state.version), task: state.id, query: state.query, question: q.text, version: state.version,
       stability: stabilityOf(q.text, state.version, quotes.slice(0, q.candidates.length)),
-      topics: topicsOf(state.query, q.text), quotes,
+      topics, quotes,
     }];
   });
 }
