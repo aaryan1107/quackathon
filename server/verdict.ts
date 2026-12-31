@@ -100,9 +100,27 @@ function otherValue(claim: Token[], said: Token[], text: string): boolean {
 }
 
 type Relation = "support" | "partial" | "against";
+// Compare complete sentences only. Never pass rewrites through list trimming or stemming.
+function policyText(s: string) {
+  return s.replace(/[.!]$/, "")
+    .replace(/\b(?:are|is) not required to\b/g, "need not")
+    .replace(/\b(?:are|is) required to\b/g, "must")
+    .replace(/\b(are|is) permitted to\b/g, "$1 allowed to")
+    .replace(/\bfree of charge\b/g, "at no cost")
+    .replace(/\bno more than (?=[$€£₹]?\d)/g, "at most ")
+    .replace(/\bper annum\b/g, "per year");
+}
+
 /** How one sentence bears on the claim. Null when the words do not settle it. */
 function relate(claim: string, sentence: string): Relation | null {
-  const found = compare(claim, sentence);
+  if (/[?]$/.test(sentence) || /[?]$/.test(claim)) return null;
+  const a = policyText(claim), b = policyText(sentence);
+  // Tokenization discards operators. Require complete agreement when they carry meaning.
+  if (a !== b && /[<>≤≥≠±]|[-−+]\s*[$€£₹]?\d/.test(claim + " " + sentence)) return null;
+  const found = a === b && a ? "support"
+    : (a.includes(" must ") && b === a.replace(" must ", " need not ")) ||
+      (b.includes(" must ") && a === b.replace(" must ", " need not ")) ? "against"
+    : compare(claim, sentence);
   if (!found || found === "against") return found;
   if (DOUBTED.test(sentence) && !DOUBTED.test(claim)) return null;
   return SAID.test(sentence) && !SAID.test(claim) && !DOCUMENT.test(sentence) ? "partial" : found;

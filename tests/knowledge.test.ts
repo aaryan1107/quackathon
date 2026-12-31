@@ -189,3 +189,57 @@ test("a record is worded plainly, and an unusual date is never bent", () => {
   assert.equal(founded("1976-04-01"), "Example was founded in 1976, on 1 April.");
   for (const odd of ["1976-04", "1976-1980", "1976-04-00", "1976-13-15", "-0500-08-15", "1976-04-01T00:00:00Z"]) assert.equal(founded(odd), `Example was founded on ${odd}.`);
 });
+
+test("public relation paraphrases retrieve only their typed evidence", async () => {
+  await ask("Who founded Example?");
+  for (const [q, expected] of [
+    ["Who set up Example?", /Ada Anson/],
+    ["Who were Example’s founders?", /Ada Anson/],
+    ["What is Example's founding date?", /15 August/],
+    ["In which industry does Example operate?", /Metal/],
+    ["Which industry does Example belong to?", /Metal/],
+    ["Which companies were founded by Ada Anson?", /Example/],
+    ["What industries do companies founded by Ada Anson operate in?", /Metal/],
+  ] as const) {
+    const result = await ask(q, 0);
+    assert.match(result.evidence.map(e => e.text).join(" "), expected, q);
+    assert.ok(result.reused);
+  }
+  for (const q of ["Who acquired Example?", "Who founded Example Inc?", "Which companies were bought by Ada Anson?"])
+    assert.deepEqual((await ask(q, 0)).evidence, []);
+});
+
+test("unrelated observations do not evict a fresh direct or alias lookup", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await ask("Who founded Example?");
+  process.env.QUACK_CACHE_MODE = "refresh";
+  for (let i = 0; i < 130; i++) {
+    t.mock.timers.tick(1);
+    const id = "Extra" + i;
+    const data = { [base + id]: { [dbo + "foundedBy"]: [uri("Bob")] } };
+    const result = await knowledge("Who founded " + id + "?", 1, signal, async () => response(data));
+    assert.ok(result.evidence.length);
+  }
+  process.env.QUACK_CACHE_MODE = "replay";
+  assert.equal((await ask("Who founded Example?")).reused, true);
+  assert.equal((await ask("When was Example Corp founded?")).reused, true);
+});
+
+test("legacy filenames remain readable and newer observations supersede them", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await ask("Who founded Example?");
+  const dir = join(process.env.QUACK_CACHE_DIR!, "foundation");
+  const scope = join(dir, readdirSync(dir)[0]);
+  const [file] = readdirSync(scope);
+  writeFileSync(join(scope, file.slice(0, 78) + ".json"), readFileSync(join(scope, file)));
+  rmSync(join(scope, file));
+  assert.ok((await ask("Who founded Example?", 0)).reused);
+  t.mock.timers.tick(1);
+  process.env.QUACK_CACHE_MODE = "refresh";
+  const update = { [base + "Example"]: { [dbo + "industry"]: [uri("Wood")] } };
+  await knowledge("What industry is Example in?", 1, signal, async () => response(update));
+  process.env.QUACK_CACHE_MODE = "replay";
+  assert.deepEqual((await ask("Who founded Example?")).evidence, []);
+  assert.deepEqual((await ask("Which companies were founded by Ada Anson?")).evidence, []);
+  assert.match((await ask("What industry is Example in?")).evidence[0].text, /Wood/);
+});

@@ -107,6 +107,8 @@ const without = (text: string, ...parts: RegExp[]) => parts.reduce((t, re) => t.
 const DATE = /\b(19|20)\d\d-\d\d(-\d\d)?\b/g;
 /** "Painted in 2019" gives no height. */
 const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
+/** "One can see" supplies no measurement. Keep "one can of paint". */
+const PRONOUN = /\bone\s+(can(?!\s+of\b)|could|may|might|must|should|would|will)\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
@@ -135,6 +137,9 @@ const TIME = has(String.raw`\b\d{1,2}([:.]\d\d)?\s?(am|pm|a\.m|p\.m)\b|\b([01]?\
 const ROLE = /\b(managers?|directors?|teams?|committees?|councils?|boards?|owners?|nurses?|doctors?|physicians?|clinicians?|pharmacists?|officers?|departments?|office|staff|engineers?|administrators?|admins?|members?|volunteers?|crews?|editors?|authors?|founders?|presidents?|chairs?|secretar(y|ies)|treasurers?|inspectors?|technicians?|coordinators?|supervisors?|partners?|researchers?|scientists?|professors?|teachers?|trainers?|coach(es)?|rangers?|wardens?|curators?|librarians?|lawyers?|judges?|auditors?|contractors?|suppliers?|agenc(y|ies)|compan(y|ies)|authorit(y|ies)|unions?|groups?|desk|parents?|guardians?|residents?|employees?|students?|customers?|users?|guests?|visitors?|drivers?|operators?|specialists?|consultants?|advis[eo]rs?|assistants?|leads?|heads?|mayor|ministers?|society|association|foundation|institute|university)\b/gi;
 /** Does the passage name a person, role or group that the question did not already name? */
 function namesSomeone(text: string, question: string): boolean {
+  // A beneficiary is not evidence of who performs an action.
+  if (/^who (?:operat|manag|run|own|maintain|provid|administer|organis|organiz|lead|direct)\w*\b/i.test(question))
+    text = text.replace(/\b(?:open to|available to|free for|intended for|designed for)\s+(?:the )?\w+\b/gi, "");
   const asked = termsOf(question);
   const fresh = (name: string) => words(name).some((w) => !asked.has(w));
   if ((text.match(ROLE) ?? []).some(fresh)) return true;
@@ -173,7 +178,7 @@ const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
+    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
     column: PRICE, words: new Set(),
   },
   {
@@ -207,7 +212,7 @@ const ASKS: Asks[] = [
   },
   {
     asked: /\bhow (fast|big|large|hot|cold|old|high|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
-    stated: (t, q) => number.test(without(t, REFERENCE, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
+    stated: (t, q) => number.test(without(t, REFERENCE, PRONOUN, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
     column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
   },
   {
@@ -218,6 +223,32 @@ const ASKS: Asks[] = [
 ];
 for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far"].entries())
   ASKS[i].words = new Set(words(list));
+
+// For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
+export function hasRequestedValue(question: string, text: string) {
+  const asks = ASKS.filter((a) => a.asked.test(question));
+  return asks.length > 0 && asks.every((a) => a.stated(text, question) ||
+    (a.column === PRICE && /\b\d+(?:\.\d+)? pounds\b/i.test(text)));
+}
+
+const opens = /\b(open|opens|opening|opened)\b/i;
+const closes = /\b(close|closes|closing|closed|shut|shuts|shutting)\b/i;
+
+// A frequency or throughput alone cannot establish a duration or capacity.
+const frequency = new RegExp(String.raw`\b(?:every|each|per)\s+(?:\w+\s+)?${PERIODS}\b|/\s*(?:${PERIODS}|s|min|hr|h)\b`, "i");
+const capacity = /\b(hold|holds|held|contain|contains|capacity|accommodate|fit|fits|store|stores)\b/i;
+
+function compatibleMeasure(question: string, text: string) {
+  if (/\b(when|what time)\b/i.test(question) && opens.test(question) !== closes.test(question)) {
+    const [wanted, opposite] = opens.test(question) ? [opens, closes] : [closes, opens];
+    if (opposite.test(text) && !wanted.test(text)) return false;
+  }
+  if (!frequency.test(text)) return true;
+  if (/\bhow long\b/i.test(question))
+    return measure(PERIODS).test(text.replace(new RegExp(frequency.source, "gi"), ""));
+  return !(/\bhow (?:many|much)\b/i.test(question) && capacity.test(question) && !frequency.test(question))
+    || (capacity.test(text) && text.split(/[,;]|\band\b/i).some((part) => capacity.test(part) && number.test(part) && !frequency.test(part)));
+}
 
 /** Names in the question, such as a plan or product. A capital that only starts a sentence, or a Title Case question, names nothing. */
 function namesIn(question: string): string[] {
@@ -530,7 +561,19 @@ export class Pool {
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
       const asks = ASKS.filter(({ asked }) => asked.test(question.text));
-      const names = namesIn(question.text).map((n) => [...termsOf(n)]);
+      const questionNames = namesIn(question.text);
+      const names = questionNames.map((n) => [...termsOf(n)]);
+      // Token overlap loses the ordering of symbolic names such as X-Y-Z.
+      const symbols = (question.text.match(/\b[A-Z](?:-[A-Z]){2,}\b/g) ?? [])
+        .map((code) => new RegExp("\\b" + code + "\\b"));
+      // "Cedar West school" may be a different entity from "Cedar school".
+      const namesWithNoun = [...question.text.matchAll(/\b(\p{Lu}\p{L}+)\s+(\p{Ll}{3,})\b/gu)]
+        .filter((m) => questionNames.includes(m[1]))
+        .map(([, name, noun]) => ({
+          exact: new RegExp(`\\b${name}\\s+${noun}\\b`, "iu"),
+          extended: new RegExp(`\\b${name}\\s+\\p{Lu}\\p{L}+\\s+${noun}\\b`, "u"),
+        }));
+      const anchors = similarity ? namesWithNoun.filter(({ exact }) => distinct.some((u) => exact.test(u.text))) : [];
       const speaker = SPEAKER.test(question.text);
       const idf = new Map(
         terms.map((t) => {
@@ -552,7 +595,7 @@ export class Pool {
         const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
         const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
         const stated = asks.filter((a) => (unit.columns ? cellStates(unit, a, terms, question.text) : a.stated(unit.text, question.text)));
-        const answered = stated.length === asks.length;
+        const answered = stated.length === asks.length && compatibleMeasure(question.text, unit.text);
         // A row is read under its column names, and a stated value covers the words that asked for it.
         const own = terms.filter((t) => unit.terms.has(t) || columns.has(t) || stated.some((a) => a.words.has(t)));
         const above = terms.filter((t) => !own.includes(t) && unit.context.has(t));
@@ -564,8 +607,17 @@ export class Pool {
         const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
         const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
+        // Partial matches spread across separate list items can invent a relation.
+        const splitMatch = !unit.columns && parts.length <= 1 && near + titled.length < terms.length &&
+          own.length >= 2 && unit.text.includes(";") && unit.text.split(";").every((item) => {
+            const local = termsOf(item);
+            return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
+          });
         const allowed =
-          answered && !otherVersion && (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
+          answered && !otherVersion && !splitMatch &&
+          namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
+          symbols.every((code) => code.test(said) || code.test(doc.title)) &&
+          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
@@ -619,7 +671,9 @@ export class Pool {
       scored.sort((a, b) => b.score - a.score);
       // Other words, same meaning: enough only when the passage states the kind of value asked for.
       if (similarity && asks.length)
-        for (const s of scored) s.strong ||= s.allowed && s.cosine >= SAME_MEANING && s.cosine >= bestCosine - 0.03;
+        for (const s of scored)
+          s.strong ||= s.allowed && s.cosine >= SAME_MEANING && s.cosine >= bestCosine - 0.03 &&
+            anchors.every(({ exact }) => exact.test(s.unit.text));
 
       const chosen: typeof scored = [];
       for (const s of scored.filter((c) => c.strong)) {

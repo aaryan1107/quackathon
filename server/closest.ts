@@ -12,6 +12,7 @@ const ALIKE = [
   "offer|provide|include|give|supply|contain", "must|require|need|shall|obligate|mandatory", "can|may|allow|permit|able|let|eligible|entitle", "every|each|per", "annual|yearly|year", "monthly|month", "daily|day",
   "weekly|week", "hourly|hour", "child|kid|children", "doctor|physician", "maximum|max|cap|ceiling|limit", "submit|send|file", "swap|replace|change|exchange", "show|state|say|specify|list", "operate|run",
   "approve|authorize|authorise", "photo|picture|image", "cover|insure", "large|big", "small|little", "quick|fast|rapid", "help|assist", "use|utilize|utilise", "repair|fix", "close|shut", "vehicle|car",
+  "join|membership|enrol|enroll|enrollment", "admission|entry|entrance",
   "wage|salary|pay", "leave|depart", "cancel|cancellation", "deliver|delivery", "free|complimentary",
 ];
 const NUMBERS: Record<string, string> = Object.fromEntries("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ").map((w, i) => [w, String(i)]));
