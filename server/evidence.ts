@@ -297,8 +297,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
   const end = units.at(-1);
   if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
     units.pop();
-    const previous = units.at(-1);
-    if (previous?.after === end.text) delete previous.after;
+    for (const u of units) if (u.slice === end.slice && u.after?.endsWith(end.text)) delete u.after;
   }
   return units;
 }
