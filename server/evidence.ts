@@ -561,7 +561,7 @@ export class Pool {
   }
 
   /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage, and order for the places the local search models gave. */
-  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, number>>): Ranking {
+  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, { score: number }>>): Ranking {
     const questions = new Map<string, QuestionResult>();
     const conflicts: Conflict[] = [];
     const omitted = [...this.omitted];
@@ -693,7 +693,7 @@ export class Pool {
           Math.min(s.unit.text.length, 1000) / 50_000; // near-ties go to the shorter quote
       }
       const places = order?.get(question.id);
-      if (places) for (const s of scored) s.score = (places.get(s.unit.key) ?? 0) * (this.isPromo(s.unit) ? 0.3 : 1);
+      if (places) for (const s of scored) s.score = (places.get(s.unit.key)?.score ?? 0) * (this.isPromo(s.unit) ? 0.3 : 1);
       scored.sort((a, b) => b.score - a.score);
       // Other words, same meaning: enough only when the passage states the kind of value asked for.
       if (similarity && asks.length)

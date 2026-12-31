@@ -50,7 +50,7 @@ The positive passage scored highest in each case. Both the contradictory and unr
 
 ## Answer readers
 
-Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. The larger second one must be sure and the small first one must at least lean the same way. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
+Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. A passage becomes a candidate when the two scores, the closer look of the search step and its place in the order add up to enough. Each reader must also at least lean towards an answer (above -2 for the first and 3 for the second), so neither can be outvoted. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
 
 ```sh
 .venv/bin/python scripts/neural-install.py reader     # 2 models, about 2.2 GB
@@ -61,7 +61,7 @@ Two extractive question-answering models read the best-ranked passages and score
 | first | [roberta-base-squad2](https://huggingface.co/deepset/roberta-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
 | second | [deberta-v3-large-squad2](https://huggingface.co/deepset/deberta-v3-large-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
 
-We did not train or change either model. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
+We did not train or change either model. The five weights that add up the scores were fitted on our practice pages: COVID-QA, 69 PeerQA papers, SQuAD validation articles, encyclopedia and Slack check pages. The fit was checked on pages left out of it. Papers with the answering paragraph removed served as unanswerable examples. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
 
 - **On and off:** `budget.localModel: false`, or `maxCalls: 0` without `localModel`, uses the word rules alone. `QUACK_READER=off` turns the readers off for the whole server. `usage.read: true` in a result means they decided.
 - **Rules they cannot overrule:** a passage about another version, name, measure, count or number is never promoted. They do not turn down a passage for a yes or no question, or one that asks two things.

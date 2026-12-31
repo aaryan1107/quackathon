@@ -15,7 +15,7 @@ import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VIS
 import { compare } from "./check.js";
 import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
-import { reader, searcher } from "./neural.js";
+import { reader, searcher, type Found } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -828,19 +828,19 @@ async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<st
 }
 
 /** Local search models put the passages in order for every question. They find other wording, and nothing becomes a candidate by its place. */
-async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter): Promise<Map<string, Map<string, number>> | undefined> {
+async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter): Promise<Map<string, Map<string, Found>> | undefined> {
   const search = searcher();
   if (!search || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
   const signal = AbortSignal.timeout(Math.min(6000, meter.remainingMs()));
   const started = Date.now();
-  const places = new Map<string, Map<string, number>>();
+  const places = new Map<string, Map<string, Found>>();
   let ok = true;
   try {
     for (const q of state.questions) {
       const units = words.questions.get(q.id)!.ordered.slice(0, SEARCHED);
       state.counters.modelCalls++;
-      const scores = await search(q.text, units.map((u) => ({ head: u.slice.path.at(-1)?.slice(0, 120) ?? "", before: u.before ?? "", text: u.columns ? `${u.columns.slice(0, 420)}\n${u.text}` : u.text, after: u.after ?? "" })), units.map((_, i) => -i), signal);
-      places.set(q.id, new Map(units.map((u, i) => [u.key, scores[i]])));
+      const found = await search(q.text, units.map((u) => ({ head: u.slice.path.at(-1)?.slice(0, 120) ?? "", before: u.before ?? "", text: u.columns ? `${u.columns.slice(0, 420)}\n${u.text}` : u.text, after: u.after ?? "" })), units.map((_, i) => -i), signal);
+      places.set(q.id, new Map(units.map((u, i) => [u.key, found[i]])));
     }
   } catch {
     ok = false; // the word order stands for the rest
@@ -852,7 +852,7 @@ async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter):
 const SEARCHED = 2000;
 
 /** Local readers look at the best passages for every question. Without them the word rules decide, and usage.read is absent. */
-async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Meter): Promise<{ opinions?: Map<string, Map<string, number>>; unchecked: Set<string> }> {
+async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Meter, order?: Map<string, Map<string, Found>>): Promise<{ opinions?: Map<string, Map<string, number>>; unchecked: Set<string> }> {
   const unchecked = new Set<string>();
   const read = reader();
   if (!read || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unchecked };
@@ -870,7 +870,7 @@ async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Mete
       state.counters.modelCalls++;
       const scores = await read(q.text, top.map((u) => {
         const about = [...new Set([docTitle(state.docs[u.doc]!), u.slice.path.at(-1)])].filter(Boolean).map((t) => `${t!.slice(0, 120)}. `).join("");
-        return { before: about + (u.before ? `${u.before} ` : ""), text: u.text, after: u.after ? ` ${u.after}` : "" };
+        return { before: about + (u.before ? `${u.before} ` : ""), text: u.text, after: u.after ? ` ${u.after}` : "", closer: order?.get(q.id)?.get(u.key)?.closer };
       }), signal);
       opinions.set(q.id, new Map(top.map((u, i) => [u.key, scores[i]])));
       unchecked.delete(q.id);
@@ -1275,7 +1275,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     const order = await bySearch(state, pool, pool.rank(), meter);
     const similarity = order ? undefined : await byMeaning(state, pool, meter);
     const first = pool.rank(similarity, undefined, order);
-    const { opinions, unchecked } = await byReading(state, pool, first, meter);
+    const { opinions, unchecked } = await byReading(state, pool, first, meter, order);
     const ranking = opinions ? pool.rank(similarity, opinions, order) : first;
     const map = buildMap(state, ranking, meter, !!(similarity ?? order), !!opinions, unchecked);
     state.counters.elapsedMs = map.usage.elapsedMs;

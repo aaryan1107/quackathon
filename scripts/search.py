@@ -74,12 +74,15 @@ def search(question, passages, words):
     by_word, by_meaning = ranks(words), ranks((vectors(headed) @ asked).tolist())
     close = [i for i in range(len(passages)) if min(by_word[i], by_meaning[i]) < CLOSER]
     whole = [" ".join(filter(None, [f"{p['head']}." if p["head"] else "", p["before"], p["text"], p["after"]])) for p in (passages[i] for i in close)]
-    looked = dict(zip(close, ranks([float(x) for x in batches(ranker, whole, question)])))
-    return [1 / (61 + by_word[i]) + 1 / (61 + by_meaning[i]) + 1 / (61 + looked.get(i, len(passages))) for i in range(len(passages))]
+    closer = [float(x) for x in batches(ranker, whole, question)]
+    looked = dict(zip(close, ranks(closer)))
+    given = dict(zip(close, closer))
+    order = [1 / (61 + by_word[i]) + 1 / (61 + by_meaning[i]) + 1 / (61 + looked.get(i, len(passages))) for i in range(len(passages))]
+    return order, [given.get(i) for i in range(len(passages))]
 
 
 for line in sys.stdin:
     request = json.loads(line)
     used = 0
-    scores = search(request["question"], request["passages"], request["words"])
-    print(json.dumps({"scores": scores, "tokens": used}, allow_nan=False), flush=True)
+    scores, closer = search(request["question"], request["passages"], request["words"])
+    print(json.dumps({"scores": scores, "closer": closer, "tokens": used}, allow_nan=False), flush=True)

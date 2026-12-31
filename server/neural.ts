@@ -131,25 +131,29 @@ export interface ReadPassage {
   before: string;
   text: string;
   after: string;
+  /** What the closer look of the search step gave it. Passages come in the order of that step. */
+  closer?: number;
 }
 export interface SearchPassage extends ReadPassage {
   /** The heading it stands under. */
   head: string;
 }
-/** A place for every passage, higher is better. words is what the word ranker gave each one. */
-export type Searcher = (question: string, passages: SearchPassage[], words: number[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<number[]>;
+/** For every passage: score puts them in order, higher is better, and closer is what the closer look gave the best of them. */
+export interface Found { score: number; closer?: number }
+/** words is what the word ranker gave each passage. */
+export type Searcher = (question: string, passages: SearchPassage[], words: number[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<Found[]>;
 const searchModels = Object.values(models.search);
 const searches = runner("scripts/search.py", 300000);
 let queue: Promise<unknown> = Promise.resolve();
 const searchModel: Searcher = async (question, passages, words, signal, count) => {
   const mine = queue.then(() => {
     signal.throwIfAborted();
-    return searches([], { question, passages, words }, z.object({ scores: z.array(z.number()).length(passages.length), tokens: z.number().int().positive() }), 1_000_000, signal);
+    return searches([], { question, passages, words }, z.object({ scores: z.array(z.number()).length(passages.length), closer: z.array(z.number().nullable()).length(passages.length), tokens: z.number().int().positive() }), 1_000_000, signal);
   });
   queue = mine.catch(() => {});
-  const { scores, tokens } = await mine;
+  const { scores, closer, tokens } = await mine;
   count?.(tokens);
-  return scores;
+  return scores.map((score, i) => ({ score, ...(closer[i] === null ? {} : { closer: closer[i]! }) }));
 };
 let customSearch: Searcher | null = null;
 /** Tests swap the models out here. */
@@ -171,8 +175,17 @@ const readers = runner("scripts/reader.py", 300000);
 const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), tokens: z.number().int().positive() });
 let turn: Promise<unknown> = Promise.resolve();
 
-// Both must agree, so the weaker opinion counts. At the mark of 5 the larger second reader is sure (7) and the small first one at least leans the same way (0).
-const [LEANS, SURE] = [5, 2];
+/** How sure the two readers are together, given what the search step made of a passage. Above 5 it may be a candidate.
+ * Logistic weights, fitted on the practice pages listed in docs/NEURAL.md and checked on pages left out of the fit. */
+export function together(first: number, second: number, closer: number | undefined, place: number): number {
+  const part = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x)) / 5;
+  const [a, b] = [part(first, -12, 14), part(second, -12, 14)];
+  const over = closer === undefined
+    ? 0.7553 * a + 0.6562 * b - 2.3902 + 0.5
+    : 0.4709 * a + 0.5858 * b + 0.7207 * part(closer, -12, 10) + 1.5585 / (1 + place) - 3.3741 + 0.55;
+  // Neither reader can be outvoted: each must at least lean towards an answer.
+  return first < -2 || second < 3 ? Math.min(0, 5 + 5 * over) : 5 + 5 * over;
+}
 const twoReaders: Reader = async (question, passages, signal, count) => {
   // Requests wait for each other, so a busy moment does not change an answer.
   const mine = turn.then(() => {
@@ -183,7 +196,7 @@ const twoReaders: Reader = async (question, passages, signal, count) => {
   const { scores, tokens } = await mine;
   count?.(tokens);
   if (scores.length !== passages.length) throw new Error("Reader score count mismatch");
-  return scores.map(([first, second]) => Math.min(first + LEANS, second - SURE));
+  return scores.map(([first, second], i) => together(first, second, passages[i].closer, i));
 };
 
 let custom: Reader | null = null;
