@@ -8,7 +8,7 @@ import { Pool } from "../../server/evidence.js";
 import { countTokens } from "../../server/slices.js";
 
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-cq-"));
-process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
+process.env.QUACK_SEMANTIC = "off";
 const { research } = await import("../../server/research.js");
 const json = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8"));
 const [part, source, ...limits] = process.argv.slice(2);

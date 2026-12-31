@@ -8,7 +8,7 @@ import { research } from "../../server/research.js";
 import { countTokens } from "../../server/slices.js";
 
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-real-"));
-process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
+process.env.QUACK_SEMANTIC = "off";
 const model = process.argv[2] ?? "claude-sonnet-5-6";
 const articles = JSON.parse(readFileSync(new URL("../../.cache/real/sealed.json", import.meta.url), "utf8"));
 const instructions = readFileSync(new URL("../../server/mcp.ts", import.meta.url), "utf8").match(/instructions:\s*"([^"]+)"/)![1];

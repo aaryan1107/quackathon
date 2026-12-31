@@ -58,7 +58,7 @@ beforeEach(() => {
   process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-guard-"));
   process.env.QUACK_CACHE_MODE = "live";
   process.env.QUACK_MAX_LIVE_CALLS = "1000";
-  process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
+  process.env.QUACK_SEMANTIC = "off";
   delete process.env.QUACK_PUBLIC_LOOKUP;
   delete process.env.QUACK_WEB_FALLBACK;
   network(() => {

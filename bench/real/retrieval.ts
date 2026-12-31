@@ -1,5 +1,5 @@
 // Does the answer reach the agent, and at what size? No answering model and no network.
-//   node --import tsx bench/real/retrieval.ts [sealed|development] [--local-model] [--no-embedding]
+//   node --import tsx bench/real/retrieval.ts [sealed|development] [--local-model]
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,6 @@ const localModel = process.argv.includes("--local-model");
 const name = process.argv.includes("development") ? "development" : "sealed";
 const articles = JSON.parse(readFileSync(new URL(`../../.cache/real/${name}.json`, import.meta.url), "utf8"));
 const plain = (s: string) => s.toLowerCase().replace(/[|*`#>]/g, " ").replace(/\s+/g, " ").trim();
-if (process.argv.includes("--no-embedding")) process.env.QUACK_SEMANTIC = "off"; // leaves only the local readers
 const n = { answerable: 0, candidate: 0, shown: 0, unanswerable: 0, open: 0, map: 0, page: 0 };
 
 async function main() {
@@ -42,4 +41,4 @@ Answer among the candidates:    ${n.candidate}/${n.answerable}
 Unanswerable question open:     ${n.open}/${n.unanswerable}
 Tokens per question:            ${Math.round(n.map / asked)} returned, ${Math.round(n.page / asked)} in the article`);
 }
-main().then(() => process.exit());
+main();

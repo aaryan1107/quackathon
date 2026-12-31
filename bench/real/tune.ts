@@ -1,6 +1,6 @@
 // Scores one part of the tuning data: does the answer reach the agent, and is a question without one left open?
 // No answering model and no network.
-//   node --import tsx bench/real/tune.ts wiki|slack train|check|sealed [--misses] [--readers]
+//   node --import tsx bench/real/tune.ts wiki|slack train|check|sealed [--misses]
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ async function main() {
     for (const q of a.qs) {
       const map = await research({
         project: `tune-${i}`, query: a.title, questions: [q.q],
-        inputs: [{ kind: "markdown", url: `https://pages.example/${i}`, content: a.content }], budget: { maxCalls: 0, ...(process.argv.includes("--readers") ? { localModel: true } : {}) },
+        inputs: [{ kind: "markdown", url: `https://pages.example/${i}`, content: a.content }], budget: { maxCalls: 0 },
       });
       n.map += map.usage.mapTokens;
       n.page += map.usage.sourceTokens;
@@ -45,4 +45,4 @@ Written to have no answer, open:   ${share(n.writtenOpen, n.written)}
 Borrowed from another page, open:  ${share(n.borrowedOpen, n.borrowed)}
 Tokens per question:               ${Math.round(n.map / asked)} returned, ${Math.round(n.page / asked)} in the page`);
 }
-main().then(() => process.exit());
+main();

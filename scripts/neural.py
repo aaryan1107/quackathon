@@ -9,7 +9,7 @@ from transformers import AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoModelF
 profile, task = sys.argv[1:]
 spec = json.loads(Path(__file__).with_name("neural-models.json").read_text())[profile][task]
 directory = Path(".cache/pairs") / spec["revision"]
-compact = profile != "full"
+compact = profile == "compact"
 rank = task == "rank"
 torch.set_num_threads(4)
 device = "mps" if not compact and torch.backends.mps.is_available() else "cpu"
@@ -43,10 +43,7 @@ def score(query, texts):
     inputs = inputs.to(device)
     if compact:
         logits = model(**inputs).logits
-        chances = logits.softmax(-1)
-        scores = logits[:, 0].sigmoid() if rank else chances[:, model.config.label2id["entailment"]]
-        if profile == "meaning":
-            return {"scores": scores.tolist(), "against": chances[:, model.config.label2id["contradiction"]].tolist(), "tokens": tokens}
+        scores = logits[:, 0].sigmoid() if rank else logits.softmax(-1)[:, model.config.label2id["entailment"]]
     elif rank:
         logits = model(**inputs, use_cache=False, logits_to_keep=1).logits[:, -1].float()
         scores = logits[:, tokenizer.convert_tokens_to_ids(["no", "yes"])].softmax(-1)[:, 1]
