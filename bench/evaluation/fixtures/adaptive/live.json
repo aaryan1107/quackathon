@@ -1,0 +1,126 @@
+[
+ {
+  "id": "l01-acquire",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Who founded Nintendo?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 1,
+   "neural": false
+  }
+ },
+ {
+  "id": "l02-repeat",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Who founded Nintendo?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 1,
+   "neural": false
+  }
+ },
+ {
+  "id": "l03-paraphrase",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Who was Nintendo founded by?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l04-paraphrase-2",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Who is the founder of Nintendo?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l05-inverse",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Which companies did Fusajiro Yamauchi found?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l06-two-hop",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "What industries are companies founded by Fusajiro Yamauchi in?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l07-similar-name",
+  "mode": "intelligence",
+  "server": "a",
+  "body": {
+   "query": "Who founded Nintendo of America?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l08-mixed",
+  "mode": "integrated",
+  "server": "a",
+  "body": {
+   "query": "Who founded Nintendo? Who founded Sega?",
+   "evidence": [],
+   "claims": [
+    "Nintendo was founded by Fusajiro Yamauchi.",
+    "Nintendo was founded in 1991.",
+    "Nintendo was founded by Bill Gates."
+   ],
+   "maxCalls": 2,
+   "neural": false
+  }
+ },
+ {
+  "id": "l09-other-scope",
+  "mode": "intelligence",
+  "server": "b",
+  "body": {
+   "query": "Who founded Nintendo?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 0,
+   "neural": false
+  }
+ },
+ {
+  "id": "l10-revoked",
+  "mode": "intelligence",
+  "server": "revoked",
+  "body": {
+   "query": "Who founded Nintendo?",
+   "evidence": [],
+   "claims": [],
+   "maxCalls": 1,
+   "neural": false
+  }
+ }
+]

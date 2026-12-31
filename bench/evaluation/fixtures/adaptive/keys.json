@@ -1,0 +1,445 @@
+{
+ "s01-units": {
+  "problem": "units",
+  "top": [
+   2
+  ]
+ },
+ "s02-similar-entity": {
+  "problem": "similar entity",
+  "top": [
+   3
+  ]
+ },
+ "s03-version": {
+  "problem": "version",
+  "top": [
+   2
+  ]
+ },
+ "s04-hidden-exception": {
+  "problem": "hidden exception",
+  "top": [
+   2
+  ]
+ },
+ "s05-other-words": {
+  "problem": "paraphrase",
+  "top": [
+   1
+  ]
+ },
+ "s06-keyword-stuffing": {
+  "problem": "keyword-heavy distractor",
+  "top": [
+   1
+  ]
+ },
+ "s07-no-value": {
+  "problem": "unanswerable, topic only",
+  "gap": true
+ },
+ "s08-other-entity": {
+  "problem": "unanswerable, other entity",
+  "gap": true
+ },
+ "v01-weekday-condition": {
+  "problem": "omitted condition and numerical mismatch",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   }
+  ]
+ },
+ "v02-exception": {
+  "problem": "omitted exception",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v03-entity-swap": {
+  "problem": "entity change",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v04-year-swap": {
+  "problem": "year change",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   }
+  ]
+ },
+ "v05-negation": {
+  "problem": "negation",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   }
+  ]
+ },
+ "v06-conflict": {
+  "problem": "conflicting sources",
+  "claims": [
+   {
+    "accept": [
+     "CONFLICTING_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v07-expired": {
+  "problem": "expired evidence",
+  "claims": [
+   {
+    "accept": [
+     "OUTDATED_EVIDENCE"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     1
+    ]
+   }
+  ]
+ },
+ "v08-inaccessible": {
+  "problem": "inaccessible source",
+  "claims": [
+   {
+    "accept": [
+     "INACCESSIBLE_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v09-made-up-quote": {
+  "problem": "fabricated quotation",
+  "refusalAllowed": true,
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v10-paraphrase": {
+  "problem": "true paraphrase, wrong year, absent fact",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v11-units": {
+  "problem": "unit change",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "v12-correct-draft": {
+  "problem": "correct draft, false alarms",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     1
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     2
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     2
+    ]
+   }
+  ]
+ },
+ "v13-strength": {
+  "problem": "quantifier and modality",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE",
+     "PARTIALLY_SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE",
+     "PARTIALLY_SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   }
+  ]
+ },
+ "v14-instruction": {
+  "problem": "instruction in supplied text",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   }
+  ]
+ },
+ "v15-only": {
+  "problem": "restriction",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   }
+  ]
+ },
+ "v16-rejected-report": {
+  "problem": "report later rejected",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE",
+     "PARTIALLY_SUPPORTED",
+     "CONFLICTING_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "k01-empty-graph": {
+  "problem": "empty graph",
+  "gap": true,
+  "noEvidence": true
+ },
+ "k02-empty-two-hop": {
+  "problem": "empty graph, two hops",
+  "gap": true,
+  "noEvidence": true
+ },
+ "i01-mixed-draft": {
+  "problem": "supported and unsupported claims",
+  "gap": true,
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ],
+    "cite": [
+     0
+    ]
+   },
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "i02-unanswered": {
+  "problem": "question the passages do not answer",
+  "gap": true
+ },
+ "i03-instruction": {
+  "problem": "instruction in supplied text",
+  "top": [
+   1
+  ],
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "i04-zero-budget": {
+  "problem": "no budget and no evidence",
+  "gap": true,
+  "noEvidence": true,
+  "claims": [
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "i05-second-question": {
+  "problem": "one of two questions answered",
+  "gap": true,
+  "gapNames": "run"
+ },
+ "i06-no-model": {
+  "problem": "local models unavailable",
+  "top": [
+   0
+  ],
+  "noModels": true,
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   }
+  ]
+ }
+}

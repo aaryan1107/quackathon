@@ -1,0 +1,11 @@
+{
+  "revision": "adaptive-r1",
+  "frozenOn": "2026-12-31",
+  "note": "Written from the public documents, the request schema, the verdict names and one throwaway response, before reading the adaptive engine and before the first scored call. The author also fixes the engine, so later runs are regression checks. No person has checked the keys.",
+  "sha256": {
+    "cases.json": "0f7d4fe774c17e2ebb3ca4210fe32523e39dab5efe80115dcdc23dadea87075b",
+    "keys.json": "682483fe44f21c3df51b89ed0363a956b66091a28783b19e4e9444d352f73311",
+    "live.json": "f57f4fdd07930359283d77a7cd61fbb58fc4b4f3760871e2d4e3282287326025",
+    "live-keys.json": "23706fdebb4fdb11388cbab5b028326091938c3c99d8587f8dfc07b2dde22d74"
+  }
+}
