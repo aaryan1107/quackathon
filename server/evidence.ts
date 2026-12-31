@@ -62,6 +62,8 @@ export interface QuestionResult {
   conditions: Unit[];
   /** Close, but not enough to count the question as covered. */
   near: Unit[];
+  /** The best prose passages in ranked order, whatever they were judged to be. A local reader looks at these. */
+  top: Unit[];
   /** How likely the best near passage is to answer, from 0 to 1. It only decides whether to spend more, never what is confirmed. */
   likely: number;
 }
@@ -223,6 +225,11 @@ const ASKS: Asks[] = [
 ];
 for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far"].entries())
   ASKS[i].words = new Set(words(list));
+
+const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+/** The kind of value a question asks for that none of these texts states, in plain words. */
+export const missingValue = (question: string, texts: string[]) =>
+  ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
 
 // For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
 export function hasRequestedValue(question: string, text: string) {
@@ -453,6 +460,13 @@ function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): b
 }
 /** For the local embedding model, where unrelated text already scores around 0.5. */
 const SAME_MEANING = 0.66;
+/** How many passages a local reader looks at for each question. */
+const READ = Number(process.env.T_READ ?? 8);
+/** What a reader must score before a passage is a candidate, and before one that the word rules chose may stay one. Set on the check parts of bench/real/train_data.py. */
+const ANSWERS = Number(process.env.T_ANS ?? 5);
+const STAYS = Number(process.env.T_STAY ?? 4);
+/** The same, once a reader has found a passage that answers. */
+const CONFIRMED_NEAR = Number(process.env.T_CN ?? 0);
 /** Unconfirmed passages shown for each question. */
 const NEAR = 3;
 
@@ -540,8 +554,8 @@ export class Pool {
     return kept;
   }
 
-  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. */
-  rank(similarity?: Map<string, Map<string, number>>): Ranking {
+  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage. */
+  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>): Ranking {
     const questions = new Map<string, QuestionResult>();
     const conflicts: Conflict[] = [];
     const omitted = [...this.omitted];
@@ -613,10 +627,11 @@ export class Pool {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const allowed =
-          answered && !otherVersion && !splitMatch &&
+        const same = !otherVersion &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
-          symbols.every((code) => code.test(said) || code.test(doc.title)) &&
+          symbols.every((code) => code.test(said) || code.test(doc.title));
+        const allowed =
+          answered && !splitMatch && same &&
           (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
@@ -624,6 +639,9 @@ export class Pool {
           near / terms.length >= 0.5 &&
           (near + titled.length) / terms.length >= 0.6 &&
           terms.filter(isNumber).every(placed);
+        // A reader understands other wording, but passes over a different number, version or measure.
+        const beside = termsOf(`${unit.before ?? ""} ${unit.after ?? ""}`);
+        const readable = same && !speaker && compatibleMeasure(question.text, unit.text) && terms.filter(isNumber).every((t) => placed(t) || beside.has(t) || unit.title.has(t));
         const cosine = similarity?.get(question.id)?.get(unit.key) ?? 0;
         const sum = (list: string[]) => list.reduce((n, t) => n + idf.get(t)!, 0);
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
@@ -631,7 +649,7 @@ export class Pool {
         const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1) * (denied ? 0.5 : 1);
         const nameless = !names.every((name) => name.every((t) => about.has(t)));
         const states = asks.length ? answered : null;
-        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, weight: weight / total, cosine, score: 0, states, nameless, lacking: lacking.length / (terms.length || 1), features: [] as number[] };
+        return { unit, own: own.length, covers, allowed, readable, reading: 0, strong: covers && allowed, denied, lexical, weight: weight / total, cosine, score: 0, states, nameless, lacking: lacking.length / (terms.length || 1), features: [] as number[] };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
       const [bestLexical, bestCosine] = [top((s) => s.lexical), top((s) => s.cosine)];
@@ -674,6 +692,19 @@ export class Pool {
         for (const s of scored)
           s.strong ||= s.allowed && s.cosine >= SAME_MEANING && s.cosine >= bestCosine - 0.03 &&
             anchors.every(({ exact }) => exact.test(s.unit.text));
+      const leading = scored.filter(({ unit }) => !unit.columns && unit.start === undefined && !this.isPromo(unit)).slice(0, READ).map((s) => s.unit);
+      const opinions = read?.get(question.id);
+      if (opinions) {
+        for (const s of scored) {
+          const opinion = opinions.get(s.unit.key);
+          if (opinion === undefined) continue;
+          s.reading = opinion;
+          s.strong = (s.readable && opinion >= ANSWERS) || (s.strong && opinion >= STAYS);
+        }
+        // What was read and found to answer comes first, the surest first.
+        const sure = (s: (typeof scored)[number]) => (s.strong ? s.reading : 0);
+        scored.sort((a, b) => sure(b) - sure(a) || b.score - a.score);
+      }
 
       const chosen: typeof scored = [];
       for (const s of scored.filter((c) => c.strong)) {
@@ -734,7 +765,7 @@ export class Pool {
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
       const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
-      questions.set(question.id, { likely, candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)) });
+      questions.set(question.id, { likely, top: leading, candidates, qualifiers: said, conditions, near: near.filter((u) => u === near[0] || !within(u, conditions)).slice(0, opinions && first ? CONFIRMED_NEAR : NEAR) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

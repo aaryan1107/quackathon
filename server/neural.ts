@@ -16,21 +16,70 @@ export function pairHealth() {
   return { rank: status("rank"), verify: status("verify") };
 }
 
-function start(task: Task) {
-  const child = spawn(python, ["-I", "scripts/neural.py", profile(), task], {
-    stdio: ["pipe", "pipe", "ignore"],
-    env: { PATH: process.env.PATH, HF_HUB_OFFLINE: "1", TOKENIZERS_PARALLELISM: "false" },
-  });
-  child.stdin.on("error", () => child.kill());
-  child.on("close", () => {
+/** One worker process at a time. It is released when it has been idle for a while. */
+function runner(script: string, idleMs: number) {
+  let worker: { child: ReturnType<typeof open>; key: string } | undefined;
+  let idle: NodeJS.Timeout | undefined;
+  function open(args: string[]) {
+    const child = spawn(python, ["-I", script, ...args], {
+      stdio: ["pipe", "pipe", "ignore"],
+      env: { PATH: process.env.PATH, HF_HUB_OFFLINE: "1", TOKENIZERS_PARALLELISM: "false" },
+    });
+    child.stdin.on("error", () => child.kill());
+    child.on("close", () => {
+      if (worker?.child === child) worker = undefined;
+    });
+    return child;
+  }
+  const release = (child: ReturnType<typeof open>) => {
+    child.kill();
     if (worker?.child === child) worker = undefined;
-  });
-  return { child, key: profile() + task };
+  };
+  return async function ask<T>(args: string[], request: object, shape: z.ZodType<T>, limit: number, signal: AbortSignal): Promise<T> {
+    clearTimeout(idle);
+    const key = args.join(" ");
+    if (worker?.key !== key) {
+      worker?.child.kill();
+      worker = { child: open(args), key };
+    }
+    const { child } = worker;
+    try {
+      const reply = await new Promise<string>((resolve, reject) => {
+        const deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+        let data = "";
+        function receive(chunk: Buffer) {
+          data += chunk.toString();
+          if (data.length > limit) finish();
+          else if (data.endsWith("\n")) finish(data);
+        }
+        function fail() { finish(); }
+        function finish(value?: string) {
+          child.stdout.off("data", receive);
+          child.off("close", fail);
+          child.off("error", fail);
+          deadline.removeEventListener("abort", fail);
+          if (value) resolve(value);
+          else reject(deadline.reason ?? new Error("Local model failed"));
+        }
+        child.once("close", fail);
+        child.once("error", fail);
+        child.stdout.on("data", receive);
+        deadline.addEventListener("abort", fail);
+        child.stdin.write(JSON.stringify(request) + "\n");
+      });
+      const parsed = shape.parse(JSON.parse(reply));
+      idle = setTimeout(() => release(child), idleMs);
+      idle.unref();
+      return parsed;
+    } catch (error) {
+      release(child);
+      throw error;
+    }
+  };
 }
 
-let worker: ReturnType<typeof start> | undefined;
+const pairs = runner("scripts/neural.py", 10000);
 let busy = false;
-let idle: NodeJS.Timeout | undefined;
 const result = z.object({ scores: z.array(z.number().min(0).max(1)), tokens: z.number().int().positive() });
 
 /** A score orders candidates or flags a claim for review. It never authorizes a tool or certifies evidence. */
@@ -39,50 +88,52 @@ export async function scorePairs(task: Task, query: string, texts: string[], sig
   if (!texts.length) return [];
   if (texts.length > 8 || query.length > 1024 || texts.some(t => t.length > 4096)) throw new Error("Pair input limit");
   if (busy || !pairHealth()[task].installed) throw new Error("Pair model unavailable");
-  clearTimeout(idle);
-  if (worker?.key !== profile() + task) {
-    worker?.child.kill();
-    worker = start(task);
-  }
-  const { child } = worker;
   busy = true;
   try {
-    const reply = await new Promise<string>((resolve, reject) => {
-      const deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
-      let data = "";
-      function receive(chunk: Buffer) {
-        data += chunk.toString();
-        if (data.length > 2048) finish();
-        else if (data.endsWith("\n")) finish(data);
-      }
-      function fail() { finish(); }
-      function finish(value?: string) {
-        child.stdout.off("data", receive);
-        child.off("close", fail);
-        child.off("error", fail);
-        deadline.removeEventListener("abort", fail);
-        if (value) resolve(value);
-        else reject(deadline.reason ?? new Error("Pair inference failed"));
-      }
-      child.once("close", fail);
-      child.once("error", fail);
-      child.stdout.on("data", receive);
-      deadline.addEventListener("abort", fail);
-      child.stdin.write(JSON.stringify({ query, texts }) + "\n");
-    });
-    const { scores, tokens } = result.parse(JSON.parse(reply));
+    const { scores, tokens } = await pairs([profile(), task], { query, texts }, result, 2048, signal);
     if (scores.length !== texts.length) throw new Error("Pair score count mismatch");
     count?.(tokens);
-    idle = setTimeout(() => {
-      child.kill();
-      if (worker?.child === child) worker = undefined;
-    }, 10000);
     return scores;
-  } catch (error) {
-    child.kill();
-    worker = undefined;
-    throw error;
   } finally {
     busy = false;
   }
 }
+
+// ------------------------------------------------------------------------------------------- readers
+
+export interface ReadPassage {
+  /** Read for context. The answer cannot come from here. */
+  before: string;
+  text: string;
+  after: string;
+}
+/** For each passage, how strongly its own words answer the question. Below zero means "no answer here" is likelier. */
+export type Reader = (question: string, passages: ReadPassage[], signal: AbortSignal) => Promise<number[]>;
+
+const readerModels = Object.values(models.reader);
+export const readerHealth = () => ({
+  model: readerModels.map((m) => m.model).join(" + "),
+  installed: existsSync(python) && readerModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`)),
+});
+const readers = runner("scripts/reader.py", 300000);
+const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), answers: z.array(z.string()), tokens: z.number().int().positive() });
+let turn: Promise<unknown> = Promise.resolve();
+
+// Both must agree, so the weaker opinion counts. The first is the more doubtful of the two by about this much.
+const EVEN = 2;
+const twoReaders: Reader = async (question, passages, signal) => {
+  // Requests wait for each other, so a busy moment does not change an answer.
+  const mine = turn.then(() => {
+    signal.throwIfAborted();
+    return readers([], { question, passages }, reading, 16384, signal);
+  });
+  turn = mine.catch(() => {});
+  const { scores } = await mine;
+  if (scores.length !== passages.length) throw new Error("Reader score count mismatch");
+  return scores.map(([first, second]) => Math.min(first + EVEN, second));
+};
+
+let custom: Reader | null = null;
+/** Tests swap the models out here. */
+export const setReader = (r: Reader | null) => void (custom = r);
+export const reader = (): Reader | null => custom ?? (process.env.QUACK_READER !== "off" && readerHealth().installed ? twoReaders : null);
