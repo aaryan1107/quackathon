@@ -69,7 +69,7 @@ class Graph {
   related(id: string): Link[] {
     const found = new Map<string, Link>();
     const note = (via: GraphNode, others: GraphNode[]) => {
-      for (const o of others) if (o.id !== id && !found.has(o.id)) found.set(o.id, { id: o.id, kind: "question", label: o.label, by: `same ${via.kind}: ${via.label}` });
+      for (const o of others) if (o.id !== id && !found.has(o.id)) found.set(o.id, { id: o.id, kind: "question", label: o.label, by: `same ${via.kind}: ${via.label.slice(0, 80)}` });
     };
     const pages = this.near(id, "page");
     for (const page of pages) note(page, this.near(page.id, "question"));

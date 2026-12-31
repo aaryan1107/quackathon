@@ -40,6 +40,23 @@ An agent can ask for one node. It gets that node and a limited list of links, wi
 
 A local file per question always works. With `QUACK_NEO4J_PASSWORD` set, facts are also written to Neo4j on this machine and read from there first. If Neo4j is down, research carries on with the files. The server only connects to loopback, and only with fixed, parameterized statements.
 
+## Use it
+
+- **Agents:** the MCP tool `memory`, with `find` for words or `node` for one saved question, page, topic or site. After each run, `related` in the result names up to three earlier questions that share a page or a name.
+- **Programs:** `POST /api/research/graph` with the same fields and `"format": "json"`.
+- **People:** the Memory view in the workbench.
+- **Neo4j:** set `QUACK_NEO4J_PASSWORD`, and `QUACK_NEO4J_USER` and `QUACK_NEO4J_PORT` (the HTTP port) if they differ from `neo4j` and 7474. Tested with Community 5.26.12.
+
 ## Ship test
 
-`node --import tsx bench/memory.ts --base <checkout of main>` asks new, related and repeat questions, on the same day and two days later, with some pages changed in between. This ships only if it makes fewer calls than main and gives no more wrong answers.
+`node --import tsx bench/memory.ts --base <checkout of main>` asks new, related and repeat questions, on the same day and two days later, with some pages changed in between. This ships only if it makes fewer calls than main and gives no more wrong answers. A fresh session a month later must also find earlier facts, and reach them through a link from another run, with no web access.
+
+Results on 31 December 2026, against main at `8746bad`. Pages and searches are stand-ins, so real savings will differ.
+
+| | Main | Graph |
+| --- | --- | --- |
+| Product questions repeated two days later, some pages changed (12) | 8 paid calls, 1 wrong | **2 paid calls, 0 wrong** |
+| Everything, 14 sealed Wikipedia articles (316 questions) | 384 paid, 30 wrong | 373 paid, 29 wrong |
+| Everything, the 12 other articles (276 questions) | 341 paid, 11 wrong | 333 paid, 10 wrong |
+
+The saving is on questions that were answered before. Most article questions here had no answer, those are never saved, and searching for them again costs the same as on main. On the same day main was already free. An earlier run on the sealed articles failed by one wrong answer, kept from an unrelated saved page. The rule about recalled pages above fixed it, so the sealed result is not blind.

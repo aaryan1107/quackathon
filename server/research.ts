@@ -959,7 +959,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
 
 /** Saves what this run found and says which earlier questions it now connects to. No outside call, no model. */
 async function learn(ns: string, state: State, map: EvidenceMap): Promise<void> {
-  for (const fact of factsFrom(state, map)) await remember(ns, fact);
+  await Promise.all(factsFrom(state, map).map((fact) => remember(ns, fact)));
   const related = await relatedTo(ns, state.questions.map((q) => factKey(state.query, q.text, state.version)));
   if (!related.length) return;
   const mapTokens = countTokens(JSON.stringify({ ...map, related }));
@@ -1142,7 +1142,7 @@ export async function readGraph(request: unknown) {
 export async function deleteTask(request: unknown) {
   const { ns, state } = await loadTask(request);
   if (running.has(state.id)) throw Object.assign(new Error("This task is running"), { status: 409 });
-  await forget(ns, state.id);
+  if (state.memory) await forget(ns, state.id);
   await rm(taskFile(ns, state.id), { force: true });
   return { deleted: state.id };
 }
