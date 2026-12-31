@@ -48,7 +48,8 @@ Record the live part early. It needs a Produck key and may use credits.
 
 ## Before submitting
 
-- [ ] Submit before the deadline. The deck says 1 January 2027, 8 PM IST.
-- [ ] Aaryan: make the repository public. Its history was checked on 31 December for keys, private files and private emails, and none were found.
-- [ ] Aaryan: record the video, under three minutes.
-- [ ] Have a person check a few answer keys in `bench/evaluation/fixtures/`.
+- [ ] Submit before the deadline. The deck says 1 January 2027, 8 PM IST. Links to give: the repository and https://aaryan1107.github.io/quackathon/
+- [ ] Tirth: the video, under three minutes.
+- [x] The repository is public. Its whole history was checked again on 31 December for keys, private files and private emails, and none were found.
+- [x] The website is live. It is served from the branch `quacklens-paper-site`, so keep that branch.
+- [x] Six answer keys were checked by three AI models. No person has checked them, so do not call it a human check.
