@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
 import { countTokens as count } from "gpt-tokenizer";
-import { readSvg, safeText } from "./charts.js";
+import { readSvg, safeText, splitOrder } from "./charts.js";
 
 export const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 export type SliceKind = "section" | "table" | "figure";
@@ -132,6 +132,8 @@ class Builder {
 }
 
 const SKIP = new Set(["script", "style", "noscript", "template", "head", "iframe", "select", "textarea"]);
+/** Their content is for browsers that cannot show them, or for no reader at all. */
+const UNSHOWN = "canvas, video, audio, object, iframe, template, noscript, script, style";
 const INLINE = new Set([
   "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "img", "ins",
   "kbd", "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "tt", "u", "var", "wbr",
@@ -241,14 +243,14 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
     }
     if (name === "figure" && !$(el).find("table, pre").length && $(el).find("img, svg, video, canvas").length) {
       // What stands inside these is for browsers that cannot show them, so no reader sees it.
-      $(el).find("canvas, video, audio, object, iframe, template, noscript, script, style").contents().remove();
+      $(el).find(UNSHOWN).removeAttr("data-value").contents().remove();
       const caption = squash($(el).find("figcaption").first().text());
       const alt = $(el).find("img[alt]").toArray().map((i) => squash($(i).attr("alt") ?? "")).filter((a) => a && a !== caption);
       const drawn = $(el).find("canvas[aria-label]").toArray().map((c) => safeText($(c).attr("aria-label"))).filter((t) => t && t !== caption);
       const outer = $(el).find("svg").toArray().filter((svg) => !$(svg).parent().closest("svg").length);
       const charts = outer.flatMap((svg) => readSvg($, svg, { caption }) ?? []);
       const values = $(el).find("[data-value]").toArray().filter((t) => !$(t).closest("svg").length).map((t) => safeText($(t).attr("data-value"))).filter(Boolean);
-      const lines = [caption, ...alt.map((a) => `Image: ${a}`), ...drawn, ...charts.map((c) => (caption ? c.text.slice(caption.length).trim() : c.text)), values.length ? `Chart labels: ${values.join("; ")}` : ""];
+      const lines = [caption, ...alt.map((a) => `Image: ${a}`), ...drawn, ...charts.map((c) => (caption ? c.text.slice(caption.length).trim() : c.text)), values.length && !splitOrder(values) ? `Chart labels: ${values.join("; ")}` : ""];
       const text = lines.filter(Boolean).join("\n");
       if (text) out.whole("figure", caption || alt[0] || "", text);
       return;

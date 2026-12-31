@@ -41,7 +41,7 @@ A question about a chart counts as answered only when the value came from the ch
 
 In a video, the text and tables of every frame are read first. All chart readings share 15 seconds, and the private report marks a frame with `chartSkippedForTime` when that ran out.
 
-Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is text hidden by a zero scale, a clip path or a place outside the drawing.
+Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is text hidden by a clip path, by the colour behind it or by a place outside the drawing.
 
 **Measured on 1 January 2027**, with pictures generated for the purpose:
 

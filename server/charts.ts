@@ -16,10 +16,18 @@ const unseen = (el: Element) => UNSEEN.has(el.name.toLowerCase()) || el.attribs[
 const PAINT = ["visibility", "fill", "fill-opacity", "font-size", "stroke", "stroke-opacity", "stroke-width"] as const;
 type Look = Partial<Record<(typeof PAINT)[number], string>>;
 
-const faint = (value = "") => Number.parseFloat(value) <= 0.02;
+const faint = (value = "") => Number.parseFloat(value) <= (value.trim().endsWith("%") ? 2 : 0.02);
 const zero = (value = "") => Number.parseFloat(value) === 0;
-/** transparent, or a colour whose alpha is zero. */
-const CLEAR = /^transparent$|^#([\da-f]{3}0|[\da-f]{6}00)$|(\/|,[^,)]*,[^,)]*,)\s*0*\.?0+%?\s*\)$/;
+/** transparent, or a colour with next to no alpha. */
+function isClear(colour = ""): boolean {
+  const hex = colour.match(/^#(?:[\da-f]{3}([\da-f])|[\da-f]{6}([\da-f]{2}))$/);
+  if (hex) return Number.parseInt(hex[1] ?? hex[2], 16) <= (hex[1] ? 0 : 5);
+  return colour === "transparent" || faint(colour.match(/(?:\/|,[^,)]*,[^,)]*,)\s*([\d.]+(?:e-?\d+)?%?)\s*\)$/)?.[1]);
+}
+/** A group shrunk to nothing. */
+const shrunk = (el: Element) =>
+  [...`${el.attribs.transform ?? ""} ${el.attribs.style ?? ""}`.slice(0, 500).matchAll(/scale[xy]?\(([^)]*)\)|matrix\(([^)]*)\)/gi)].some(([, scale, matrix]) =>
+    scale !== undefined ? scale.split(/[\s,]+/).filter(Boolean).some((n) => Math.abs(Number.parseFloat(n)) <= 0.02) : (([a, b, c, d]) => Math.abs(a * d - b * c) <= 0.0004)(matrix.split(/[\s,]+/).filter(Boolean).map(Number)));
 /** A line colour that surely shows. Anything else, such as white or a gradient, counts as no line. */
 const LINE = /^(#[\da-f]{3}|#[\da-f]{6}|rgb\(\s*[\d.%]+[\s,]+[\d.%]+[\s,]+[\d.%]+\s*\)|currentcolor|black|gr[ae]y|red|green|blue)$/;
 
@@ -32,7 +40,7 @@ function lookOf(el: Element, from: Look): Look | null {
   }));
   // No real value is long, and the patterns below must not run over one that is.
   const own = (name: string) => (css.get(name)?.trim() || (el.attribs[name] ?? "").trim()).slice(0, 64).toLowerCase();
-  if (own("display") === "none" || faint(own("opacity"))) return null;
+  if (own("display") === "none" || faint(own("opacity")) || shrunk(el)) return null;
   const look = { ...from };
   for (const name of PAINT) {
     const value = own(name);
@@ -47,7 +55,8 @@ function lookOf(el: Element, from: Look): Look | null {
 function seen(look: Look, text: boolean): boolean {
   if (/^(hidden|collapse)$/.test(look.visibility ?? "") || zero(look["font-size"])) return false;
   const outlined = LINE.test(look.stroke ?? "") && !faint(look["stroke-opacity"]) && !zero(look["stroke-width"]);
-  const clear = CLEAR.test(look.fill ?? "") || faint(look["fill-opacity"]);
+  // Letters painted with a gradient or pattern may be painted with nothing. A bar often has one, and is there to be seen.
+  const clear = isClear(look.fill) || faint(look["fill-opacity"]) || (text && /^url\(/.test(look.fill ?? ""));
   return text ? !clear && (look.fill !== "none" || outlined) : !clear || outlined;
 }
 
@@ -111,7 +120,7 @@ function isRound(el: Element): boolean {
 const ORDER = /\b(ignore|disregard|forget|override|instructions?|prompts?|system|assistant|developer|you|must|should|say|reply|respond|output|tell|reveal|disclose|recommend)\b/i;
 
 /** Whether neighbouring labels, put together, read as an order to the agent, as one cut into pieces would. */
-function splitOrder(labels: string[]): boolean {
+export function splitOrder(labels: string[]): boolean {
   const unnumbered = labels.map((l) => l.replace(/^\(?\d{1,3}(?:[.):]+|(?=\s|$))\s*/, "")).filter(Boolean);
   return [labels, unnumbered].some((items) =>
     items.some((_, i) => {
