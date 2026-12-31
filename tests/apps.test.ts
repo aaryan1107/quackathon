@@ -42,7 +42,7 @@ beforeEach(() => {
   process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-apps-"));
   process.env.QUACK_CACHE_MODE = "live";
   process.env.QUACK_MAX_LIVE_CALLS = "1000";
-  process.env.QUACK_SEMANTIC = "off";
+  process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
   process.env.QUACK_PRODUCK_APPS = "on";
   setEmbedder(null);
 });

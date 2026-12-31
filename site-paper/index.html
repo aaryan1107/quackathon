@@ -11,29 +11,65 @@
 <link rel="stylesheet" href="torn.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="more.css">
+<link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="grounds.css">
 <script>document.documentElement.className = 'js';</script>
 <script src="lens.js" defer></script>
 <script src="script.js" defer></script>
+<script src="vendor/gsap.min.js" defer></script>
+<script src="vendor/ScrollTrigger.min.js" defer></script>
+<script src="polish.js" defer></script>
 </head>
 <body>
+<div class="grounds" aria-hidden="true">
+  <div class="ground-layer ground-hero"></div>
+  <div class="ground-layer ground-roll"></div>
+  <div class="ground-layer ground-lens"></div>
+  <div class="ground-layer ground-print"></div>
+  <div class="ground-layer ground-claims"></div>
+  <div class="ground-layer ground-result"></div>
+  <div class="ground-layer ground-sheet"></div>
+</div>
+<div class="mat-grid" aria-hidden="true"></div>
+
 <a class="skip" href="#main">Skip to the content</a>
 
-<header class="top">
-  <a class="name" href="#main">QuackLens</a>
-  <nav aria-label="On this page">
-    <a href="#example">Example</a>
-    <a href="#result">Result</a>
-    <a href="#try">Try it</a>
-  </nav>
+<header class="top" id="site-header">
+  <div class="top-bar">
+    <a class="name" href="#main">
+      <svg class="brand-mark" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M22 22l8 8" stroke="currentColor" stroke-width="5.2" stroke-linecap="square"/><circle cx="14" cy="14" r="11" fill="#fff" stroke="#14211f" stroke-width="3.6"/><path d="M6.5 14h15" stroke="#ffe88a" stroke-width="5.5"/></svg>
+      <span>QuackLens</span>
+    </a>
+    <nav class="top-nav" id="nav-menu" aria-label="On this page">
+      <a href="#example" data-section="example">Example</a>
+      <a href="#claims" data-section="claims">Claims</a>
+      <a href="#result" data-section="result">Result</a>
+      <a href="#how" data-section="how">How it works</a>
+      <a href="#try" data-section="try">Try it</a>
+      <a class="nav-cta nav-cta-mobile" href="https://github.com/aaryan1107/quackathon"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View the code</a>
+    </nav>
+    <div class="top-end">
+      <a class="nav-cta nav-cta-desktop" href="https://github.com/aaryan1107/quackathon"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View the code</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
+        <span class="menu-label">Menu</span>
+        <span class="menu-icon" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+    <span class="nav-progress" aria-hidden="true"></span>
+  </div>
 </header>
 
 <main id="main">
 
 <section class="opening" aria-labelledby="h-open">
+  <div class="hero-stage" aria-hidden="true">
+    <div class="hero-seam"></div>
+    <div class="hero-cue"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg></div>
+  </div>
   <div class="intro">
     <h1 id="h-open">QuackLens reads web pages so an AI agent does not have to.</h1>
     <p class="lead">It returns the exact sentences for each question, with their source, and says what it could not confirm.</p>
-    <p class="actions"><a class="button" href="https://github.com/aaryan1107/quackathon">View the code</a> <a class="plain" href="#example">See an example</a></p>
+    <p class="actions"><a class="button" href="https://github.com/aaryan1107/quackathon"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View the code</a> <a class="plain" href="#example">See an example</a></p>
     <p class="scale-note">Both papers are at the same scale, and one small mark is one token. They show the source text read per article, on average over 14 Wikipedia articles.</p>
   </div>
   <figure class="slip-paper">
@@ -53,6 +89,8 @@
     </div>
   </div>
 </section>
+
+<div class="section-seam" aria-hidden="true"><span></span></div>
 
 <section class="lens" id="example" aria-labelledby="h-lens">
   <div class="stage">
@@ -106,6 +144,8 @@
   </div>
 </section>
 
+<div class="section-seam" aria-hidden="true"><span></span></div>
+
 <section class="print" id="ask" aria-labelledby="h-print">
   <form class="ask">
     <h2 id="h-print">Each question gets its own slip.</h2>
@@ -158,6 +198,8 @@
   </div>
 </section>
 
+<div class="section-seam" aria-hidden="true"><span></span></div>
+
 <section class="claims" id="claims" aria-labelledby="h-claims">
   <div class="claims-head">
     <h2 id="h-claims">It also checks what an agent wrote.</h2>
@@ -173,6 +215,8 @@
 </section>
 
 <!-- DEMO VIDEO GOES HERE: put the video embed between this line and the results section. Leave nothing visible until there is a video. -->
+
+<div class="section-seam" aria-hidden="true"><span></span></div>
 
 <section class="result" id="result" aria-labelledby="h-result">
   <div class="result-head">
@@ -207,7 +251,7 @@
     </div>
   </section>
 
-  <section class="how" aria-labelledby="h-how">
+  <section class="how" id="how" aria-labelledby="h-how">
     <h2 id="h-how">How it works</h2>
     <div class="prose">
       <p>The agent sends several questions in one request, from an MCP client or over HTTP. You can also ask from a local web page.</p>
@@ -266,13 +310,55 @@ npm run dev</code></pre>
 </div>
 </main>
 
-<footer>
-  <ul>
-    <li><a href="https://github.com/aaryan1107/quackathon">Code</a></li>
-    <li><a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Method and limits</a></li>
-    <li><a href="https://github.com/aaryan1107/quackathon/blob/main/LOG.md">Build log</a></li>
-  </ul>
-  <p>QuackLens is an entry in the Produck Quackathon by Aaryan and Tirth.</p>
+<footer class="site-footer">
+  <div class="footer-grid" aria-hidden="true"></div>
+  <div class="footer-reveal">
+    <div class="footer-top">
+      <div class="footer-slip-wrap">
+        <div class="footer-slip">
+          <div class="footer-slip-actions">
+            <a class="button footer-cta" href="https://github.com/aaryan1107/quackathon"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View the code</a>
+            <a class="footer-slip-link" href="#try">Try it</a>
+          </div>
+          <div class="footer-perf" aria-hidden="true"></div>
+          <p class="footer-slip-meta"><a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Read the method and limits</a></p>
+        </div>
+      </div>
+
+      <div class="footer-columns">
+        <div class="footer-col">
+          <p class="footer-heading" id="f-sections">On this page</p>
+          <ul aria-labelledby="f-sections">
+            <li><a href="#example">Example</a></li>
+            <li><a href="#ask">Each question</a></li>
+            <li><a href="#claims">Claims</a></li>
+            <li><a href="#result">Result</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#try">Try it</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <p class="footer-heading" id="f-repo">Repository</p>
+          <ul aria-labelledby="f-repo">
+            <li><a href="https://github.com/aaryan1107/quackathon">Code</a></li>
+            <li><a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Method and limits</a></li>
+            <li><a href="https://github.com/aaryan1107/quackathon/blob/main/LOG.md">Build log</a></li>
+            <li><a href="#main">Back to top</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-ruler" aria-hidden="true">
+      <svg viewBox="0 0 1200 20" preserveAspectRatio="none"><path d="M0 20V0M120 20V0M240 20V0M360 20V0M480 20V0M600 20V0M720 20V0M840 20V0M960 20V0M1080 20V0M1200 20V0M60 20V8M180 20V8M300 20V8M420 20V8M540 20V8M660 20V8M780 20V8M900 20V8M1020 20V8M1140 20V8" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M20 20V13M40 20V13M80 20V13M100 20V13M140 20V13M160 20V13M200 20V13M220 20V13M260 20V13M280 20V13M320 20V13M340 20V13M380 20V13M400 20V13M440 20V13M460 20V13M500 20V13M520 20V13M560 20V13M580 20V13M620 20V13M640 20V13M680 20V13M700 20V13M740 20V13M760 20V13M800 20V13M820 20V13M860 20V13M880 20V13M920 20V13M940 20V13M980 20V13M1000 20V13M1040 20V13M1060 20V13M1100 20V13M1120 20V13M1160 20V13M1180 20V13" stroke="currentColor" stroke-width="1" opacity=".55" vector-effect="non-scaling-stroke"/></svg>
+    </div>
+
+    <div class="footer-brand" aria-hidden="true">
+      <span class="footer-wordmark">QuackLens</span>
+    </div>
+
+    <p class="footer-note">QuackLens is an entry in the Produck Quackathon.</p>
+  </div>
 </footer>
 <script src="more.js"></script>
 </body>

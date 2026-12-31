@@ -47,3 +47,34 @@ On the M5 with 24 GiB, Python 3.12 and Node 24, the first local run of `scripts/
 | Check three premises | 1,727 | 10 | 47 | 0.98749, 0.000394, 0.000334 |
 
 The positive passage scored highest in each case. Both the contradictory and unrelated premise scored near zero, which illustrates why low entailment alone cannot identify a contradiction. These two samples do not establish calibration, answer accuracy or comparative quality. The Qwen reranker and MiniCheck paths remain unmeasured. Their transfers were interrupted to prioritize runnable compact models on the available connection.
+
+## Answer readers
+
+Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. Both have to agree. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
+
+```sh
+.venv/bin/python scripts/neural-install.py reader     # 2 models, about 1.2 GB
+```
+
+| Reader | Upstream | License | Trained by its publisher on |
+|---|---|---|---|
+| first | [roberta-base-squad2](https://huggingface.co/deepset/roberta-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
+| second | [deberta-v3-base-squad2](https://huggingface.co/deepset/deberta-v3-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
+
+We did not train or change either model. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
+
+- **On and off:** `budget.localModel: false`, or `maxCalls: 0` without `localModel`, uses the word rules alone. `QUACK_READER=off` turns the readers off for the whole server. `usage.read: true` in a result means they decided.
+- **Rules they cannot overrule:** a passage about another version, name, measure, count or number is never promoted. They do not turn down a passage for a yes or no question, or one that asks two things.
+- **When they fail:** requests wait for each other, up to 30 seconds each. If the readers are missing or fail, the word rules decide, `usage.read` is absent and the trace has a `read` step with `ok: false`.
+- **Lifetime:** the worker is released after five idle minutes. Text stays on the machine.
+
+## Wording check in Verify, experimental
+
+Off unless `QUACK_MEANING=on` and the request sets `neural: true`. For a claim the rules leave as `INSUFFICIENT_EVIDENCE`, [nli-deberta-v3-base](https://huggingface.co/cross-encoder/nli-deberta-v3-base) (Apache-2.0) reads the closest sentences, and fixed checks compare numbers, units, names, roles, conditions, certainty, obligation, quantity words and cause. The result is a separate `reading` on the verdict: `supports`, `contradicts` or `unclear`, with the quote and, when a check held it back, the difference. **The verdict itself never changes.**
+
+```sh
+.venv/bin/python scripts/neural-install.py meaning
+QUACK_MEANING=on node --import tsx bench/real/claims.ts
+```
+
+On 75 claims written by the engine's author for development: 23 of 24 reworded true claims read as support, against 0 by the rules alone, and 0 of 51 changed claims did. The checks were written while looking at these claims, so this shows only that the path works. The model alone passed 8 of 45 changed claims at the 0.9 mark, which is why it does not decide.

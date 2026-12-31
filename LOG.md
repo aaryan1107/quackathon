@@ -5,7 +5,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 ## Right now
 
 - **Doing:** nothing. The code is finished, and nothing that is needed is left to build.
-- **Next:** the video, then submit before 1 January 2027, 8 PM. Aaryan's full comparison was planned for 8:24 PM on 31 December. It is not needed to submit.
+- **Next:** the video, then submit before 1 January 2027, 8 PM. The script is in the shared Notion page.
 - **Blocked:** nothing.
 - **Ideas for later, not needed now:** Verify that understands reworded claims, more conditions shown, speech and images, matching reworded questions in memory.
 
@@ -13,6 +13,9 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | PRs 40 and 41 by Aaryan: better evidence selection, sampled video frames for text reading, and no second payment for a question that stayed open | `docs/FINAL_VISION_AUDIT.md` |
+| 31 Dec | The new engine checked at 5612d12: 334 tests pass, 3 skipped. 0 of 300 wrong claims passed on ten Verify sets, some of them seen before. The 14 articles still take 73% fewer source tokens (5,504 to 1,464). The model answers (97 of 112) were not run again on this engine | `bench/real/README.md` |
+| 31 Dec | The redesigned website copied to `main`. GitHub Pages still serves the branch `quacklens-paper-site` | `site-paper/` |
 | 31 Dec | Website: navbar, footer, a colour for each section and GSAP transitions by Gemini Neon through Antigravity, adjusted by Claude. Names removed. Checked from 360 to 2400 px, with keyboard, reduced motion and no JavaScript | `site-paper/`, branch `quacklens-paper-site` |
 | 31 Dec | Verify now sees a condition that starts with "provided" | `server/verdict.ts` |
 | 31 Dec | Tried and not merged: accept other wording when the rules and a small local model agree. On the last two unseen sets it found 5 of 30 true claims against 2, but passed 2 of 60 wrong ones against 0 | branch `verify-model` |

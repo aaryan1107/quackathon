@@ -34,7 +34,7 @@ beforeEach(() => {
   process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-memory-"));
   process.env.QUACK_CACHE_MODE = "live";
   process.env.QUACK_MAX_LIVE_CALLS = "1000";
-  process.env.QUACK_SEMANTIC = "off";
+  process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
   delete process.env.QUACK_NEO4J_PASSWORD;
   calls = [];
   pages = {
@@ -444,4 +444,202 @@ test("a near passage that probably answers stops the spending, and continuing go
 test("a footnote mark stays with its own sentence", () => {
   assert.deepEqual(sentencesOf("It was finished in 1889.[112] The lifts came later.[3][4] Then it opened."), ["It was finished in 1889.[112]", "The lifts came later.[3][4]", "Then it opened."]);
   assert.deepEqual(sentencesOf("Use [brackets] here. Then stop."), ["Use [brackets] here.", "Then stop."]);
+});
+
+// Repeats of a question that stayed open. Everything below runs on synthetic pages and counts every outside call.
+const OPEN = { query: "Meridian Bridge", questions: ["When was the Meridian Bridge completed?", "Why was the Meridian Bridge painted green?"] };
+const ask = async (request: object) => {
+  calls = [];
+  const map = await research(request);
+  return { map, repeat: map.repeat === true, calls: calls.length };
+};
+
+test("the same open question asked again returns the earlier result and makes no call", async () => {
+  const first = await ask(OPEN);
+  assert.equal(first.map.status, "partial");
+  assert(first.calls > 1);
+  const again = await ask(OPEN);
+  assert.deepEqual([again.repeat, again.calls], [true, 0]);
+  for (const key of ["status", "questions", "evidence", "sources", "gaps", "trace"] as const) assert.deepEqual(again.map[key], first.map[key], key);
+  assert.deepEqual([again.map.usage.outboundAttempts, again.map.usage.providerCredits], [0, 0]);
+  assert.equal((await openEvidence({ task: again.map.trace, id: again.map.evidence[0].id })).quote, again.map.evidence[0].quote);
+  const brief = { ...OPEN, detail: "brief" };
+  assert.equal((await ask(brief)).repeat, false, "the other form is not swapped in");
+  assert.deepEqual([(await ask(brief)).repeat, (await ask(brief)).calls], [true, 0]);
+});
+
+test("politeness and punctuation do not make a new question, but other words, names and settings do", async () => {
+  await ask(OPEN);
+  const polite = { ...OPEN, questions: ["Please tell me when the Meridian Bridge was completed", "why was Meridian Bridge painted green"] };
+  assert.equal((await ask({ ...polite, questions: [OPEN.questions[0], polite.questions[1]] })).repeat, true);
+  const said = (await ask({ ...OPEN, questions: [OPEN.questions[0], polite.questions[1]] })).map.questions[1].text;
+  assert.equal(said, polite.questions[1], "the reply names the question as it was asked");
+  for (const other of [
+    polite, // "when the bridge was completed" is another order of words
+    { ...OPEN, questions: [OPEN.questions[0], "What is the reason for the green paint on the Meridian Bridge?"] },
+    { ...OPEN, questions: [OPEN.questions[0], "Why was the Meridian Bridge not painted green?"] },
+    { ...OPEN, questions: [OPEN.questions[0], "Why was the Meridian Tower painted green?"] },
+    { ...OPEN, questions: [OPEN.questions[0], "Why was the Meridian Bridge painted green in 1950?"] },
+    { ...OPEN, questions: [...OPEN.questions].reverse() },
+    { ...OPEN, query: "Meridian" },
+    { ...OPEN, freshness: { version: "2" } },
+    { ...OPEN, budget: { maxCalls: 12 } },
+  ]) assert.equal((await ask(other)).repeat, false, JSON.stringify(other));
+});
+
+test("a broken page is not paid for on every repeat, only once an hour", async () => {
+  hits = ["https://broken.example.org/a", "https://broken.example.org/b"];
+  setTransport(async (route) => {
+    calls.push(route);
+    if (/search/.test(route)) return { results: hits.map((url) => ({ url, title: "Result" })) };
+    throw new CallError(route === DIRECT ? "site" : "provider", "failed", "broken", route === DIRECT ? 500 : undefined);
+  });
+  const query = "Why did the Orrin lighthouse keeper resign?";
+  assert((await ask({ query })).calls > 2);
+  for (let i = 0; i < 9; i++) assert.deepEqual(await ask({ query }).then((r) => [r.repeat, r.calls]), [true, 0]);
+  later(1 / 24);
+  assert.equal((await ask({ query })).repeat, false);
+  assert(calls.some((c) => /scrape/.test(c)), "the page may work now");
+});
+
+test("an outage, a changing value and offline runs are never kept for a repeat", async () => {
+  const query = "Why was the Meridian Bridge painted green?";
+  const working = async (route: string) => {
+    calls.push(route);
+    if (route !== DIRECT) return { results: [{ url: BRIDGE, title: "Bridge" }] };
+    return { status: 200, body: { html: pages[BRIDGE] } };
+  };
+  setTransport(async (route) => {
+    calls.push(route);
+    throw new CallError("router", "outage", "down");
+  });
+  await ask({ query });
+  const during = await ask({ query });
+  assert(!during.repeat && during.calls > 0, "it may be over");
+  setTransport(working);
+  const live = { query: "What is the current ticket price for the Meridian Bridge today?" };
+  await ask(live);
+  assert.equal((await ask(live)).repeat, false);
+  process.env.QUACK_CACHE_MODE = "replay";
+  await ask({ query, project: "offline" });
+  assert.equal((await ask({ query, project: "offline" })).repeat, false);
+});
+
+test("a repeat ends when its pages are a day old, even if the result is newer", async () => {
+  await ask({ query: "When was the Meridian Bridge completed?" });
+  later(20 / 24);
+  const first = await ask({ query: "Why was the Meridian Bridge painted green?" });
+  assert.equal(first.map.sources[0].via, "snapshot", "the page was read 20 hours before");
+  assert.equal((await ask({ query: "Why was the Meridian Bridge painted green?" })).repeat, true);
+  later(5 / 24);
+  const old = await ask({ query: "Why was the Meridian Bridge painted green?" });
+  assert(!old.repeat && calls.includes(`GET ${BRIDGE}`), "the page is read again");
+});
+
+test("a page that has changed since is not quoted from the earlier result", async () => {
+  await ask(OPEN);
+  pages[BRIDGE] = page("Meridian Bridge", "<p>The Meridian Bridge was completed in 1932 after five years of work.</p>");
+  assert.equal((await ask(OPEN)).repeat, true, "nobody has seen the change yet");
+  later(1 / 24 / 60);
+  const fresh = await ask({ ...OPEN, freshness: { maxAgeHours: 0 } });
+  assert(!fresh.repeat && fresh.calls > 0, "an explicit refresh always reads");
+  assert.match(quote(fresh.map), /1932/);
+  const after = await ask(OPEN);
+  assert.equal(after.repeat, false);
+  assert(!JSON.stringify(after.map.evidence).includes("1931"), "the superseded page is gone");
+});
+
+test("a repeat gives way when something read or saved since answers the open question", async () => {
+  const orrin = "https://orrin.example.org/";
+  const line = "The Orrin Tower was completed in 1889 after two years of work.";
+  const open = { query: "When was the Orrin Tower completed?" };
+  const start = async (project: string) => {
+    delete pages[orrin];
+    await ask({ ...open, project });
+    assert.equal((await ask({ ...open, project })).repeat, true);
+    pages[orrin] = page("Orrin Tower", `<p>${line}</p>`);
+    later(1 / 24 / 60);
+  };
+  await start("saved");
+  await saveFindings({ project: "saved", findings: [{ question: open.query, quote: line, url: orrin }] });
+  const saved = await ask({ ...open, project: "saved" });
+  assert.deepEqual([saved.map.status, saved.repeat, saved.calls], ["found", false, 0]);
+
+  // Another question led to the page. Nothing was saved under this one.
+  await start("read");
+  await ask({ query: "Who designed the Orrin Tower?", project: "read", inputs: [{ url: orrin }] });
+  const read = await ask({ ...open, project: "read" });
+  assert.deepEqual([read.map.status, read.repeat, read.calls], ["found", false, 0]);
+
+  // The page was found by asking for a fresh search.
+  await start("refreshed");
+  hits = [orrin];
+  assert.equal((await ask({ ...open, project: "refreshed", freshness: { maxAgeHours: 0 } })).map.status, "found");
+  const refreshed = await ask({ ...open, project: "refreshed" });
+  assert.deepEqual([refreshed.map.status, refreshed.repeat, refreshed.calls], ["found", false, 0]);
+});
+
+test("a continuation goes on, and a later repeat gives what it reached", async () => {
+  const request = { ...OPEN, budget: { maxCalls: 1 } };
+  const first = await ask(request);
+  assert(first.map.continuation);
+  assert.equal((await ask(request)).map.continuation, first.map.continuation);
+  const more = await ask({ continuation: first.map.continuation, budget: { maxCalls: 8 } });
+  assert(!more.repeat && more.calls > 0);
+  const again = await ask(request);
+  assert.deepEqual([again.repeat, again.calls], [true, 0]);
+  assert.deepEqual(again.map.evidence, more.map.evidence);
+});
+
+test("projects, deleted tasks and supplied material stay out of a repeat", async () => {
+  const mine = await ask({ ...OPEN, project: "mine" });
+  const other = await ask({ ...OPEN, project: "other" });
+  assert(!other.repeat && other.calls > 0 && other.map.trace !== mine.map.trace);
+
+  const upload = { ...OPEN, project: "mine", inputs: [{ kind: "text", url: "https://example.org/private", content: "The Meridian Bridge was painted green because of the sponsor Zeta." }] };
+  assert.equal((await ask(upload)).repeat, false);
+  assert.equal((await ask(upload)).repeat, false);
+  const plain = await ask({ ...OPEN, project: "mine" });
+  assert(plain.repeat && !JSON.stringify(plain.map).includes("Zeta"));
+
+  await deleteTask({ task: mine.map.trace, project: "mine" });
+  assert.equal((await ask({ ...OPEN, project: "mine" })).repeat, false);
+
+  // The quote came from what another task had saved. Deleting that task takes it out of the repeat as well.
+  const source = await ask({ query: OPEN.query, questions: [OPEN.questions[0]], project: "lent" });
+  later(3);
+  hits = [];
+  const borrowed = await ask({ ...OPEN, project: "lent" });
+  assert.equal(borrowed.map.sources[0].via, "graph");
+  assert.equal((await ask({ ...OPEN, project: "lent" })).repeat, true);
+  await deleteTask({ task: source.map.trace, project: "lent" });
+  const without = await ask({ ...OPEN, project: "lent" });
+  assert(!without.repeat && !without.map.evidence.length);
+});
+
+test("a revoked source is not reused from a repeat, a saved fact or a saved page, and is not read again", async () => {
+  const fact = { query: "When was the Meridian Bridge completed?" };
+  await ask(OPEN);
+  await ask(fact);
+  process.env.QUACK_REVOKED_SOURCES = `https://elsewhere.example.org/, ${BRIDGE}`;
+  try {
+    for (const request of [OPEN, fact, { ...fact, inputs: [{ url: BRIDGE }] }]) {
+      const { map, repeat } = await ask(request);
+      assert.equal(repeat, false);
+      assert.deepEqual([map.evidence, map.sources], [[], []]);
+      assert(!calls.includes(`GET ${BRIDGE}`));
+    }
+    // Another address that leads to it does not bring it back.
+    setTransport(async (route, payload) => {
+      calls.push(route);
+      if (payload.query?.url === "https://short.example.com/b") return { status: 302, location: BRIDGE, body: {} };
+      return { status: 200, body: { html: pages[BRIDGE] } };
+    });
+    const { map } = await ask({ ...fact, inputs: [{ url: "https://short.example.com/b" }] });
+    assert.deepEqual([map.evidence, map.gaps.some((g) => g.reason === "source_revoked")], [[], true]);
+  } finally {
+    delete process.env.QUACK_REVOKED_SOURCES;
+  }
+  assert.equal((await ask(fact)).map.status, "found", "taking it off the list brings it back");
+  assert.equal((await ask(OPEN)).map.evidence.length > 0, true, "for an open question too");
 });

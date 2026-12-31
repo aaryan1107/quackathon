@@ -2,6 +2,8 @@ import { givesOrders, sentencesOf } from "./evidence.js";
 import { z } from "zod";
 import { isNegated, queryTerms, words } from "./rank.js";
 import { closeness, disputes } from "./closest.js";
+import { bearing, type Bearing } from "./meaning.js";
+import type { MeaningModel } from "./neural.js";
 
 export const passage = z.strictObject({
   text: z.string().trim().min(1).max(4096),
@@ -212,6 +214,38 @@ export interface Verified {
   matches: Match[];
   /** With INSUFFICIENT_EVIDENCE only: the closest sentences, for the reader to judge. They are not support. */
   nearest?: { index: number; quote: string }[];
+  /** With INSUFFICIENT_EVIDENCE only, and experimental: what a local model and fixed checks make of other wording. It never changes the verdict. */
+  reading?: Reading;
+}
+export interface Reading {
+  relation: Bearing;
+  index?: number;
+  quote?: string;
+  /** The model took the sentence as support, and a fixed check found this difference. */
+  held?: string;
+}
+
+/** Reads the sentences closest to the claim. A sentence for and another against leaves it unclear. */
+export async function readMeaning(claim: string, rows: Passage[], model: MeaningModel, signal: AbortSignal, count?: (tokens: number) => void): Promise<Reading> {
+  const usable = rows.map((row) => admissible(row) && !row.inaccessible && !(row.expiresAt && Date.parse(row.expiresAt) <= Date.now()));
+  const near = rows
+    .flatMap((row, index) => (usable[index] ? (row.quote ? quoted(row) : statementsIn(row.text)).map((quote) => ({ index, quote, overlap: closeness(claim, quote) })) : []))
+    .filter((s) => s.quote.length <= 1000 && !/[?]$/.test(s.quote) && !givesOrders(s.quote))
+    .sort((a, b) => b.overlap - a.overlap)
+    .slice(0, 8);
+  if (!near.length || claim.length > 1000) return { relation: "unclear" };
+  const scores = await model(claim, near.map((s) => s.quote), signal, count);
+  const read = near.map(({ index, quote }, i): Reading => {
+    const all = statementsIn(rows[index].text);
+    const said = bearing(claim, quote, all.filter((s) => s !== quote).join(" "), scores[i]);
+    if (said.relation === "unclear") return { index, quote, ...said };
+    if ((DOUBTED.test(quote) && !DOUBTED.test(claim)) || (SAID.test(quote) && !SAID.test(claim) && !DOCUMENT.test(quote))) return { index, quote, relation: "unclear", held: "whose view it is" };
+    if (said.relation === "supports" && (TAKES_BACK.test(all[all.indexOf(quote) + 1] ?? "") || restricted(claim, all.filter((s) => s !== quote)))) return { index, quote, relation: "unclear", held: "condition" };
+    return { index, quote, ...said };
+  });
+  const [yes, no] = [read.find((r) => r.relation === "supports"), read.find((r) => r.relation === "contradicts")];
+  if (yes && no) return { ...yes, relation: "unclear", held: "another sentence says otherwise" };
+  return yes ?? no ?? read.find((r) => r.held) ?? { relation: "unclear" };
 }
 
 // Conservative textual alignment. A model may request review but cannot supply a missing citation.
