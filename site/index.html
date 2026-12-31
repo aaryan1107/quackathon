@@ -233,20 +233,20 @@
     </figure>
   </div>
   <div class="wide findings">
-    <h2 id="result-title">With QuackLens, the agent read 73% less source text and got 98 to 99 of 112 questions right. With the whole article it got 98 to 101.</h2>
+    <h2 id="result-title">With QuackLens, the agent read 73% less source text and got 97 to 99 of 112 questions right. With the whole article it got 98 to 101.</h2>
     <div class="numbers">
       <p>We used 14 real Wikipedia articles and 112 human-written questions. Claude Sonnet 5.6 answered them from the whole article, and from what QuackLens returned.</p>
       <table>
         <thead><tr><td></td><th scope="col">Whole article</th><th scope="col">With QuackLens</th></tr></thead>
         <tbody>
           <tr><th scope="row">Source text read per article</th><td>5,504 tokens</td><td>1,475 tokens</td></tr>
-          <tr><th scope="row">Right answers, of 112</th><td>98 to 101</td><td>98 to 99</td></tr>
-          <tr><th scope="row">Wrongly answered, of 56 questions with no answer in the article</th><td>8 to 10</td><td>5</td></tr>
+          <tr><th scope="row">Right answers, of 112</th><td>98 to 101</td><td>97 to 99</td></tr>
+          <tr><th scope="row">Wrongly answered, of 56 questions with no answer in the article</th><td>8 to 10</td><td>5 or 6</td></tr>
         </tbody>
       </table>
       <h3>Limits of this test</h3>
       <ul>
-        <li>It was measured on an earlier version.</li>
+        <li>These are five runs with QuackLens. The latest, on the final code, got 97.</li>
         <li>Only source text is counted.</li>
         <li>Short pages save nothing.</li>
       </ul>
