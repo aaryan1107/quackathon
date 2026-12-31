@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CallError, DIRECT, projectDir, setTransport } from "../server/cache.js";
+import { sentencesOf } from "../server/evidence.js";
 import { factKey, isLive, stabilityOf, topicsOf, validFact, type Fact } from "../server/memory.js";
 import { deleteTask, namespaceOf, openEvidence, readGraph, research, saveFindings } from "../server/research.js";
 
@@ -337,7 +338,7 @@ const COMPLETED = { question: "When was the Meridian Bridge completed?", quote: 
 const reasons = (r: Awaited<ReturnType<typeof saveFindings>>) => r.findings.map((f) => f.reason ?? f.status);
 
 test("another plugin's result is reread, saved in the page's own words, and answers later with no call", async () => {
-  const result = await saveFindings({ findings: [{ ...COMPLETED, tool: "some-search", quote: "Meridian Bridge was  completed in 1931" }] });
+  const result = await saveFindings({ findings: [{ ...COMPLETED, tool: "some-search", quote: "Meridian Bridge was  completed in 1931." }] });
   assert.deepEqual(calls, [`GET ${BRIDGE}`]);
   assert.equal(result.findings[0].status, "saved");
   assert.equal(result.findings[0].quote, COMPLETED.quote, "the page's sentence, not the plugin's copy");
@@ -438,4 +439,9 @@ test("a near passage that probably answers stops the spending, and continuing go
   const spent = calls.length;
   await research({ continuation: first.continuation });
   assert(calls.length > spent, "the agent can still ask for more");
+});
+
+test("a footnote mark stays with its own sentence", () => {
+  assert.deepEqual(sentencesOf("It was finished in 1889.[112] The lifts came later.[3][4] Then it opened."), ["It was finished in 1889.[112]", "The lifts came later.[3][4]", "Then it opened."]);
+  assert.deepEqual(sentencesOf("Use [brackets] here. Then stop."), ["Use [brackets] here.", "Then stop."]);
 });
