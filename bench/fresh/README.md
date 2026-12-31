@@ -1,0 +1,24 @@
+# Unseen documents, through the real MCP server
+
+Questions and claim pairs that people outside this project wrote and labelled, on documents no other set here uses. Our side assembled and scored them, so this is **not** the independent evaluation.
+
+| Set | Contents | SHA-256 |
+| --- | --- | --- |
+| `fresh1` | 100 answerable and 100 unanswerable questions over 87 documents, 50 true and 100 wrong claim pairs | `80de4b44987827c4eb69dea6c7e56430abed79268ad81bcf08bf9690a12893df` |
+| `fresh2` | 60 answerable and 50 unanswerable questions, research papers only, for models trained on SQuAD | `6d417130cb00cb37639b226d63d52775f4f645f3be1ed91c74932347002d133e` |
+
+Sources: [SQuAD 2.0](https://huggingface.co/datasets/rajpurkar/squad_v2) training articles no earlier set uses (CC BY-SA 4.0), [QASPER](https://allenai.org/data/qasper) (CC BY 4.0), [PAWS](https://github.com/google-research-datasets/paws) and [VitaminC](https://github.com/TalSchuster/VitaminC). A private salt picks everything. Questions, keys, the salt and all replies stay in `.cache/`, so **the build script alone cannot recreate the sets**.
+
+```sh
+node --import tsx bench/fresh/run.ts LABEL --server DIR            # every question through that checkout's MCP server
+node bench/fresh/score.mjs LABEL                                   # retrieval and Verify
+node bench/fresh/answer.mjs gpt-oss:20b source                     # a local Ollama model answers from the whole source
+node bench/fresh/answer.mjs gpt-oss:20b LABEL                      # and from the saved MCP replies
+node bench/fresh/score-answers.mjs LABEL--gpt-oss-20b
+```
+
+- **Definitions** were fixed before the first scored run. A right candidate is a candidate quote that lies in a marked paragraph and contains a marked answer. Candidate precision counts every candidate on all questions.
+- On the old development set the runner gives the known 16/48, 46/48 and 2/48.
+- Every run starts with an empty cache folder. Failed requests are counted apart and never as an abstention.
+- **Not covered:** pricing tables, policies, transcripts, conflicting pages and missing conditions. Public labels contain some noise, and a model may have seen these texts in training.
+- Answers are graded by word overlap, not by a person. The harness makes one `research` call per question, so tool choice by an agent is not tested.
