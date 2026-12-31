@@ -103,7 +103,7 @@ if (import.meta.main) {
     for (let job; !stopped && (job = jobs.shift()); ) {
       const [i, q] = job;
       for (const arm of i % 2 ? [...ARMS].reverse() : ARMS) {
-        if (stopped || done.has(`${q.id}/${arm}`)) continue;
+        if (done.has(`${q.id}/${arm}`)) continue;
         const cache = mkdtempSync(join(tmpdir(), "quack-cold-"));
         const running = arm === "quacklens" ? await server(cache, 3420 + w) : null;
         const events = await agent(arm, q.q, 3420 + w);
@@ -115,8 +115,8 @@ if (import.meta.main) {
         const row = { id: q.id, arm, ...summarize(events), provider };
         appendFileSync(out, `${JSON.stringify(row)}\n`);
         console.log(JSON.stringify(row));
-        // A used-up plan would count as failures for whichever arm came next.
-        if (row.window >= 0.9) stopped = "the Claude 5-hour window is 90% used";
+        // Checked before the next question starts, so a stop never splits a pair. The margin covers pairs under way.
+        if (row.window >= 0.85) stopped = "the Claude 5-hour window is 85% used";
         if (spent() >= Number(opt["most-calls"])) stopped = "this run reached its limit of calls through Produck";
       }
     }
