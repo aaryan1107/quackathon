@@ -5,7 +5,7 @@ import type { Fact } from "./memory.js";
 
 export const neo4jEnabled = () => !!process.env.QUACK_NEO4J_PASSWORD;
 
-async function run(statement: string, parameters: object, timeoutMs = 1500): Promise<unknown[][]> {
+export async function run(statement: string, parameters: object, timeoutMs = 1500): Promise<unknown[][]> {
   const port = Number(process.env.QUACK_NEO4J_PORT || 7474);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Check QUACK_NEO4J_PORT");
   const login = `${process.env.QUACK_NEO4J_USER || "neo4j"}:${process.env.QUACK_NEO4J_PASSWORD}`;
