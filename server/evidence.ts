@@ -1,6 +1,7 @@
 // Finds the sentences, table rows and transcript lines that bear on each question, across every source
 // at once. It selects candidates. It never decides that a question is answered.
 import { computeTrustAndReason, pageKey } from "./engine.js";
+import { DOUBT_BELOW, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
 import { isNegated, queryTerms, words } from "./rank.js";
 import type { Doc, DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
@@ -269,6 +270,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     const lines = slice.text.split("\n");
     let columns: string | undefined;
     let lead = "";
+    // In a chat, the message before or after often holds the other half: the question, or its answer.
+    const chat = lines.filter((line) => SAID_BY.test(line)).length >= 3;
+    const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !givesOrders(lines[i]) ? lines[i] : undefined);
     lines.forEach((line, i) => {
       if (/^\|[\s|-]+$/.test(line)) return;
       if (line.startsWith("|")) {
@@ -281,7 +285,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       const sentences = sentencesOf(text);
       const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !givesOrders(sentences[n]) ? sentences[n] : undefined);
       sentences.forEach((sentence, n) => {
-        const [before, after] = [beside(n - 1), beside(n + 1)];
+        const [before, after] = [beside(n - 1) ?? (n === 0 ? message(i - 1) : undefined), beside(n + 1) ?? (n === sentences.length - 1 ? message(i + 1) : undefined)];
         add(sentence, { lead, ...(before ? { before } : {}), ...(after ? { after } : {}) });
       });
       // "Limits:" gives the list items below it their meaning.
@@ -351,6 +355,8 @@ export class Pool {
   readonly omitted: Omitted[] = [];
   private readonly promo = new Set<string>();
   private readonly trust: number[];
+  /** For training: sees what the ranker saw for every passage. */
+  observe?: (question: Question, seen: Array<{ unit: Unit; features: number[]; strong: boolean }>) => void;
 
   constructor(
     readonly docs: Array<Doc | null>,
@@ -451,13 +457,37 @@ export class Pool {
         const weight = sum(own) + 0.5 * sum(above) + 0.25 * sum(titled);
         const denied = unit.columns !== undefined && !isNegated(question.text) && deniedCell(unit, terms);
         const lexical = (weight / total) * (quantity && /(?<![\p{L}\d])\d/u.test(unit.text) ? 1.3 : 1) * (denied ? 0.5 : 1);
-        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, weight: weight / total, cosine, score: 0 };
+        const nameless = !names.every((name) => name.every((t) => about.has(t)));
+        const states = asks.length ? answered : null;
+        return { unit, own: own.length, covers, allowed, strong: covers && allowed, denied, lexical, weight: weight / total, cosine, score: 0, states, nameless, lacking: lacking.length / (terms.length || 1), features: [] as number[] };
       });
       const top = (pick: (s: (typeof scored)[number]) => number) => scored.reduce((n, s) => Math.max(n, pick(s)), 0) || 1;
       const [bestLexical, bestCosine] = [top((s) => s.lexical), top((s) => s.cosine)];
+      const featuresOf = featuresFor(question.text, terms);
+      const share = (held: (t: string) => boolean) => terms.reduce((n, t) => n + (held(t) ? idf.get(t)! : 0), 0) / total;
+      const sections = new Map<DocSlice, Set<string>>();
+      for (const { unit } of scored) {
+        const held = sections.get(unit.slice) ?? new Set<string>();
+        sections.set(unit.slice, held);
+        for (const t of terms) if (unit.terms.has(t)) held.add(t);
+      }
+      scored.forEach((s, i) => {
+        const sides = [scored[i - 1], scored[i + 1]].filter((o) => o?.unit.slice === s.unit.slice);
+        s.features = featuresOf({
+          text: s.unit.text, terms: s.unit.terms, coverage: Math.min(1, s.weight), relative: s.lexical / bestLexical, own: Math.min(1, s.own / (terms.length || 1)),
+          beside: share((t) => !s.unit.terms.has(t) && sides.some((o) => o.unit.terms.has(t))),
+          section: share((t) => sections.get(s.unit.slice)!.has(t)),
+          states: s.states, covers: s.covers, lacking: s.lacking, nameless: s.nameless,
+        });
+      });
+      this.observe?.(question, scored);
+      // A sentence with every word of the question needs no second opinion.
+      for (const s of scored) s.strong &&= !!s.unit.columns || s.unit.start !== undefined || s.own >= terms.length || sureness(s.features) >= DOUBT_BELOW;
+      const learned = scored.map((s) => learnedScore(s.features));
+      const bestLearned = learned.reduce((n, x) => Math.max(n, x), -Infinity);
       const floor = similarity ? scored.reduce((n, s) => Math.min(n, s.cosine), 1) : 0;
-      for (const s of scored) {
-        const lexical = s.lexical / bestLexical;
+      for (const [i, s] of scored.entries()) {
+        const lexical = s.lexical ? Math.exp(learned[i] - bestLearned) : 0;
         const meaning = (s.cosine - floor) / (bestCosine - floor || 1);
         s.score =
           (similarity ? 0.7 * meaning + 0.3 * lexical : lexical) *
