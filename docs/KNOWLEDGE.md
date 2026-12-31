@@ -61,3 +61,7 @@ All five examples returned live evidence. The graph renders structured fields as
 - Security checks use fixed hosts, guarded DNS resolution, no redirects, bounded response sizes, exact identifier matching, typed predicates and instruction filtering. Treat all results as untrusted candidates. A local checksum cannot protect against a malicious operator.
 
 Run offline regressions with `node --import tsx --test tests/knowledge.test.ts`.
+
+### Read validation and operator revocation
+
+With Neo4j configured, graphRecords checks the relationships for each eligible local snapshot against the scoped Neo4j snapshot digest, subject, predicate and object before reuse. The local snapshot bounds the allowed set. An incomplete reachable graph can suppress a result. Transport failure falls back to local snapshots with a visible warning. The operator may deny a comma-separated list of exact canonical URLs via QUACK_REVOKED_SOURCES. Restart the process after changing it. This reversible deny list prevents direct and inverse reuse and new public acquisition of those records. It does not erase historical files or control the separate legacy Research API.

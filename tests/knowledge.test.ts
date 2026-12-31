@@ -125,3 +125,13 @@ test("a modified snapshot cannot supply a different founder on replay", async ()
   assert.equal(result.calls, 0);
   assert.equal(result.evidence.length, 0);
 });
+
+test("operator revocation excludes a source even when a snapshot exists", async()=>{
+  await ask("Who founded Example?");
+  process.env.QUACK_REVOKED_SOURCES="https://dbpedia.org/data/Example.json";
+  try {
+    const r=await ask("Who founded Example?");
+    assert.equal(r.calls,0);assert.equal(r.evidence.length,0);
+    assert.equal((await ask("Which companies did Ada Anson found?",0)).evidence.length,0);
+  } finally {delete process.env.QUACK_REVOKED_SOURCES;}
+});

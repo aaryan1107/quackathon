@@ -147,6 +147,8 @@ async function save(record: Snapshot, gaps: string[], signal: AbortSignal) {
 }
 
 // Most recent observation per source wins. Older snapshots remain inspectable.
+const revoked = (source:string) => (process.env.QUACK_REVOKED_SOURCES || "").split(",").some(x=>x.trim()===source);
+
 async function recent(signal: AbortSignal) {
   const files = await readdir(directory()).catch((e) => {
     if (e.code === "ENOENT") return [];
@@ -161,7 +163,7 @@ async function recent(signal: AbortSignal) {
       const record = snapshot.parse(JSON.parse(json));
       const time = Date.parse(record.acquiredAt);
       if (time > Date.now() || time !== Number(file.slice(0, 13))) continue;
-      if (!records.has(url(record))) records.set(url(record), record);
+      if (!revoked(url(record)) && !records.has(url(record))) records.set(url(record), record);
     } catch { /* Corrupt, expired read or incomplete write. Never use partial data. */ }
   }
   return [...records.values()];
@@ -201,10 +203,25 @@ function select(need: Need, records: Snapshot[], gaps: string[]) {
   return evidence;
 }
 
+// Query only known snapshot digests. A changed property or missing relationship
+// cannot create a fact that the local source snapshot did not contain.
+async function graphRecords(records:Snapshot[],provider:Target["provider"]) {
+  const candidates=records.filter(s=>s.provider===provider);
+  if(!neo4jEnabled() || !candidates.length) return candidates;
+  const digests=candidates.map(s=>hash(JSON.stringify(s)));
+  const rows=await run(`UNWIND $digests AS digest
+    MATCH (s:QLPublicSnapshot {ns:$ns,digest:digest})-[:DESCRIBES]->(a:QLPublicEntity {ns:$ns,provider:$provider})
+    MATCH (a)-[r:QL_PUBLIC_FACT {digest:digest}]->(b:QLPublicValue {ns:$ns,provider:$provider})
+    RETURN digest,a.name,r.predicate,b.value LIMIT 7680`,{ns:scope(),digests,provider});
+  const known=new Set(rows.map(r=>JSON.stringify(r)));
+  return candidates.map((s,i)=>({...s, edges:s.edges.filter(e=>known.has(JSON.stringify([digests[i],e.subject,e.predicate,e.object])))}));
+}
+
 export async function knowledge(query: string, maxCalls: number, signal: AbortSignal, read = fetchDirect) {
   const result = { evidence: [] as Evidence[], calls: 0, reused: false, gaps: [] as string[] };
   const stop = (reason: string) => { result.gaps.push(reason); return result; };
   const need = parse(query);
+  if (need && revoked(url(need))) return stop("Source revoked by operator.");
   if (!need) return stop("No matching public entity or publication route.");
   if (signal.aborted) return stop("Deadline reached.");
   const records = await recent(signal).catch(() => {
@@ -213,7 +230,11 @@ export async function knowledge(query: string, maxCalls: number, signal: AbortSi
   });
   if (signal.aborted) return stop("Deadline reached.");
   if (cacheMode() !== "refresh") {
-    result.evidence = select(need, records, result.gaps);
+    const checked=await graphRecords(records,need.provider).catch(()=>{
+      result.gaps.push("Neo4j unavailable. Using checked local snapshots.");
+      return records;
+    });
+    result.evidence = select(need, checked, result.gaps);
     if (result.evidence.length) {
       result.reused = true;
       return result;
