@@ -47,6 +47,8 @@ In the result:
 
 A web search also reads GitHub's releases API when it asks about releases of a repository named as `owner/repo`, or accepted Stack Overflow answers (CC BY-SA, each linked to the answer) for a programming question or error message. Neither needs a key, and at most one of them runs per task.
 
+Where the Produck plugin is installed and signed in, a web search can also ask one of its apps. Weather, exchange rates, stock quotes, Google rankings and YouTube channels are asked first. Places, podcasts, job openings and company profiles are asked only when one search has not answered them. Only read-only apps on Produck's shared account are used, and none that look up people. Such a source is marked `live`, is true at its `asOf` time, and is never kept as a snapshot. If an app needs something the question does not say, an `app_input_needed` gap lists it: ask again with `appInputs`. Produck does not show what an app call costs. `QUACK_PRODUCK_APPS=off` turns this off.
+
 The server stops making Produck calls after 100, counted from when it starts, to protect credits. Set `QUACK_MAX_LIVE_CALLS` in `.env` to change this. `/api/health` shows how many are used.
 
 Links on a page you upload are followed only with `scope: "web"` or `enumerate: true`.
