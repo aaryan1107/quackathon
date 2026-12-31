@@ -13,12 +13,12 @@ import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
-import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact } from "./memory.js";
+import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
-import { allSnapshots, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
+import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
 import { fromSpecialist, fromUpload, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
 
 export interface Budget {
@@ -138,6 +138,8 @@ export interface EvidenceMap {
   };
   /** Earlier questions in this project that share a page or a name with these. */
   related?: Array<{ node: string; question: string; by: string }>;
+  /** The earlier result for the same request, given again without a new search. */
+  repeat?: true;
   continuation?: string;
   trace: string;
 }
@@ -476,6 +478,7 @@ function addDoc(state: State, doc: Doc): number {
 
 /** A fresh project snapshot, else the live page, else the old snapshot, labelled. */
 async function getDoc(ns: string, state: State, meter: Meter, url: string, options: { sameOriginOnly?: boolean; title?: string; free?: boolean } = {}): Promise<Doc> {
+  if (isRevoked(url)) throw new ReadError("source_revoked");
   const kept = await latestSnapshot(ns, url);
   if (kept && kept.ageMs < state.maxAgeMs) {
     state.counters.reused++;
@@ -484,13 +487,14 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
   }
   try {
     const doc = options.title ? await readMedia(url, options.title) : await readUrl(url, options);
+    if (isRevoked(doc.url)) throw new ReadError("source_revoked"); // where a redirect led
     if (doc.partial || doc.kind === "page_description") return doc;
     const snapshotId = await saveSnapshot(ns, doc, url);
     if (kept) state.steps.push({ step: "refresh", url: redactUrl(url), ok: true, reason: kept.doc.snapshotId === snapshotId ? "unchanged" : "changed" });
     return { ...doc, snapshotId };
   } catch (err) {
     const reason = meter.note(err);
-    if (!kept || ["access_restricted", "paywall", "page_missing"].includes(reason)) throw err;
+    if (!kept || ["access_restricted", "paywall", "page_missing", "source_revoked"].includes(reason)) throw err;
     state.counters.reused++;
     state.steps.push({ step: "reuse", url: redactUrl(url), ok: true, reason: `stale_after_${reason}` });
     return { ...kept.doc, via: "snapshot", stale: true };
@@ -656,6 +660,15 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
 
 const SPOKEN = /\b(video|demo|webinar|talk|episode|watch|walk[- ]?through|tutorial|say|says|said|mention(s|ed)?|show(s|n)?|where)\b/i;
 
+/** A newer copy of one of its pages no longer has the saved words. */
+async function outdated(ns: string, fact: Fact): Promise<boolean> {
+  const gone = await Promise.all(fact.quotes.map(async (q) => {
+    const latest = await latestSnapshot(ns, q.url);
+    return !!latest && Date.now() - latest.ageMs > Date.parse(q.readAt) && !latest.doc.slices.some((s) => s.text.includes(q.text));
+  }));
+  return gone.some(Boolean);
+}
+
 /** What earlier research saved for exactly these questions. A page that may have changed is read again first, for free. */
 async function recallFacts(ns: string, state: State, meter: Meter, open: Question[]): Promise<void> {
   const asked = open.filter((q) => !isLive(state.query, q.text));
@@ -663,7 +676,7 @@ async function recallFacts(ns: string, state: State, meter: Meter, open: Questio
   const again = new Set<string>();
   for (const fact of found) {
     if (!fact) continue;
-    if (fact.stability === "stable") {
+    if (fact.stability === "stable" && !(await outdated(ns, fact))) {
       for (const doc of docsOf(fact)) addDoc(state, doc);
       state.counters.reused++;
       state.steps.push({ step: "graph", ok: true, reason: "stable" });
@@ -1105,6 +1118,72 @@ async function learn(ns: string, state: State, map: EvidenceMap): Promise<void> 
   map.usage.mapTokens = mapTokens;
 }
 
+// Asking the same open question again would pay for the same failed reads. The earlier result is given instead, as long as
+// nothing it rests on has changed. A continuation goes further, and maxAgeHours: 0 starts over.
+interface Repeat {
+  task: string;
+  at: number;
+  until: number;
+}
+const HOUR = 3_600_000;
+/** Worth asking about again at once. */
+const PASSING = new Set(["produck_unavailable", "provider_quota", "process_cap", "transcript_pending", "app_not_connected", "source_revoked"]);
+/** Will not be different within the day. Any other failure is tried again after an hour. */
+const LASTING = new Set(["access_restricted", "paywall", "page_missing", "empty_page", "not_text", "redirect_loop", "redirect_refused", "hidden_service", "private_link", "speech_unavailable", "too_complex"]);
+/** The same words with the same settings. Another wording is another question: it may find what this one did not. */
+const repeatFile = (ns: string, { query, questions, version, brief, budget, web, appInputs }: State) =>
+  path.join(projectDir(ns), "repeats", `${hash(JSON.stringify([questions.map((q) => factKey(query, q.text, version)), !!brief, budget, web, appInputs]))}.json`);
+const repeats = (state: State) => !!state.memory && cacheMode() === "live" && !isLive(state.query, ...state.questions.map((q) => q.text));
+
+async function keepForRepeat(ns: string, state: State, meter: Meter): Promise<void> {
+  const reasons = [...state.failures, ...state.steps.filter((s) => s.step === "source" && !s.ok)].map((f) => f.reason ?? "unknown");
+  if (!repeats(state) || state.ended === "deadline" || meter.router || state.counters.depleted.length || [...meter.refused, ...reasons].some((r) => PASSING.has(r))) return;
+  const at = Date.now();
+  await writeJson(repeatFile(ns, state), { task: state.id, at, until: at + (reasons.every((r) => LASTING.has(r)) ? state.maxAgeMs : HOUR) } satisfies Repeat);
+}
+
+async function earlier(ns: string, state: State): Promise<EvidenceMap | null> {
+  if (!repeats(state)) return null;
+  const last = await readJson<Repeat>(repeatFile(ns, state));
+  if (!last || !(Date.now() < last.until)) return null;
+  const saved = await readJson<State>(taskFile(ns, last.task));
+  const map = saved?.map;
+  // It may have been continued since, in another form or to an answer. Answers have their own memory.
+  if (!map || map.status === "found" || !!saved.brief !== !!state.brief || map.usage.mapTokens > state.budget.mapTokens) return null;
+
+  // Every page must still be the newest copy and fresh, and every saved fact still there.
+  const facts = await Promise.all(state.questions.map((q) => recall(ns, factKey(state.query, q.text, state.version))));
+  const current = await Promise.all(facts.map(async (f) => (f && !(await outdated(ns, f)) ? f.quotes.map((q) => q.url) : [])));
+  const known = new Set(current.flat());
+  const holds = async (doc: Doc) => {
+    if (doc.live || doc.stale || isRevoked(doc.url)) return false;
+    if (doc.via === "graph") return known.has(doc.url);
+    const latest = doc.snapshotId ? await latestSnapshot(ns, doc.url) : null;
+    return !doc.snapshotId || (latest?.doc.snapshotId === doc.snapshotId && latest.ageMs < state.maxAgeMs);
+  };
+  const docs = saved.docs.filter((d) => d !== null);
+  if (!(await Promise.all(docs.map(holds))).every(Boolean)) return null;
+
+  // Something saved or read since then may answer what was open.
+  const open = state.questions.filter((_, i) => !map.questions[i].candidates.length);
+  if (open.some((q) => facts[state.questions.indexOf(q)])) return null;
+  const since = (await allSnapshots(ns)).filter((s) => Date.now() - s.ageMs > last.at).map((s) => s.doc);
+  const { questions } = new Pool([...docs, ...since], state).rank();
+  if (open.some((q) => questions.get(q.id)!.candidates.length)) return null;
+
+  const { related: _related, ...rest } = map; // a linked question may have been deleted
+  const { cacheHits: _hits, modelCalls: _models, ...usage } = map.usage;
+  const nothing = state.brief ? {} : { providerCredits: 0, creditStatus: "none", cacheHits: 0, modelCalls: 0, elapsedMs: 0 };
+  const again = {
+    ...rest,
+    questions: map.questions.map((q, i) => (q.text === saved.questions[i].text ? { ...q, text: state.questions[i].text } : q)),
+    usage: { ...usage, outboundAttempts: 0, snapshotsReused: docs.length, ...nothing },
+    repeat: true,
+  } as EvidenceMap;
+  again.usage.mapTokens = countTokens(JSON.stringify(again));
+  return again;
+}
+
 /** On the development questions no answer was lost at this level, wherever in the search results the right page stood. */
 const LIKELY = 0.3;
 const running = new Set<string>();
@@ -1136,6 +1215,8 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     for (const chain of state.chains) chain.thisRun = 0;
   } else {
     state = await createState(body, ns);
+    const same = await earlier(ns, state);
+    if (same) return same;
     claim(state.id);
   }
   try {
@@ -1168,6 +1249,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
     state.map = map;
     if (state.memory && cacheMode() === "live") await learn(ns, state, map).catch(() => {}); // the answer stands without it
     await writeJson(taskFile(ns, state.id), state);
+    if (body.continuation === undefined) await keepForRepeat(ns, state, meter).catch(() => {});
     return map;
   } finally {
     running.delete(state.id);

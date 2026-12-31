@@ -61,6 +61,9 @@ export async function saveSnapshot(ns: string, doc: Doc, asked = doc.url): Promi
   return id;
 }
 
+/** The operator's deny list. A page on it is not read, and no saved copy of it is used. */
+export const isRevoked = (url: string) => (process.env.QUACK_REVOKED_SOURCES ?? "").split(",").some((u) => u.trim() && pageId(u.trim()) === pageId(url));
+
 export interface Recalled {
   doc: Doc;
   ageMs: number;
@@ -68,7 +71,7 @@ export interface Recalled {
 async function fromRecord(ns: string, record: UrlRecord | null): Promise<Recalled | null> {
   const last = record?.versions.at(-1);
   const doc = last && (await readJson<Doc>(snapshotFile(ns, last.id)));
-  return doc ? { doc, ageMs: Date.now() - Date.parse(last.checkedAt) } : null;
+  return doc && !isRevoked(doc.url) ? { doc, ageMs: Date.now() - Date.parse(last.checkedAt) } : null;
 }
 export const latestSnapshot = async (ns: string, url: string) => fromRecord(ns, await readJson(urlFile(ns, url)));
 
@@ -85,7 +88,7 @@ export async function allSnapshots(ns: string): Promise<Recalled[]> {
 
 export async function snapshotById(ns: string, id: string): Promise<Recalled | null> {
   const doc = ID.test(id) ? await readJson<Doc>(snapshotFile(ns, id)) : null;
-  if (!doc) return null;
+  if (!doc || isRevoked(doc.url)) return null;
   const version = (await readJson<UrlRecord>(urlFile(ns, doc.url)))?.versions.find((v) => v.id === id);
   return { doc, ageMs: Date.now() - Date.parse(version?.checkedAt ?? doc.fetchedAt) };
 }
