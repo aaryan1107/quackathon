@@ -173,3 +173,12 @@ test("a copy saved before a field was read is fetched again", async () => {
   writeFileSync(join(scope, `${file.slice(0, 13)}-${createHash("sha256").update(text).digest("hex")}.json`), text);
   assert.equal((await ask("Who founded Example?")).calls, 1);
 });
+
+test("a founding date can be asked for in the usual ways", async () => {
+  await ask("Who founded Example?");
+  for (const q of ["When was Example founded?", "In what year was Example founded?", "What year was Example established?", "In which year was Example founded?", "On what date was Example founded?", "What is the founding year of Example?", "What was the founding date of Example?"]) {
+    const { evidence, calls } = await ask(q, 0);
+    assert.deepEqual([evidence.map((e) => e.text), calls], [["Example was founded on 1989-08-15."], 0], q);
+  }
+  for (const q of ["In what year was Example sold?", "In what year was Example's rival founded by Ada Anson closed?"]) assert.equal((await ask(q, 0)).evidence.length, 0, q);
+});
