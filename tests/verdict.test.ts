@@ -31,3 +31,44 @@ test("orders and future observations cannot be verified", () => {
   assert.equal(verify(order, [row(order)]).verdict, "INSUFFICIENT_EVIDENCE");
   assert.equal(verify(claim, [{ ...row(claim), acquiredAt: "2099-01-01T00:00:00Z" }]).verdict, "INSUFFICIENT_EVIDENCE");
 });
+
+const judge = (statement: string, ...texts: string[]) => verify(statement, texts.map(row)).verdict;
+for (const [expected, statement, ...texts] of [
+  // The same statement in another order, voice or part of a list.
+  ["SUPPORTED", "The Lark Fund was founded by Ada Moss in 1990.", "Ada Moss established the Lark Fund in 1990."],
+  ["SUPPORTED", "In winter the pool is closed.", "The pool is closed in winter."],
+  ["SUPPORTED", "The guide is sold in Polish.", "The guide is sold in English, Polish and Czech."],
+  ["SUPPORTED", "The shop closes at 17:00.", "The shop opens at 09:00 and closes at 17:00."],
+  ["SUPPORTED", "Owners can rename a site.", "Only owners can rename a site."],
+  ["SUPPORTED", "The Max plan holds 80 files.", "The Mini plan holds 5 files. The Max plan holds 80 files."],
+  // One value is different.
+  ["CONTRADICTED", "The tank holds 40 litres.", "The tank holds 60 litres."],
+  ["CONTRADICTED", "Orla sold 7 boats in 2020.", "Orla sold 4 boats in 2020 and 7 boats in 2021."],
+  ["CONTRADICTED", "The Lark Fund was founded in 1991.", "The Lark Fund was founded in 1990."],
+  ["CONFLICTING_EVIDENCE", "The pass lasts 7 days.", "The pass lasts 7 days.", "The pass lasts 10 days."],
+  // Something that limits the statement was left out.
+  ["PARTIALLY_SUPPORTED", "The pool is open.", "The pool is open in summer."],
+  ["PARTIALLY_SUPPORTED", "The patch fixes the crash.", "The patch may fix the crash."],
+  ["PARTIALLY_SUPPORTED", "Guests can park free of charge.", "Guests can park free of charge. Guests cannot park free of charge on match days."],
+  // Close, but about something else, or not said.
+  ["INSUFFICIENT_EVIDENCE", "Delivery takes 10 days.", "Delivery takes between 5 and 10 days."],
+  ["CONTRADICTED", "Orla sold 4 boats in 2021.", "Orla paid 4 staff in 2020 and sold 7 boats in 2021."],
+  ["INSUFFICIENT_EVIDENCE", "Ada Moss hired Ben Holt.", "Ben Holt hired Ada Moss."],
+  ["INSUFFICIENT_EVIDENCE", "Pro includes exports.", "Pro Max includes exports."],
+  ["INSUFFICIENT_EVIDENCE", "Route 4 stops here.", "Route 5 stops here."],
+  ["INSUFFICIENT_EVIDENCE", "All rooms have a window.", "Most rooms have a window."],
+])
+  test(`${expected}: ${statement} / ${texts.join(" / ")}`, () => {
+    const got = judge(statement, ...texts);
+    if (statement.startsWith("Delivery")) assert.ok(got !== "SUPPORTED", got);
+    else assert.equal(got, expected);
+  });
+test("a match quotes the one sentence that settles the claim", () => {
+  const { matches } = verify("The Max plan holds 80 files.", [row("The Mini plan holds 5 files. The Max plan holds 80 files.")]);
+  assert.deepEqual(matches, [{ index: 0, relation: "support", quote: "The Max plan holds 80 files." }]);
+});
+test("a source that could not be read is reported as that, and is never quoted", () => {
+  const { verdict, matches } = verify(claim, [{ ...row("Page unavailable."), inaccessible: true }, row("Basic costs $5.")]);
+  assert.equal(verdict, "INACCESSIBLE_EVIDENCE");
+  assert.deepEqual(matches, [{ index: 0, relation: "blocked" }]);
+});

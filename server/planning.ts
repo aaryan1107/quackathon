@@ -100,6 +100,10 @@ export function fuse(...lists: number[][]) {
   return order(lists[0].map((_, i) => lists.reduce((sum, list) => sum + 1 / (61 + list.indexOf(i)), 0)));
 }
 export async function dense(query: string, texts: string[], signal: AbortSignal, meter: Meter) {
+  return order(await likeness(query, texts, signal, meter));
+}
+/** How close each text is to the question in meaning, from the local embedding model. */
+export async function likeness(query: string, texts: string[], signal: AbortSignal, meter: Meter) {
   const r = await local("embed", signal, {
     model: registry.embed,
     input: [
@@ -114,7 +118,7 @@ export async function dense(query: string, texts: string[], signal: AbortSignal,
     .array(z.array(z.number()).length(1024))
     .length(texts.length + 1)
     .parse(r.embeddings);
-  return order(docs.map((d) => d.reduce((sum, v, i) => sum + v * q[i], 0)));
+  return docs.map((d) => d.reduce((sum, v, i) => sum + v * q[i], 0));
 }
 export function linear(query: string, texts: string[]) {
   const terms = queryTerms(query),
