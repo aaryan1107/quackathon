@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { forgetLimits } from "../server/apis.js";
 import { createApp } from "../server/app.js";
 import { CallError, DIRECT, setTransport } from "../server/cache.js";
+import { setReader } from "../server/neural.js";
 import { setEmbedder } from "../server/semantic.js";
 import { countTokens } from "../server/slices.js";
 import type { ProduckPayload } from "../server/produck.js";
@@ -67,7 +68,9 @@ beforeEach(() => {
   process.env.QUACK_CACHE_MODE = "live";
   process.env.QUACK_MAX_LIVE_CALLS = "1000";
   process.env.QUACK_SEMANTIC = "off";
+  process.env.QUACK_READER = "off";
   setEmbedder(null);
+  setReader(null);
   forgetLimits();
   network(() => {
     throw new Error("no network in this test");
@@ -1459,4 +1462,58 @@ The Orrin Tower was completed in 1889 after two years of work.`;
   assert.match(quotes(map.questions[0].candidates), /1889/);
   assert.doesNotMatch(quotes(map.questions[0].qualifiers), /second tallest/);
   assert.match(quotes(map.questions[0].qualifiers), /east side until 1902/);
+});
+
+const HARBOUR = "# Tern Harbour\n\nThe harbour opened in 1911. Voters outside the town rejected the merger in 1960.\n\nThe ferry takes 40 passengers.\n\nThe pier was rebuilt in stone by the Halden family.";
+const offline = { maxCalls: 0, localModel: true };
+
+test("a local reader can confirm a passage that words it differently, and only when it is asked for", async () => {
+  const seen: any[] = [];
+  setReader(async (question, passages) => {
+    seen.push({ question, passages });
+    return passages.map((p) => (/Voters outside/.test(p.text) ? 9 : -6));
+  });
+  const ask = (budget: object) => research({ query: "Tern Harbour", questions: ["Who voted against joining the municipality?"], inputs: [md("https://h.example/t", HARBOUR)], budget });
+  const words = await ask({ maxCalls: 0 });
+  assert.equal(seen.length, 0);
+  assert.deepEqual(words.questions[0].candidates, []);
+  assert.equal(words.usage.read, undefined);
+  const map = await ask(offline);
+  assert.deepEqual(quotes(map), ["Voters outside the town rejected the merger in 1960."]);
+  assert.equal(map.usage.read, true);
+  assert.equal(map.usage.modelCalls, 1);
+  assert.equal(map.usage.outboundAttempts, 0);
+  assert(!map.gaps.some((g: any) => g.question === "q1"));
+  const { before } = seen[0].passages.find((p: any) => /Voters/.test(p.text));
+  assert.equal(before, "Tern Harbour. The harbour opened in 1911. ", "the subject and the line before are read, not quoted as the answer");
+});
+
+test("a local reader can take back what the word rules chose, and the gap then says what is missing", async () => {
+  const request = { query: "Tern Harbour", questions: ["When was the harbour opened?"], inputs: [md("https://h.example/t", HARBOUR)] };
+  setReader(async (_q, passages) => passages.map(() => -4));
+  assert.equal((await research({ ...request, budget: { maxCalls: 0 } })).questions[0].candidates.length, 1);
+  const map = await research({ ...request, budget: offline });
+  assert.deepEqual(map.questions[0].candidates, []);
+  assert.equal(gap(map, "weak_match").question, "q1");
+  const near = map.evidence.find((e: any) => e.id === map.questions[0].near[0]);
+  assert.equal(near.unconfirmed, true);
+  const none = await research({ query: "Tern Harbour", questions: ["How much does the ferry cost?"], inputs: request.inputs, budget: { maxCalls: 0 } });
+  assert.deepEqual([none.questions[0].candidates, gap(none, "weak_match").missing], [[], "a price"]);
+});
+
+test("a sure reader does not get past another number, version or plan", async () => {
+  setReader(async (_q, passages) => passages.map(() => 20));
+  const ask = async (question: string, content: string) =>
+    quotes(await research({ query: "Kestrel", questions: [question], inputs: [md("https://h.example/n", content)], budget: offline })).join(" ");
+  assert.equal(await ask("In which town were about 2,000 parcels lost?", "# Post\n\nBy September 25,000 parcels had been lost in Tern alone."), "");
+  assert.equal(await ask("What does version 4 of the client require?", "# Client\n\nVersion 3 of the client requires a token."), "");
+  assert.equal(await ask("How long does the scan take?", "# Scanner\n\nThe scan runs every 40 seconds."), "");
+});
+
+test("when a local reader fails, the word rules decide and the trace says so", async () => {
+  setReader(async () => { throw new Error("busy"); });
+  const request = { query: "Tern Harbour", questions: ["When was the harbour opened?"], inputs: [md("https://h.example/t", HARBOUR)] };
+  const map = await research({ ...request, budget: offline });
+  assert.deepEqual(quotes(map), ["The harbour opened in 1911."]);
+  assert.equal(map.usage.read, undefined);
 });

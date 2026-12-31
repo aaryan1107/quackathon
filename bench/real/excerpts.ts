@@ -11,7 +11,7 @@ import { research } from "../../server/research.js";
 import { countTokens } from "../../server/slices.js";
 
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-live-"));
-process.env.QUACK_SEMANTIC = "off";
+process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
 const dir = new URL(`../../.cache/tune/${process.argv[2] ?? "live"}/`, import.meta.url);
 const json = (name: string) => JSON.parse(readFileSync(new URL(name, dir), "utf8"));
 const questions: Array<{ title: string; url: string; file: string; q: string; answers: string[] }> = json("questions.json");

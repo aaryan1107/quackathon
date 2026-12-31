@@ -10,7 +10,7 @@ import { Pool } from "../../server/evidence.js";
 import { countTokens } from "../../server/slices.js";
 
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-cq-"));
-process.env.QUACK_SEMANTIC = "off";
+process.env.QUACK_SEMANTIC = process.env.QUACK_READER = "off";
 const { research } = await import("../../server/research.js");
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../.cache/agent/ConditionalQA/v1_0/${f}.json`, import.meta.url), "utf8"));
 const docs = new Map<string, any>(read("documents").map((d: any) => [d.url, d]));
