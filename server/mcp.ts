@@ -44,6 +44,18 @@ const upload = {
   truncated: z.boolean().optional().describe("True if the tool cut this copy short"),
   tool: z.string().optional().describe("The tool that produced it"),
 };
+/** One flat shape instead of one per kind. It costs an agent far fewer tokens, and the server checks each kind. */
+const material = z.object({
+  kind: z.enum(["url", "snapshot", "search_results", "html", "markdown", "text", "pdf_text", "transcript", "structured"]).optional(),
+  ...upload,
+  url: z.string().optional().describe("The page, or where the material came from"),
+  content: z.string().optional().describe("The text. For a transcript, WebVTT or SRT"),
+  id: z.string().optional().describe("Of a snapshot"),
+  results: z.array(z.object({ url: z.string(), title: z.string().optional() })).optional(),
+  segments: z.array(z.object({ text: z.string(), startSeconds: z.number().optional(), endSeconds: z.number().optional() })).optional(),
+  language: z.string().optional(),
+  data: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown())]).optional(),
+}).describe("Only url reads a page. snapshot needs id, search_results needs results, structured needs data, transcript needs content or segments, the others need content");
 const freshness = z.enum(["any", "day", "week", "month", "year"]);
 
 server.registerTool(
@@ -55,22 +67,7 @@ server.registerTool(
       query: z.string().optional().describe("What you are researching. Required unless continuing"),
       questions: z.array(z.string()).max(8).optional().describe("One fact each"),
       inputs: z
-        .array(
-          z.union([
-            z.object({ kind: z.literal("url").optional(), url: z.string() }).strict(),
-            z.object({ kind: z.literal("snapshot"), id: z.string() }),
-            z.object({ kind: z.literal("search_results"), results: z.array(z.object({ url: z.string(), title: z.string().optional() })) }),
-            z.object({ kind: z.enum(["html", "markdown", "text", "pdf_text"]), content: z.string(), ...upload }),
-            z.object({
-              kind: z.literal("transcript"),
-              content: z.string().optional().describe("WebVTT or SRT"),
-              segments: z.array(z.object({ text: z.string(), startSeconds: z.number().optional(), endSeconds: z.number().optional() })).optional(),
-              language: z.string().optional(),
-              ...upload,
-            }),
-            z.object({ kind: z.literal("structured"), data: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown())]), ...upload }),
-          ]),
-        )
+        .array(material)
         .max(20)
         .optional()
         .describe("Pages to read or material you hold. With inputs, nothing else is searched unless scope is web"),
@@ -85,7 +82,7 @@ server.registerTool(
       enumerate: z.boolean().optional().describe("Read every page of a paginated list, within budget"),
       appInputs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("Only after an app_input_needed gap: the values it lists under needs, such as {\"symbol\": \"AAPL\"}. Never a key or password"),
       continuation: z.string().optional(),
-      detail: z.enum(["brief", "full"]).optional().describe("Default brief: questions are listed by id in the order you asked, evidence without a snapshot is from the only source, and only unusual usage is listed. The quotes are the same in both"),
+      detail: z.enum(["brief", "full"]).optional().describe("Default brief: questions by id in your order, and evidence without a snapshot is from the only source. The quotes are the same in both"),
     },
   },
   // A continuation keeps the form it had.

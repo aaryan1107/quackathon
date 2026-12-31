@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { countTokens } from "../server/slices.js";
 import type { AddressInfo } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,6 +38,14 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
       assert.ok(result.data.evidence.length && !("plan" in result.data) && !("trace" in result.data), "internal notes stay out of the agent's reply");
       if (["integrated","verify"].includes(mode)) assert.equal(result.data.verdicts[0].verdict,"PARTIALLY_SUPPORTED");
     }
+    // Connecting costs an agent these tokens before it asks anything, so they may not creep back up.
+    assert.ok(countTokens(JSON.stringify(tools)) < 2750, "the tool list stays short");
+    const held = await call("research", { query: "Export", questions: ["Where is the export button?", "How many seats does Team have?"], budget: { maxCalls: 0 }, inputs: [
+      { kind: "transcript", url: "https://example.org/tour", content: "WEBVTT\n\n00:01:13.000 --> 00:01:19.000\nUse the export button at the top right.\n" },
+      { kind: "structured", url: "https://example.org/plans.json", data: [{ plan: "Team", seats: 25 }] },
+    ] });
+    assert.ok(JSON.stringify(held.data.evidence).includes("top right") && JSON.stringify(held.data.evidence).includes("25"), "every kind still gets through");
+    assert.equal((await call("research", { query: "Export", inputs: [{ kind: "snapshot" }], budget: { maxCalls: 0 } })).isError, true);
     const map = await call("research", {
       query: "Can Free export?",
       inputs: [{ kind: "markdown", url: "https://example.org/plans", content: "# Plans\n\nThe free plan does not include exports." }],

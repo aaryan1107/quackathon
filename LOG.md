@@ -12,6 +12,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Main result checked again on the final code: 97 of 112 with 73% fewer source tokens, one run | [bench/real](bench/real/README.md) |
+| 31 Dec | Connecting the MCP server: 3,139 to 2,882 tokens, by describing the `research` inputs once instead of per kind | `server/mcp.ts` |
 | 31 Dec | Second website, the paper trail: an article and the answer drawn as paper at one scale | PR 33, draft |
 | 31 Dec | Six answer keys checked by Grok 4.7 and Gemini Neon without seeing them, and read by Claude. All match. No person has checked them | `bench/evaluation/fixtures/` |
 | 31 Dec | Verify replies to agents: 281 to 87 tokens in a small example, by leaving out internal notes | PR 32 |
