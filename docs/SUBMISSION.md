@@ -21,7 +21,7 @@ It works over MCP, HTTP and a local workbench.
 
 ## Evidence
 
-On 14 real Wikipedia articles with 112 human-written questions, Sonnet 5.6 answered 97 to 99 correctly from QuackLens and 98 to 101 from the whole article, using **73% fewer source tokens**. It invented answers to fewer of the unanswerable questions: 5 or 6, against 8 to 10. [Method and limits](../bench/real/README.md)
+On 14 real Wikipedia articles with 112 human-written questions, Sonnet 5.6 answered 96 to 99 correctly from QuackLens and 98 to 101 from the whole article, using **73% fewer source tokens**. It invented answers to fewer of the unanswerable questions: 5 or 6, against 8 to 10. [Method and limits](../bench/real/README.md)
 
 Nine failure tests pass. They use stubbed providers and pages, with calls counted from the stub server's log: used-up quota, shared outage, page two, page loops, slow pages, continuations and saved pages.
 
@@ -30,7 +30,7 @@ Nine failure tests pass. They use stubbed providers and pages, with calls counte
 - Not first or only. Gap tracking, exact quotes, compression and provider fallback all exist elsewhere.
 - Not more accurate than reading the whole page.
 - Not cheaper on short pages.
-- Not 73% on every page. That is the average for 14 articles of about 5,500 tokens with eight questions each. The size was measured again on 31 December and is unchanged. The answers were not.
+- Not 73% on every page. That is the average for 14 articles of about 5,500 tokens with eight questions each. Size and answers were measured again on 1 January: 96 right against 99, with the same saving.
 - The answer check is not reliable alone. On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions, mostly as lines to reread. It raised 0, 1, 1 and 0 false alarms on 5 good answers.
 
 ## Demo, 165 seconds
