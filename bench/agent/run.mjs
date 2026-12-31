@@ -32,11 +32,11 @@ Question: ${q}
 
 End with one line of JSON and nothing after it: {"answer": "<short answer, or null if not confirmed>", "source": "<URL, or null>"}`;
 
-/** A server with an empty cache, so every question starts cold. */
+/** A server with an empty cache, so every question starts cold. No local model and no Produck apps. */
 async function server(cache, port) {
   const child = spawn(process.execPath, [`--env-file=${opt["env-file"]}`, "--import", tsx, "server/index.ts"], {
     cwd: root,
-    env: { ...process.env, PORT: String(port), QUACK_CACHE_DIR: cache, QUACK_SEMANTIC: "off", QUACK_MAX_LIVE_CALLS: "20" },
+    env: { ...process.env, PORT: String(port), QUACK_CACHE_DIR: cache, QUACK_SEMANTIC: "off", QUACK_MODEL_PORT: "9", QUACK_PRODUCK_APPS: "off", QUACK_MAX_LIVE_CALLS: "20" },
     stdio: "ignore",
   });
   for (let i = 0; i < 60; i++) {

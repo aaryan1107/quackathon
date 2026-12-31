@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const [set, name, cap = "20", limit = "999"] = process.argv.slice(2);
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-lookup-"));
 process.env.QUACK_SEMANTIC = "off";
+process.env.QUACK_PRODUCK_APPS = "off";
 process.env.QUACK_MAX_LIVE_CALLS = cap;
 const { research } = await import("../../server/research.js");
 const { liveCallCount } = await import("../../server/cache.js");
