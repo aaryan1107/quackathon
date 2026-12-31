@@ -146,8 +146,9 @@
     L = { W, H, cut: {}, last: null };
     const wide = W >= 1000 || W / H > 1.35, edge = parseFloat(getComputedStyle(document.querySelector('.top')).paddingLeft);
     const cell = parseFloat(getComputedStyle(document.querySelector('.roll-paper img')).width) / 7.2;
-    const tight = !wide && H < 760; section.classList.toggle('tight', tight);
-    const D = Math.round(wide ? Math.min(W * .345, H * .66, 760) : Math.min(W - 2 * edge - 14, H * (tight ? .4 : .39)));
+    const navH = wide ? 0 : Math.min(68, document.querySelector('.top')?.offsetHeight || 56);
+    const tight = !wide && (H - navH) < 720; section.classList.toggle('tight', tight);
+    const D = Math.round(wide ? Math.min(W * .345, H * .66, 760) : Math.min(W - 2 * edge - 14, (H - navH) * (tight ? .38 : .38)));
     const tw = D * .82, fs = Math.min(27, Math.max(wide || tight ? 13.5 : 15, tw / 22));
     Object.assign(L, { D, tw, fs, cell });
     const doc = L.doc = layout(fs, tw), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -168,9 +169,10 @@
       text.style.cssText = `left:${edge}px;width:${Math.min(textW, 560)}px;top:${H * .5 - D / 2}px`;
       trayBox = [cx + D / 2 + 12 + gap, Math.max(14, H * .5 - D / 2 - 4), trayW, Math.min(H - 28, D + 8)];
     } else {
-      text.style.cssText = `left:${edge}px;right:${edge}px;top:14px`;
-      const th = text.offsetHeight; cx = W / 2; cyy = 14 + th + 26 + D / 2;
-      const ty = cyy + D / 2 + 26; trayBox = [(W - Math.min(trayW, W - 2 * edge)) / 2, ty, Math.min(trayW, W - 2 * edge), H - ty - 12];
+      const topY = navH + 10;
+      text.style.cssText = `left:${edge}px;right:${edge}px;top:${topY}px`;
+      const th = text.offsetHeight; cx = W / 2; cyy = topY + th + 22 + D / 2;
+      const ty = cyy + D / 2 + 22; trayBox = [(W - Math.min(trayW, W - 2 * edge)) / 2, ty, Math.min(trayW, W - 2 * edge), H - ty - 12];
     }
     Object.assign(L, { cx, cy: cyy });
     tray.style.cssText = `left:${trayBox[0]}px;top:${trayBox[1]}px;width:${trayBox[2]}px;height:${trayBox[3]}px`;
@@ -179,7 +181,7 @@
     stamp.style.setProperty('--stamp', fs * 1.7 + 'px');
 
     const sw = doc.w / MAG; L.sw = sw;
-    L.webTop = wide ? -10 : 14 + text.offsetHeight + 12;
+    L.webTop = wide ? -10 : navH + 10 + text.offsetHeight + 10;
     web.style.cssText = `left:${cx - sw / 2}px;width:${sw}px;top:${L.webTop}px;` + (wide ? '' : `bottom:${H - trayBox[1] - 20}px`);
     slot.style.cssText = wide ? 'display:none' : `left:${cx - sw / 2 - 14}px;width:${sw + 28}px;top:${L.webTop - 6}px`;
     small.width = Math.ceil(sw * Math.max(dpr, 2)); small.height = Math.ceil(doc.h / MAG * Math.max(dpr, 2));
