@@ -7,7 +7,7 @@ The same agent answers the same question with its own web tools and with QuackLe
 - **Agent:** headless Claude Code with Sonnet 5.6, no user settings, plugins or skills. One arm has WebSearch and WebFetch, the other has only the QuackLens tools. Both get the same prompt.
 - **Questions:** FRAMES, which needs facts from several pages, in an order set by hash. The model first answers from memory with no tools. The scored set is the first 24 questions it does not get right that way. Neither compared arm affects the choice. Pilot questions are never scored.
 - **Cold start:** every QuackLens attempt gets a new server and an empty cache.
-- **Settings:** main at `1cc4a9b`, word ranking only, no local model, Produck apps off, at most 20 provider calls per question and about 150 in all.
+- **Settings:** main at `3f122b8`, word ranking only, no local model, Produck apps off, at most 20 provider calls per question and about 150 in all.
 - **Attempts:** one per question and arm. A finished attempt is never repeated. A crash or an answer in the wrong form counts as not right.
 - **Grading:** Haiku 5.5 sees the question, the answer key and one answer, and is not told which arm wrote it. Grades are saved once.
 - **Main results:** right answers, wrong answers stated as fact, and tokens processed, which includes cached input and the small model behind WebFetch. Also time, list-price cost and calls through Produck.
