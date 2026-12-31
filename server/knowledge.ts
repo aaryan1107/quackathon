@@ -45,12 +45,17 @@ function url({ provider, id }: Target) {
 }
 
 const patterns: [RegExp, Need["relation"]][] = [
-  [/^who (?:founded|co-founded|started|established) (.+)$/i, "foundedBy"],
+  [/^who (?:founded|co-founded|started|established|set up) (.+)$/i, "foundedBy"],
   [/^who (?:is|are|was|were) (?:the )?(?:founders?|co-founders?) of (.+)$/i, "foundedBy"],
-  [/^who (?:was|were|is) (.+) (?:founded|co-founded|started|established) by$/i, "foundedBy"],
+  [/^who (?:was|were|is) (.+) (?:founded|co-founded|started|established|set up) by$/i, "foundedBy"],
   [/^(?:when|(?:in |on )?(?:what|which) (?:year|date)) was (.+) (?:founded|established)$/i, "foundingDate"],
+  [/^who (?:is|are|was|were) (.+)['’]s (?:co-)?founders?$/i, "foundedBy"],
+  [/^what (?:is|was) (.+)['’]s founding (?:year|date)$/i, "foundingDate"],
   [/^what (?:is|was) the founding (?:year|date) of (.+)$/i, "foundingDate"],
-  [/^(?:what|which) industry (?:is (.+) in|does (.+) operate in)$/i, "industry"],
+  [/^(?:what|which) industry (?:is (.+) in|does (.+) (?:operate in|belong to))$/i, "industry"],
+  [/^in (?:what|which) industry does (.+) operate$/i, "industry"],
+  [/^(?:what|which) companies were (?:founded|established|started) by (.+)$/i, "inverse"],
+  [/^(?:what|which) industries do companies founded by (.+) operate in$/i, "hops"],
   [/^(?:what|which) (?:companies|subsidiaries) does (.+) own$/i, "subsidiary"],
   [/^(?:which|what) (?:other )?companies did (.+) (?:found|establish|start)$/i, "inverse"],
   [/^(?:what|which) industries are companies founded by (.+) in$/i, "hops"],
@@ -144,11 +149,16 @@ FOREACH (_ IN CASE WHEN e.predicate IN ['foundedBy', 'industry', 'subsidiary'] T
   MERGE (b)-[:DENOTES]->(target))
 RETURN count(r)`;
 
+// The routing hint groups possible DBpedia redirects for file selection only.
+// select() still requires an explicit redirect edge or an exact subject.
+const route = ({ provider, id }: Target) => hash(provider + ":" + (provider === "dbpedia" ? company(id) : id)).slice(0, 16);
+const hint = (record: Target) => route(record) + "-" + hash(url(record)).slice(0, 16);
+
 async function save(record: Snapshot, gaps: string[], signal: AbortSignal) {
   const json = JSON.stringify(record);
   const digest = hash(json);
   await mkdir(directory(), { recursive: true, mode: 0o700 });
-  await writeFile(join(directory(), Date.parse(record.acquiredAt) + "-" + digest + ".json"), json, { flag: "wx", mode: 0o600 });
+  await writeFile(join(directory(), Date.parse(record.acquiredAt) + "-" + digest + "-" + hint(record) + ".json"), json, { flag: "wx", mode: 0o600 });
   if (neo4jEnabled() && !signal.aborted) {
     await run(mirror, { ...record, ns: scope(), source: url(record), digest }).catch(() => gaps.push("Local graph saved. Neo4j mirror unavailable."));
   }
@@ -157,20 +167,32 @@ async function save(record: Snapshot, gaps: string[], signal: AbortSignal) {
 // Most recent observation per source wins. Older snapshots remain inspectable.
 const revoked = (source:string) => (process.env.QUACK_REVOKED_SOURCES || "").split(",").some(x=>x.trim()===source);
 
-async function recent(signal: AbortSignal) {
+async function recent(need: Need, signal: AbortSignal) {
   const files = await readdir(directory()).catch((e) => {
     if (e.code === "ENOENT") return [];
     throw e;
   });
   const records = new Map<string, Snapshot>();
-  for (const file of files.filter(f => /^\d{13}-[a-f0-9]{64}\.json$/.test(f)).sort().reverse().slice(0, 128)) {
+  const direct = need.relation !== "inverse" && need.relation !== "hops";
+  const key = route(need);
+  const seen = new Set<string>();
+  let reads = 0;
+  for (const file of files.sort().reverse()) {
+    const match = /^\d{13}-([a-f0-9]{64})(?:-([a-f0-9]{16})-([a-f0-9]{16}))?\.json$/.exec(file);
+    if (!match) continue;
+    const [, digest, group, source] = match;
+    // Legacy snapshots have no hint and remain eligible.
+    if (group && ((direct && group !== key) || seen.has(source))) continue;
+    if (++reads > 128) break;
     if (signal.aborted) break;
     try {
       const json = await readFile(join(directory(), file), { encoding: "utf8", signal });
-      if (json.length > 90000 || hash(json) !== file.slice(14, -5)) continue;
+      if (json.length > 90000 || hash(json) !== digest) continue;
       const record = snapshot.parse(JSON.parse(json));
       const time = Date.parse(record.acquiredAt);
       if (time > Date.now() || time !== Number(file.slice(0, 13))) continue;
+      if (group && hint(record) !== group + "-" + source) continue;
+      if (source) seen.add(source);
       if (!revoked(url(record)) && !records.has(url(record))) records.set(url(record), record);
     } catch { /* Corrupt, expired read or incomplete write. Never use partial data. */ }
   }
@@ -259,16 +281,18 @@ export async function knowledge(query: string, maxCalls: number, signal: AbortSi
   if (need && revoked(url(need))) return stop("Source revoked by operator.");
   if (!need) return stop("No matching public entity or publication route.");
   if (signal.aborted) return stop("Deadline reached.");
-  const records = await recent(signal).catch(() => {
+  const refresh = cacheMode() === "refresh";
+  const join = need.relation === "inverse" || need.relation === "hops";
+  const records = refresh && !join ? [] : await recent(need, signal).catch(() => {
     result.gaps.push("Local graph unavailable.");
     return [];
   });
   if (signal.aborted) return stop("Deadline reached.");
-  if (cacheMode() !== "refresh") {
-    const checked=await graphRecords(records,need.provider).catch(()=>{
-      result.gaps.push("Neo4j unavailable. Using checked local snapshots.");
-      return records;
-    });
+  const checked = await graphRecords(records, need.provider).catch(() => {
+    result.gaps.push("Neo4j unavailable. Using checked local snapshots.");
+    return records;
+  });
+  if (!refresh) {
     result.evidence = select(need, checked, result.gaps, claims);
     if (result.evidence.length) {
       result.reused = true;
@@ -285,7 +309,7 @@ export async function knowledge(query: string, maxCalls: number, signal: AbortSi
     const edges = extract(need, JSON.parse(body.text));
     if (!edges.length) return stop("No usable properties for this identifier.");
     const record = snapshot.parse({ ...need, edges, acquiredAt: new Date().toISOString(), contentHash: hash(body.text), reader: 2 });
-    result.evidence = select(need, [record, ...records.filter(r => url(r) !== url(need))], result.gaps, claims);
+    result.evidence = select(need, [record, ...checked.filter(r => url(r) !== url(need))], result.gaps, claims);
     if (!signal.aborted) await save(record, result.gaps, signal).catch(() => result.gaps.push("Graph write failed."));
     return result.evidence.length ? result : stop("Requested relationship absent.");
   } catch {
