@@ -32,6 +32,8 @@ claude mcp add --scope user quacklens -- "$PWD/node_modules/.bin/tsx" "$PWD/serv
 | `research` | POST /api/research | Finds the passages for up to eight questions, within a budget |
 | `check_answer` | POST /api/research/check | Compares a draft answer with the pages read (experimental) |
 | `open_evidence` | POST /api/research/open | Opens the section around a quote |
+| `memory` | POST /api/research/graph | Shows what earlier research in the project already found |
+| `quacklens_search`, `quacklens_verify`, `quacklens_intelligence`, `quacklens_integrated` | POST /api/adaptive/search and so on | Rank your own passages, check claims against them, or look up and reuse sourced facts |
 | `find`, `inspect`, `open` | POST /api/find, /api/inspect, /api/open | Work with one search or page |
 
 ```json
