@@ -13,8 +13,35 @@ Use the actual source URL and an authorized local file. The URL is citation meta
 
 - Use Poppler's pdftotext for PDFs. Native lines include top-left xMin, yMin, xMax and yMax in page points. The report records SHA-256 of the input. Research receives page numbers through form feeds. Bounding boxes remain in the local report.
 - Optional `--ocr` uses pdftoppm and English Tesseract for up to five textless pages. PNG and JPEG require that flag. OCR boxes are word coordinates in raster pixels, with the longer PDF dimension scaled to 2,000 pixels. OCR and unread pages force partial status. A page containing only a native header may still hide a scan. Review mixed pages manually.
-- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. Audio transcription is unsupported. Use authorized caption files. PDF layout order and table row or column recovery are not guaranteed. Prefer structured uploads for critical table values.
+- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. Audio transcription is unsupported. Use authorized caption files. Tables in PDFs, pictures and video frames are rebuilt from word positions (see below). Prefer structured uploads for critical table values.
 - The converter rejects unsupported inputs, empty results, PDFs over 50 pages, files over 24 MB, requests over 5 MB and extraction failures. External processes run with output and time limits. This CLI is for a local operator with trusted files and installed tools. Hostile documents require an isolated sandbox.
+
+## Charts and tables
+
+`server/layout.ts` works out rows, columns and chart values from where text sits. `server/charts.ts` uses it for charts on web pages, and the converter uses it for PDFs, pictures and video frames. No model is involved.
+
+| Source | What is read |
+| --- | --- |
+| Chart drawn on the page (SVG), inside or outside a figure | The points a chart library describes for screen readers, as written. Otherwise each printed value goes to the one label it lines up with, under the heading "Value, matched by position". |
+| Canvas chart | Only the page's own description and fallback table. The drawing itself cannot be read. |
+| Table in HTML | Merged cells are filled in under every header they cover. |
+| Table in a PDF, picture or video frame | Rebuilt when every cell falls in one column and every column has a name. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
+| Bar chart in a picture | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
+
+A chart is left as plain labels when a value could belong to two bars, when bars have no printed values, or when there are two series. Heights, slices, lines and colours are never measured.
+
+**Measured on 1 January 2027**, with pictures generated for the purpose:
+
+- 120 random bar charts as pictures: no wrong pairing. 9 of the 82 readable ones were read, and all 38 with two series or no printed values were refused. While choosing the settings, looser rules read more charts but once took 53 for 93, so they were dropped.
+- One table on white, without lines and on a dark page: all values right, except one that was not read on the dark page and is marked so. The bordered table was also read from a video.
+- One LaTeX table read correctly, and a two-column article stayed in reading order. Ghostscript stood in for Poppler on this Mac, so repeat this with Poppler.
+- One live bar chart from Our World in Data was read from its SVG. Its line chart gave labels only.
+
+OCR can still misread a digit in a table. Pictures stay marked partial, so check a critical value against the image.
+
+## Pages behind a login
+
+QuackLens never asks for a password or cookie, and does not sign in. Open the page in your own browser, save it as HTML and run the converter on that file. Charts drawn by JavaScript are then in the file too. The copy stays local. It can contain private data, so keep it in `.cache/extract` and delete it afterwards.
 
 ## Local video evidence
 

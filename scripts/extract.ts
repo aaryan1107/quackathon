@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve, extname, basename, join } from "node:path";
 import { createHash } from "node:crypto";
 import { load } from "cheerio";
+import { chartText, pageText, tables } from "../server/layout.js";
 
 const deadline = Date.now() + 45_000;
 function command(program: string, args: string[], input?: Buffer) {
@@ -17,13 +18,59 @@ function command(program: string, args: string[], input?: Buffer) {
   });
 }
 type Line = { text: string; box: number[] };
-type Page = { page: number; method: string; lines: Line[] };
-function ocr(image: Buffer): Line[] {
-  const tsv = command("tesseract", ["stdin", "stdout", "-l", "eng", "tsv"], image).toString();
-  return tsv.split("\n").flatMap((line) => {
-    const fields = line.split("\t");
+type Page = { page: number; method: string; lines: Line[]; text?: string };
+type Scan = { words: Line[]; lines: Array<Line & { paragraph: string }> };
+function ocr(image: Buffer, mode: string[] = []): Scan {
+  const tsv = command("tesseract", ["stdin", "stdout", "-l", "eng", ...mode, "tsv"], image).toString();
+  const found: Scan = { words: [], lines: [] };
+  let id = "";
+  for (const row of tsv.split("\n")) {
+    const fields = row.split("\t");
     const [x, y, w, h] = fields.slice(6, 10).map(Number);
-    return fields[0] === "5" && fields[11]?.trim() ? [{ text: fields[11], box: [x, y, x + w, y + h] }] : [];
+    if (fields[0] !== "5" || !fields[11]?.trim()) continue;
+    const word = { text: fields[11].trim(), box: [x, y, x + w, y + h] };
+    found.words.push(word);
+    const last = found.lines.at(-1);
+    if (last && id === fields.slice(1, 5).join()) {
+      last.text += " " + word.text;
+      last.box = [Math.min(last.box[0], x), Math.min(last.box[1], y), Math.max(last.box[2], x + w), Math.max(last.box[3], y + h)];
+    } else found.lines.push({ ...word, paragraph: fields.slice(1, 4).join() });
+    id = fields.slice(1, 5).join();
+  }
+  return found;
+}
+/** What a picture says: its text, its tables, and the values printed on a chart. */
+function readImage(image: Buffer) {
+  const scan = ocr(image);
+  // An empty cell in a picture may be text that was missed, so it is not shown as empty.
+  const text = pageText(scan.lines, scan.words, "(nothing read)");
+  if (tables(scan.words).length) return { ...scan, text };
+  return { ...scan, text: [text, readChart(image, scan.words)].filter(Boolean).join("\n\n") };
+}
+/**
+ * Labels on a chart are small and stand alone, so they are read again enlarged and in black and white.
+ * A single digit read wrongly would look like a fact, so a second reading has to give exactly the same chart.
+ */
+function readChart(image: Buffer, words: Line[]): string {
+  if (words.length > 150 || words.filter((w) => /\d/.test(w.text)).length < 1) return "";
+  try {
+    const read = (filter: string) =>
+      ocr(command("ffmpeg", ["-nostdin", "-v", "error", "-i", "pipe:0", "-vf", filter, "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "pipe:1"], image), ["--psm", "11"]).words;
+    const chart = chartText(read("scale=iw*3:-1:flags=lanczos,format=gray,lutyuv=y='if(gt(val,110),255,0)'"));
+    return chart && chart === chartText(read("scale=iw*2:-1:flags=lanczos,format=gray")) ? chart : "";
+  } catch {
+    return ""; // Without FFmpeg, or out of time, the plain text still stands.
+  }
+}
+/** One line for each fact, because a timed line is quoted on its own: a table row carries its column names. */
+function timedLines(text: string): string[] {
+  let names: string[] | undefined;
+  return text.split("\n").flatMap((line) => {
+    if (!line.startsWith("|")) return (names = undefined), line.trim() ? [line.trim()] : [];
+    const cells = line.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim());
+    if (!names) return (names = cells), [];
+    if (cells.every((c) => c === "---")) return [];
+    return [cells.map((c, i) => `${names![i]}: ${c}`).join("; ")];
   });
 }
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -135,10 +182,12 @@ async function frameInputs(path: string, url: string, captions?: string, visualQ
         frames.push({ ...meta, sameAsSeconds: seen.get(sha256) });
         continue;
       }
-      const lines = ocr(image);
+      const { words, text } = readImage(image);
       seen.set(sha256, startSeconds);
-      frames.push({ ...meta, lines });
-      if (lines.length) segments.push({ startSeconds, text: lines.map((l) => l.text).join(" ") });
+      frames.push({ ...meta, lines: words });
+      const rows = timedLines(text);
+      const plain = words.map((w) => w.text).join(" ");
+      if (words.length) segments.push(...(text.includes("| --- |") ? rows : [plain]).map((text) => ({ startSeconds, text })));
     }
     const common = { url, kind: "transcript", truncated: true };
     const title = basename(path).slice(0, 180);
@@ -224,6 +273,7 @@ async function convert() {
   if (kind === "pdf_text") {
     const xml = command("pdftotext", ["-bbox-layout", "-f", "1", "-l", "51", "-", "-"], bytes).toString();
     const $ = load(xml, { xml: true });
+    const box = (el: Parameters<typeof $>[0]) => ["xMin", "yMin", "xMax", "yMax"].map((k) => Number($(el as never).attr(k)));
     if (!$("page").length || $("page").length > 50) throw Error("pages");
     $("page").each((i, page) => {
       const lines: Line[] = [];
@@ -235,18 +285,19 @@ async function convert() {
             .toArray()
             .map((w) => $(w).text())
             .join(" ");
-          if (text.trim())
-            lines.push({ text, box: ["xMin", "yMin", "xMax", "yMax"].map((k) => Number($(line).attr(k))) });
+          if (text.trim()) lines.push({ text, box: box(line) });
         });
-      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines });
+      const words = $(page).find("word").toArray().map((w) => ({ text: $(w).text(), box: box(w) }));
+      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines, text: pageText(lines, words) });
     });
     if (flag === "--ocr") {
       for (const p of pages.filter((p) => !p.lines.length).slice(0, 5)) {
         try {
           const num = String(p.page);
-          p.lines = ocr(
+          const read = readImage(
             command("pdftoppm", ["-singlefile", "-scale-to", "2000", "-png", "-f", num, "-l", num, "-"], bytes),
           );
+          [p.lines, p.text] = [read.words, read.text];
           if (p.lines.length) p.method = "ocr";
         } catch {
           p.method = "ocr_failed";
@@ -254,11 +305,11 @@ async function convert() {
       }
     }
     // Research trims leading whitespace including form feeds. An invisible word joiner preserves page indices.
-    content = pages.map((p) => p.lines.map((l) => l.text).join(p.method === "ocr" ? " " : "\n") || "\u2060").join("\f");
+    content = pages.map((p) => p.text || "\u2060").join("\f");
   } else if (image) {
-    const lines = ocr(bytes);
-    pages.push({ page: 1, method: "ocr", lines });
-    content = lines.map((l) => l.text).join(" ");
+    const { words, text } = readImage(bytes);
+    pages.push({ page: 1, method: "ocr", lines: words });
+    content = text;
   } else content = new TextDecoder("utf8", { fatal: true }).decode(bytes);
   if (!content.replaceAll("\u2060", "").trim() || content.length > 4_000_000) throw Error("empty_or_oversized");
   const truncated = pages.some((p) => p.method !== "native");
@@ -274,7 +325,7 @@ async function convert() {
         tool: pages.some((p) => p.method === "ocr") ? "local OCR" : "local extract",
       },
     ],
-    { status: truncated ? "partial" : "extracted", sha256: digest(bytes), pages },
+    { status: truncated ? "partial" : "extracted", sha256: digest(bytes), pages: pages.map(({ text, ...p }) => p) },
   );
 }
 convert().catch((error) => {
