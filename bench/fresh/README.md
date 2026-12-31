@@ -15,10 +15,13 @@ node bench/fresh/score.mjs LABEL                                   # retrieval a
 node bench/fresh/answer.mjs gpt-oss:20b source                     # a local Ollama model answers from the whole source
 node bench/fresh/answer.mjs gpt-oss:20b LABEL                      # and from the saved MCP replies
 node bench/fresh/score-answers.mjs LABEL--gpt-oss-20b
+node bench/fresh/audit.mjs LABEL--gpt-oss-20b                      # where wrong answers came from, and which grades to read
 ```
 
 - **Definitions** were fixed before the first scored run. A right candidate is a candidate quote that lies in a marked paragraph and contains a marked answer. Candidate precision counts every candidate on all questions.
 - On the old development set the runner gives the known 16/48, 46/48 and 2/48.
 - Every run starts with an empty cache folder. Failed requests are counted apart and never as an abstention.
 - **Not covered:** pricing tables, policies, transcripts, conflicting pages and missing conditions. Public labels contain some noise, and a model may have seen these texts in training.
+- An answer given to a question the document does not answer is reported on its own. It is not the same number as a false candidate, which is only what the map labels.
+- `audit.mjs` never changes a grade. Verdicts from reading the answers are printed beside the automatic ones, with who read them.
 - Answers are graded by word overlap, not by a person. The harness makes one `research` call per question, so tool choice by an agent is not tested.

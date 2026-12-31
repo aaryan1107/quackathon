@@ -2,12 +2,8 @@
 //   node bench/fresh/score-answers.mjs FILE [FILE ...] [--set FILE]     FILE is a name in .cache/fresh1/answers
 import { readFileSync } from "node:fs";
 
-const args = process.argv.slice(2);
-const at = args.indexOf("--set");
-const set = at < 0 ? ".cache/fresh1/set.json" : args.splice(at, 2)[1];
-const { docs } = JSON.parse(readFileSync(set, "utf8"));
-const plain = (s) => String(s).toLowerCase().replace(/\b(a|an|the)\b/g, " ").replace(/[^\p{L}\p{N}. ]/gu, " ").replace(/\.(?!\d)/g, " ").replace(/\s+/g, " ").trim();
-const text = (s) => s.toLowerCase().replace(/[|*`#>]/g, " ").replace(/\s+/g, " ").trim();
+export const plain = (s) => String(s).toLowerCase().replace(/\b(a|an|the)\b/g, " ").replace(/[^\p{L}\p{N}. ]/gu, " ").replace(/\.(?!\d)/g, " ").replace(/\s+/g, " ").trim();
+export const text = (s) => s.toLowerCase().replace(/[|*`#>]/g, " ").replace(/\s+/g, " ").trim();
 function overlap(a, b) {
   const x = plain(a).split(" "), rest = plain(b).split(" "), total = x.length + rest.length;
   let shared = 0;
@@ -24,6 +20,11 @@ export function grade(q, a) {
   if (!q.answers.length) return said ? "invented" : "open";
   return !said ? "refused" : q.answers.some((g) => same(a.answer, g)) ? "right" : "wrong";
 }
+if (import.meta.main) {
+const args = process.argv.slice(2);
+const at = args.indexOf("--set");
+const set = at < 0 ? ".cache/fresh1/set.json" : args.splice(at, 2)[1];
+const { docs } = JSON.parse(readFileSync(set, "utf8"));
 for (const name of args) {
   const run = JSON.parse(readFileSync(`.cache/fresh1/answers/${name}.json`, "utf8"));
   console.log(`${run.model} from ${run.arm}${run.commit ? ` at ${run.commit}` : ""}`);
@@ -41,4 +42,5 @@ for (const name of args) {
     }
     console.log(`  [${kind || "all"}] right ${n.right}/${n.right + n.wrong + n.refused} · wrong ${n.wrong} · refused though stated ${n.refused} · answered though not stated ${n.invented}/${n.invented + n.open} · failed ${n.failed} · quote is in the source ${cited}/${answered} · prompt tokens ${mean(got.map((a) => a.promptTokens))} · output tokens ${mean(got.map((a) => a.outputTokens))} · seconds ${(mean(got.map((a) => a.ms)) / 1000).toFixed(1)}`);
   }
+}
 }
