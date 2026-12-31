@@ -56,8 +56,6 @@ export interface QuestionResult {
   qualifiers: Unit[];
   /** Close, but not enough to count the question as covered. */
   near: Unit[];
-  /** How far each passage scored below the best one. Only where the score was measured: long pages of prose, ranked by words. */
-  behind: Map<string, number>;
 }
 export interface Ranking {
   questions: Map<string, QuestionResult>;
@@ -236,9 +234,6 @@ export function sentencesOf(text: string): string[] {
   }
   return groups.map((g) => g.join("").trim());
 }
-/** The text limits or denies something, so a shorter result still has to show it. */
-export const restricts = (text: string) => isNegated(text) || QUALIFIER.test(text);
-const isChat = (text: string) => text.split("\n").filter((line) => SAID_BY.test(line)).length >= 3;
 const MAX_QUOTE_TOKENS = 120;
 const MAX_BESIDE_TOKENS = 70;
 
@@ -276,7 +271,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     let columns: string | undefined;
     let lead = "";
     // In a chat, the message before or after often holds the other half: the question, or its answer.
-    const chat = isChat(slice.text);
+    const chat = lines.filter((line) => SAID_BY.test(line)).length >= 3;
     const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !givesOrders(lines[i]) ? lines[i] : undefined);
     lines.forEach((line, i) => {
       if (/^\|[\s|-]+$/.test(line)) return;
@@ -405,7 +400,6 @@ export class Pool {
       noted.add(`${reason}:${key}`);
       omitted.push({ reason, source: unit.doc, slice: unit.slice.id, preview: unit.text.slice(0, 160) });
     };
-    const chats = new Set(this.units.filter((u) => isChat(u.slice.text)).map((u) => u.doc));
     const distinct = [...new Map(this.units.map((u) => [u.text, u])).values()];
 
     for (const question of this.options.questions) {
@@ -490,10 +484,6 @@ export class Pool {
       if (scored.length >= DOUBT_FROM) for (const s of scored) s.strong &&= !!s.unit.columns || s.unit.start !== undefined || s.own >= terms.length || sureness(s.features) >= DOUBT_BELOW;
       const learned = scored.map((s) => learnedScore(s.features));
       const bestLearned = learned.reduce((n, x) => Math.max(n, x), -Infinity);
-      const behind = new Map<string, number>();
-      if (!similarity && scored.length >= DOUBT_FROM)
-        for (const [i, s] of scored.entries())
-          if (!s.unit.columns && s.unit.start === undefined && !chats.has(s.unit.doc)) behind.set(s.unit.text, Math.min(bestLearned - learned[i], behind.get(s.unit.text) ?? Infinity));
       const floor = similarity ? scored.reduce((n, s) => Math.min(n, s.cosine), 1) : 0;
       for (const [i, s] of scored.entries()) {
         const lexical = s.lexical ? Math.exp(learned[i] - bestLearned) : 0;
@@ -558,7 +548,7 @@ export class Pool {
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
-      questions.set(question.id, { candidates, qualifiers, near, behind });
+      questions.set(question.id, { candidates, qualifiers, near });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

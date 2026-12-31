@@ -53,3 +53,32 @@ Word ranking only, one question per request.
 - At least two questions are unfair to one side. The live page does give a year for a question marked as having no answer. Highlights named a real successor to Everton's manager, but not the one in the answer key.
 - No answering model was used, so this does not show which tool leads to better final answers.
 - It used about 79 Firecrawl credits by its own billing lines: 71 for the results above and 8 for trials and reading its documentation.
+
+## Shorter results: what was tried
+
+A Firecrawl highlight is about 50 to 65 tokens and a QuackLens result about 450. The goal was one or two sentences per answer, without losing an answer, an exception or a denial.
+
+**Taken out again: leaving weak passages out.** The version in commit `fc9399e` left out near matches and neighbouring sentences that scored far below the best passage. It never left out exceptions, denials, candidates or disagreements. The limits were chosen on the train and check parts.
+
+| Compared with the full result | Tuning parts, 2,345 questions | Held-out parts, 1,076 questions |
+| --- | --- | --- |
+| Answers lost | 0 of 1,120 | **1 of 520** |
+| Exceptions or denials lost | 0 | 0 |
+| Tokens, Wikipedia | about 460 to 374 | 448 to 353 |
+| Tokens, Slack | about 400 to 365 | 386 to 349 |
+
+The rule set beforehand was to keep it only if no answer was lost, so it is not in use. Changing the limits after seeing the held-out miss would have been tuning on held-out data. Simply returning the best one or two sentences was much worse: on Wikipedia training questions, one passage with its neighbours kept 270 of 360 answers and two kept 299, against 324 for the full result.
+
+**Kept: `detail: "brief"`.** The evidence is identical. Only usage figures that are zero or usual are left out, which saves about 37 tokens a result. The number of outside calls and any simulation are always reported. Agents get this form by default through MCP. The HTTP default is unchanged, and `open_evidence` still gives the full section.
+
+24 fresh questions on 12 other live Wikipedia pages of about 23,000 tokens, 31 December 2026:
+
+| | QuackLens, full | QuackLens, brief | Taken out: weak passages left out | Firecrawl page highlights |
+| --- | --- | --- | --- | --- |
+| Answer is in the text | 8/12 | 8/12 | 8/12 | 8/12 |
+| Says nothing was found, for a question without an answer | 10/12 | 10/12 | 10/12 | 5/12 |
+| Tokens per question | 449 | 412 | 371 | **65** |
+
+- Answers are a tie, and Firecrawl is still about six times shorter.
+- Three of the four misses are the same questions for both. For one of them the live page now gives a different date from the answer key, and both tools quote it.
+- The sample is small, and no answering model was used. It cost 24 Firecrawl credits.

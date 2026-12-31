@@ -1319,58 +1319,15 @@ test("the trained weights belong to the features the ranker computes", async () 
   assert.equal(trained.sure.length, FEATURES.length);
 });
 
-// A long page of prose: one answer, its exception, a denial, and passages that only share a word or two.
-const longPage = () => {
-  const filler = Array.from({ length: 60 }, (_, i) => `The ${["harbour", "library", "orchard", "museum", "stadium"][i % 5]} opened its ${["north", "south", "east", "west"][i % 4]} wing in ${1900 + i} after a long repair.`);
-  filler.splice(10, 0, "The refund window for annual plans is 30 days. Annual plans bought at a discount are not refunded, except within 14 days.");
-  filler.splice(30, 0, "A window seat was added to the annual exhibition.");
-  filler.splice(45, 0, "Plans for the annual fair were never written down.");
-  return `# Handbook\n\n${filler.join("\n\n")}`;
-};
-const REFUND = { query: "Handbook", questions: ["How many days is the refund window for annual plans?"], budget: { maxCalls: 0, localModel: false } };
-
-test("brief: the answer, its exception and denials stay, and weaker passages are counted, not hidden", async () => {
-  const inputs = [md("https://handbook.example/plans", longPage())];
-  const full = await research({ ...REFUND, project: "brief", inputs });
-  const brief = await research({ ...REFUND, project: "brief", inputs, detail: "brief" });
-  const text = (m: any) => m.evidence.flatMap((e: any) => [e.quote, e.before, e.after]).join("\n");
-  assert.deepEqual(quotes(brief), quotes(full));
-  assert.deepEqual(brief.questions[0].qualifiers, full.questions[0].qualifiers);
-  assert.match(text(brief), /30 days/);
-  assert.match(text(brief), /except within 14 days/);
-  assert.match(text(full), /never written down/);
-  assert.match(text(brief), /never written down/, "a denial is never dropped for being weak");
-  assert.match(text(full), /window seat/);
-  assert.doesNotMatch(text(brief), /window seat/);
-  assert.equal(brief.omitted.brief, 1);
-  assert.equal(brief.status, full.status);
-  assert.deepEqual(brief.gaps, full.gaps);
-  assert.ok(brief.usage.mapTokens < full.usage.mapTokens - 60, `${brief.usage.mapTokens} of ${full.usage.mapTokens}`);
-  assert.equal(full.omitted.brief, undefined);
-  assert.equal(brief.usage.outboundAttempts, 0, "the number of outside calls is always reported");
-
-  const again = await research({ project: "brief", continuation: brief.trace, detail: "full" });
-  assert.deepEqual(again.evidence, full.evidence, "the fuller result is there on request");
-  const opened = await post("/api/research/open", { project: "brief", task: brief.trace, id: brief.evidence[0].id });
-  assert.match(opened.body.content, /30 days/);
-  assert.equal((await post("/api/research", { ...REFUND, inputs, detail: "tiny" })).status, 400);
-});
-
-test("brief: disagreeing pages, chats, tables and short pages are not thinned out", async () => {
-  const same = async (questions: string[], inputs: unknown[]) => {
-    const body = { project: "brief-same", query: "Plans", questions, inputs, budget: { maxCalls: 0, localModel: false } };
-    const [full, brief] = [await research(body), await research({ ...body, detail: "brief" })];
-    assert.deepEqual(brief.evidence, full.evidence);
-    assert.deepEqual(brief.conflicts, full.conflicts);
-    return brief;
-  };
-  const other = longPage().replace("is 30 days", "is 45 days");
-  const both = await research({ ...REFUND, project: "brief-two", detail: "brief", inputs: [md("https://a.example/plans", longPage()), md("https://b.example/plans", other)] });
-  assert.equal(both.conflicts.length, 1);
-  assert.equal(both.conflicts[0].evidence.length, 2);
-  const chat = Array.from({ length: 70 }, (_, i) => `**${["Omar", "Lena", "Priya"][i % 3]}:** ${i === 30 ? "how long is the refund window?" : i === 31 ? "30 days" : i % 9 ? `lunch at the ${i} cafe` : "that window is stuck"}`);
-  await same(["How long is the refund window?"], [md("https://chat.example/x", `# Chat\n\n${chat.join("\n\n")}`)]);
-  const rows = Array.from({ length: 70 }, (_, i) => `| Plan ${i} | ${i} days |`);
-  await same(["What is the refund fee for Plan 7 in euros?"], [md("https://t.example/x", `# Refund window\n\n| Plan | Refund window |\n| --- | --- |\n${rows.join("\n")}`)]);
-  await same(["How long is the refund window?"], [md("https://s.example/x", "# Refunds\n\nThe refund window is 30 days. A window seat costs more. The desk opens at nine.")]);
+test("brief: only the usage figures get shorter, and what was spent or simulated is still said", async () => {
+  const request = { project: "brief", query: "Refunds", questions: ["How long is the refund window?"], budget: { maxCalls: 0, localModel: false }, inputs: [md("https://s.example/x", "# Refunds\n\nThe refund window is 30 days, except for sale items. A window seat costs more. The desk does not open on Sunday.")] };
+  const [full, brief] = [await research(request), await research({ ...request, detail: "brief" })];
+  const { usage: a, trace: _a, ...found } = full;
+  const { usage: b, trace: _b, ...same } = brief;
+  assert.deepEqual(same, found);
+  assert.deepEqual(Object.keys(b).sort(), ["mapTokens", "outboundAttempts", "sourceTokens"]);
+  assert.ok(b.mapTokens < a.mapTokens - 25, `${b.mapTokens} of ${a.mapTokens}`);
+  assert.equal((await research({ ...request, detail: "brief", simulate: "produck_outage" })).usage.simulated, "produck_outage");
+  assert.equal((await research({ project: "brief", continuation: brief.trace, detail: "full" })).usage.creditStatus, "none");
+  assert.equal((await post("/api/research", { ...request, detail: "tiny" })).status, 400);
 });

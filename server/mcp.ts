@@ -42,7 +42,7 @@ server.registerTool(
   "research",
   {
     description:
-      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. Pass the separate facts you need as questions. Use open_evidence for the text around a quote. If the result has a continuation, call again with only that (and optionally a larger budget) to go further. Results are brief: omitted.brief counts passages left out because they were much less related. To see those too, call again with the trace as continuation and detail full.",
+      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. Pass the separate facts you need as questions. Use open_evidence for the text around a quote. If the result has a continuation, call again with only that (and optionally a larger budget) to go further.",
     inputSchema: {
       query: z.string().optional().describe("What you are researching. Required unless continuing"),
       questions: z.array(z.string()).max(8).optional().describe("One fact each"),
@@ -76,7 +76,7 @@ server.registerTool(
       scope: z.enum(["inputs", "web"]).optional(),
       enumerate: z.boolean().optional().describe("Read every page of a paginated list, within budget"),
       continuation: z.string().optional(),
-      detail: z.enum(["brief", "full"]).optional().describe("Default brief"),
+      detail: z.enum(["brief", "full"]).optional().describe("Default brief: usage lists only what is not zero or usual. The evidence is the same in both"),
     },
   },
   // A continuation keeps the form it had.

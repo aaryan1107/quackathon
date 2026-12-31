@@ -8,7 +8,7 @@ import { cachedCall, CallError, DIRECT, projectDir, redactUrl, withMeter, type C
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { givesOrders, Pool, questionTerms, restricts, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type QuestionResult, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
@@ -703,13 +703,6 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
   !docs.some((d) => d) || failures.length > 0 || pending.length > 0 || leads.length > 0 || notes.length > 0 ||
   chains.some((c) => c.next) || docs.some((d) => d?.partial);
 
-/**
- * A brief result leaves out near passages and neighbours that scored this far below the best passage. Chosen on the
- * tuning parts, where no answer was lost: see bench/real/TRAINING.md. Exceptions and denials always stay.
- */
-const NEAR_BEHIND = 4;
-const BESIDE_BEHIND = 5.5;
-
 function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean): EvidenceMap {
   const { docs, budget, counters } = state;
   const id = (unit: Unit) => {
@@ -732,13 +725,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   results.forEach((r) => queue(r.qualifiers[1]));
   results.forEach((r) => queue(r.candidates[0] ? r.candidates[2] : r.near[2]));
   results.forEach((r) => queue(r.near[1]));
-  const all = order.map((unit) => ({ unit, id: id(unit) }));
-  const far = (r: QuestionResult, text: string, limit: number) => (r.behind.get(text) ?? 0) > limit && !restricts(text);
-  const firsts = results.map((r) => r.candidates[0] ?? r.near[0]);
-  const wanted = all.filter(({ unit }) => {
-    if (!state.brief || firsts.includes(unit) || ranking.conflicts.some((c) => c.units.includes(unit))) return true;
-    return results.some((r) => r.candidates.includes(unit) || r.qualifiers.includes(unit) || (r.near.includes(unit) && (!far(r, unit.text, NEAR_BEHIND) || [unit.before, unit.after].some((t) => t && restricts(t)))));
-  });
+  const wanted = order.map((unit) => ({ unit, id: id(unit) }));
 
   const open = results.map((r) => !r.candidates.length);
   const usedDocs = new Set(results.flatMap((r) => r.candidates.slice(0, 1).map((u) => u.doc)));
@@ -840,12 +827,10 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   // Neighbours are the first thing to go when space is short, and are not repeated when quoted already.
   const beside = (evidence: Evidence, unit: Unit, picks: typeof wanted): Evidence => {
     const quoted = new Set(picks.filter((p) => p.unit.doc === unit.doc).map((p) => p.unit.text));
-    const using = results.filter((r) => [...r.candidates, ...r.qualifiers, ...r.near].includes(unit));
-    const shown = (text?: string) => text && !quoted.has(text) && !(state.brief && using.every((r) => far(r, text, BESIDE_BEHIND)));
     return {
       ...evidence,
-      ...(shown(unit.before) ? { before: unit.before } : {}),
-      ...(shown(unit.after) ? { after: unit.after } : {}),
+      ...(unit.before && !quoted.has(unit.before) ? { before: unit.before } : {}),
+      ...(unit.after && !quoted.has(unit.after) ? { after: unit.after } : {}),
     };
   };
   const resumable = !!meter.stopped || state.pending.length > 0 || gaps.some((g) => g.resume?.startsWith("page_"));
@@ -866,7 +851,6 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     const hidden = docs.reduce((n, d) => n + (d?.hiddenInstructions ?? 0), 0);
     if (hidden) omitted.hiddenInstructions = hidden;
     if (wanted.length > picks.length) omitted.budget = wanted.length - picks.length;
-    if (all.length > wanted.length) omitted.brief = all.length - wanted.length;
     if (failures.length > shownFailures) omitted.failures = failures.length - shownFailures;
     const map: EvidenceMap = {
       status,
@@ -965,8 +949,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
   try {
     const meter = new Meter(ns, state);
     await withMeter(meter, async () => {
-      // Asking a finished task for the other form shows what was found. It reads nothing more.
-      while (!meter.stopped && !(body.continuation && body.detail && !body.budget)) {
+      while (!meter.stopped) {
         const { questions } = new Pool(state.docs, state).rank();
         const open = state.questions.filter((q) => !questions.get(q.id)!.candidates.length);
         if (!(await advance(ns, state, meter, open))) break;
