@@ -12,7 +12,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
-| 31 Dec | Website for the submission, built by Opus with two details from a Gemini Neon version | PR 23, `site/` |
+| 31 Dec | Website: a duck dives through a sea of words as you scroll. Built by Opus, first version compared with one by Gemini Neon | PR 23, `site/` |
+| 31 Dec | Verify shows the closest sentences and notices sources that disagree. Review findings fixed | PR 27 and its follow-up |
 | 31 Dec | 24 unseen questions written by Gemini: Search 6/6, Verify 0/6, Integrated 0/4 | [Report](bench/evaluation/reports/2026-12-31-unseen.md) |
 | 31 Dec | First run on a fresh clone with Node 24: everything starts, six findings for the demo | [Report](bench/evaluation/reports/2026-12-31-first-run.md) |
 | 31 Dec | Nine bugs found by checking the code against the design, each with a test | `tests/honest-results.test.ts` |
@@ -35,6 +36,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | Problem | How we found it | Cause | Solution |
 | --- | --- | --- | --- |
+| Verify called true claims "insufficient evidence" when the page used other words | 24 unseen questions written by Gemini | It needs a near copy of one sentence | A looser matcher passed 7 of 60 wrong claims on fresh questions, so it was dropped. Verify now shows the closest sentences instead |
 | Six npm security warnings with no compatible fix | `npm audit` | cheerio 1.2 needs helpers that the patched domutils 4 dropped | Use the patched version with a two-line adapter that adds them back. Eight real pages parse exactly as before. Remove the adapter once cheerio supports domutils 4 |
 | Orders to the agent could hide in a name or title | Sonnet review of PR 7 | Invisible characters split the words, and author names were not checked | Ignore invisible characters when checking, and drop such names |
 | "pricing/billing" was taken for a GitHub repository | Sonnet review of PR 7 | Any two words with a slash matched | Need a word such as release, changelog or library beside it |
