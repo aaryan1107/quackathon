@@ -79,14 +79,14 @@ export interface DirectResponse {
   body: { html?: string; text?: string; type?: string; truncated?: boolean };
 }
 
-export function fetchDirect(url: string): Promise<DirectResponse> {
+export function fetchDirect(url: string, signal?: AbortSignal): Promise<DirectResponse> {
   if (!canReadDirectly(url)) return Promise.reject(new Error("Direct read is not allowed for this address"));
   return new Promise((resolve, reject) => {
     const req = get(
       url,
       {
         lookup: publicLookup,
-        signal: AbortSignal.timeout(10_000),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25_000)]) : AbortSignal.timeout(10_000),
         headers: {
           "User-Agent": "QuackLens/1.0",
           Accept: "text/html,application/xhtml+xml,text/markdown,text/plain,application/json;q=0.8",

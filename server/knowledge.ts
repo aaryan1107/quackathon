@@ -1,0 +1,238 @@
+// Only public identifiers extracted from the caller's request may select a destination.
+// Provider fields and graph edges never become URLs, new requests, or executable policy.
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { cacheDir, cacheMode } from "./cache.js";
+import { fetchDirect } from "./direct.js";
+import { givesOrders } from "./evidence.js";
+import { neo4jEnabled, run } from "./neo4j.js";
+
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+const scope = () => hash("foundation:" + (process.env.QUACK_KNOWLEDGE_SCOPE || "local"));
+const directory = () => join(cacheDir(), "foundation", scope());
+const name = /^[\p{L}\d][\p{L}\d .&'()-]{0,79}$/u;
+const doi = /^10\.\d{4,9}\/[a-z0-9_.()-]{1,100}$/i;
+const clean = z.string().min(1).max(600).refine(x => !/[\p{Cc}\p{Cf}<>]/u.test(x) && !givesOrders(x));
+const relation = z.enum(["foundedBy", "industry", "foundingDate", "subsidiary", "alias", "title", "description", "author"]);
+type Relation = z.infer<typeof relation>;
+const edge = z.object({ subject: clean, predicate: relation, object: clean });
+type Edge = z.infer<typeof edge>;
+const snapshot = z.object({
+  provider: z.enum(["dbpedia", "wikipedia", "wikidata", "crossref", "openalex"]),
+  id: clean, acquiredAt: z.iso.datetime(), contentHash: z.hash("sha256"), edges: z.array(edge).min(1).max(60),
+});
+type Snapshot = z.infer<typeof snapshot>;
+type Target = Pick<Snapshot, "provider" | "id">;
+type Need = Target & { relation?: Relation | "inverse" | "hops" };
+type Evidence = { text: string; source: string; acquiredAt: string; expiresAt: string };
+const expires = (s: Snapshot, e: Edge) => Date.parse(s.acquiredAt) +
+  (["foundedBy", "foundingDate"].includes(e.predicate) ? 90 : 1) * 86400000;
+
+function url({ provider, id }: Target) {
+  const slug = encodeURIComponent(id.replaceAll(" ", "_"));
+  switch (provider) {
+    case "dbpedia": return "https://dbpedia.org/data/" + slug + ".json";
+    case "wikipedia": return "https://en.wikipedia.org/api/rest_v1/page/summary/" + slug;
+    case "wikidata": return "https://www.wikidata.org/wiki/Special:EntityData/" + slug + ".json";
+    case "crossref": return "https://api.crossref.org/works/" + id;
+    case "openalex": return "https://api.openalex.org/works/https://doi.org/" + id;
+  }
+}
+
+const patterns: [RegExp, Need["relation"]][] = [
+  [/^who (?:founded|co-founded|started|established) (.+)$/i, "foundedBy"],
+  [/^who (?:is|are|was|were) (?:the )?(?:founders?|co-founders?) of (.+)$/i, "foundedBy"],
+  [/^when was (.+) (?:founded|established)$/i, "foundingDate"],
+  [/^(?:what|which) industry (?:is (.+) in|does (.+) operate in)$/i, "industry"],
+  [/^(?:what|which) (?:companies|subsidiaries) does (.+) own$/i, "subsidiary"],
+  [/^(?:which|what) (?:other )?companies did (.+) (?:found|establish|start)$/i, "inverse"],
+  [/^(?:what|which) industries are companies founded by (.+) in$/i, "hops"],
+];
+
+function parse(query: string): Need | undefined {
+  const q = query.trim().replace(/[?.!]+$/, "");
+  if (q.length > 180 || givesOrders(q) || /\b(password|secret|token|api key|private key)\b/i.test(q)) return;
+  const paper = /^(?:(crossref|openalex|doi)[: ]+)?(10\..+)$/i.exec(q);
+  if (paper && doi.test(paper[2])) return { provider: paper[1]?.toLowerCase() === "openalex" ? "openalex" : "crossref", id: paper[2] };
+  const item = /^(?:wikidata[: ]+)?(Q[1-9]\d{0,10})$/i.exec(q);
+  if (item) return { provider: "wikidata", id: item[1].toUpperCase() };
+  const wiki = /^(?:wikipedia[: ]+|who is |what is )(.+)$/i.exec(q);
+  for (const [pattern, relation] of patterns) {
+    const match = pattern.exec(q);
+    if (!match) continue;
+    const id = match[1] || match[2];
+    if (name.test(id)) return { provider: "dbpedia", id: id[0].toUpperCase() + id.slice(1), relation };
+  }
+  if (wiki && name.test(wiki[1]) && !/\b(today|latest|current|price|now|weather|news|password|secret|token)\b/i.test(q))
+    return { provider: "wikipedia", id: wiki[1] };
+}
+
+export const knowledgeProvider = (query: string) => parse(query)?.provider;
+
+// Use only the requested subject and explicit, typed properties. Never follow a linked URI.
+const base = "http://dbpedia.org/resource/";
+const dbo = "http://dbpedia.org/ontology/";
+const label = (uri: string) => uri.startsWith(base) ? uri.slice(base.length).replaceAll("_", " ") : "";
+const company = (s: string) => s.replace(/ (corp|corporation|inc|limited|ltd)\.?$/i, "");
+function extract({ provider, id }: Need, data: any): Edge[] {
+  const edges: Edge[] = [];
+  function add(predicate: Relation, object: unknown, subject = id) {
+    const parsed = edge.safeParse({ subject, predicate, object });
+    if (parsed.success && edges.length < 60) edges.push(parsed.data);
+  }
+  if (provider === "dbpedia") {
+    const root = base + id.replaceAll(" ", "_");
+    const subject = data[root];
+    if (!subject || subject[dbo + "wikiPageDisambiguates"]) return [];
+    for (const p of ["foundedBy", "industry", "foundingDate", "subsidiary"] as const) {
+      for (const v of (subject[dbo + p] || []).slice(0, 10)) {
+        if (p === "foundingDate") {
+          if (v.type === "literal" && z.iso.date().safeParse(v.value).success) add(p, v.value);
+        } else if (v.type === "uri" && name.test(label(v.value))) add(p, label(v.value));
+      }
+    }
+    for (const key of Object.keys(data).slice(0, 15000)) {
+      const other = label(key);
+      if (!name.test(other) || other.includes("  ") || other === id) continue;
+      const links = (p: string) => data[key][dbo + p]?.some((v: any) => v.type === "uri" && v.value === root);
+      if (company(other) === company(id) && links("wikiPageRedirects")) add("alias", other);
+      if (links("foundedBy")) add("foundedBy", id, other);
+    }
+  } else if (provider === "wikidata") {
+    const entity = data.entities?.[id];
+    if (entity?.id === id) {
+      add("title", entity.labels?.en?.value);
+      add("description", entity.descriptions?.en?.value);
+    }
+  } else if (provider === "wikipedia") {
+    if (data.type === "standard" && data.title?.toLowerCase() === id.toLowerCase() && typeof data.extract === "string") {
+      const excerpt = data.extract.split(/(?<=\.)\s+/)[0];
+      if (!givesOrders(data.extract)) add("description", excerpt);
+    }
+  } else if (provider === "crossref" && data.message?.DOI?.toLowerCase() === id.toLowerCase()) {
+    add("title", data.message.title?.[0]);
+    for (const author of (data.message.author || []).slice(0, 8)) {
+      if (typeof author.family === "string") add("author", [author.given, author.family].filter(Boolean).join(" "));
+    }
+  } else if (provider === "openalex" && data.doi?.toLowerCase() === "https://doi.org/" + id.toLowerCase()) {
+    add("title", data.title);
+    for (const a of (data.authorships || []).slice(0, 8)) add("author", a.author?.display_name);
+  }
+  return edges;
+}
+
+const mirror = `
+MERGE (s:QLPublicSnapshot {ns: $ns, digest: $digest})
+SET s.source = $source, s.acquiredAt = datetime($acquiredAt), s.contentHash = $contentHash
+WITH s UNWIND $edges AS e
+MERGE (a:QLPublicEntity {ns: $ns, provider: $provider, name: e.subject})
+MERGE (b:QLPublicValue {ns: $ns, provider: $provider, value: e.object})
+MERGE (a)-[r:QL_PUBLIC_FACT {predicate: e.predicate, digest: $digest}]->(b)
+MERGE (s)-[:DESCRIBES]->(a)
+FOREACH (_ IN CASE WHEN e.predicate IN ['foundedBy', 'industry', 'subsidiary'] THEN [1] ELSE [] END |
+  MERGE (target:QLPublicEntity {ns: $ns, provider: $provider, name: e.object})
+  MERGE (b)-[:DENOTES]->(target))
+RETURN count(r)`;
+
+async function save(record: Snapshot, gaps: string[], signal: AbortSignal) {
+  const json = JSON.stringify(record);
+  const digest = hash(json);
+  await mkdir(directory(), { recursive: true, mode: 0o700 });
+  await writeFile(join(directory(), Date.parse(record.acquiredAt) + "-" + digest + ".json"), json, { flag: "wx", mode: 0o600 });
+  if (neo4jEnabled() && !signal.aborted) {
+    await run(mirror, { ...record, ns: scope(), source: url(record), digest }).catch(() => gaps.push("Local graph saved. Neo4j mirror unavailable."));
+  }
+}
+
+// Most recent observation per source wins. Older snapshots remain inspectable.
+async function recent(signal: AbortSignal) {
+  const files = await readdir(directory()).catch((e) => {
+    if (e.code === "ENOENT") return [];
+    throw e;
+  });
+  const records = new Map<string, Snapshot>();
+  for (const file of files.filter(f => /^\d{13}-[a-f0-9]{64}\.json$/.test(f)).sort().reverse().slice(0, 128)) {
+    if (signal.aborted) break;
+    try {
+      const json = await readFile(join(directory(), file), { encoding: "utf8", signal });
+      if (json.length > 90000 || hash(json) !== file.slice(14, -5)) continue;
+      const record = snapshot.parse(JSON.parse(json));
+      const time = Date.parse(record.acquiredAt);
+      if (time > Date.now() || time !== Number(file.slice(0, 13))) continue;
+      if (!records.has(url(record))) records.set(url(record), record);
+    } catch { /* Corrupt, expired read or incomplete write. Never use partial data. */ }
+  }
+  return [...records.values()];
+}
+
+function select(need: Need, records: Snapshot[], gaps: string[]) {
+  const evidence: Evidence[] = [];
+  const inverse = need.relation === "inverse" || need.relation === "hops";
+  const edges = records.filter(s => s.provider === need.provider).flatMap(s =>
+    s.edges.filter(e => Date.now() < expires(s, e)).map(e => ({ e, s })));
+  const emit = ({ e, s }: typeof edges[number]) => {
+    const verbs = { foundedBy: "was founded by", industry: "has industry", foundingDate: "was founded on", subsidiary: "has subsidiary",
+      alias: "has alias", title: "has title", description: "description", author: "has author" };
+    const text = e.predicate === "description" ? e.object : e.subject + " " + verbs[e.predicate] + " " + e.object + ".";
+    if (!evidence.some(x => x.text === text) && evidence.length < 10)
+      evidence.push({ text, source: url(s), acquiredAt: s.acquiredAt, expiresAt: new Date(expires(s, e)).toISOString() });
+  };
+  if (inverse) {
+    const founders = edges.filter(({ e }) => e.predicate === "foundedBy" && e.object === need.id && !e.subject.includes("  "));
+    for (const found of founders) {
+      emit(found);
+      if (need.relation === "hops") {
+        const industries = edges.filter(({ e }) => e.predicate === "industry" && e.subject === found.e.subject);
+        industries.forEach(emit);
+        if (!industries.length) gaps.push("Missing industry for " + found.e.subject);
+      }
+      if (evidence.length >= 10) break;
+    }
+    if (founders.length) gaps.push("Partial list from observed founder links. Other companies may exist.");
+  } else {
+    const aliases = new Set(edges.filter(({ e }) => e.predicate === "alias" && e.object === need.id).map(({ e }) => e.subject));
+    if (aliases.size > 1) return [];
+    const subject = edges.some(({ e }) => e.subject === need.id) ? need.id : [...aliases][0];
+    edges.filter(({ e, s }) => s.id === subject && e.subject === subject && (!need.relation || e.predicate === need.relation)).forEach(emit);
+  }
+  if (evidence.length === 10) gaps.push("Evidence limit reached.");
+  return evidence;
+}
+
+export async function knowledge(query: string, maxCalls: number, signal: AbortSignal, read = fetchDirect) {
+  const result = { evidence: [] as Evidence[], calls: 0, reused: false, gaps: [] as string[] };
+  const stop = (reason: string) => { result.gaps.push(reason); return result; };
+  const need = parse(query);
+  if (!need) return stop("No matching public entity or publication route.");
+  if (signal.aborted) return stop("Deadline reached.");
+  const records = await recent(signal).catch(() => {
+    result.gaps.push("Local graph unavailable.");
+    return [];
+  });
+  if (signal.aborted) return stop("Deadline reached.");
+  if (cacheMode() !== "refresh") {
+    result.evidence = select(need, records, result.gaps);
+    if (result.evidence.length) {
+      result.reused = true;
+      return result;
+    }
+  }
+  if (!Number.isSafeInteger(maxCalls) || maxCalls < 1 || cacheMode() === "replay") return stop("No fresh matching edge. External calls disabled.");
+  try {
+    result.calls++;
+    const { status, body } = await read(url(need), signal);
+    if (status !== 200 || body.truncated || !body.text || body.type !== "application/json")
+      return stop("Missing, redirected or incomplete public record (HTTP " + status + ").");
+    signal.throwIfAborted();
+    const edges = extract(need, JSON.parse(body.text));
+    if (!edges.length) return stop("No usable properties for this identifier.");
+    const record = snapshot.parse({ ...need, edges, acquiredAt: new Date().toISOString(), contentHash: hash(body.text) });
+    result.evidence = select(need, [record, ...records.filter(r => url(r) !== url(need))], result.gaps);
+    if (!signal.aborted) await save(record, result.gaps, signal).catch(() => result.gaps.push("Graph write failed."));
+    return result.evidence.length ? result : stop("Requested relationship absent.");
+  } catch {
+    return stop(signal.aborted ? "Deadline reached." : "Public record unavailable or invalid.");
+  }
+}
