@@ -35,6 +35,8 @@ export interface Unit {
   /** All of that sentence, for comparing and not for quoting. */
   full?: string;
   qualifier: boolean;
+  /** The line that introduces the list this item belongs to. */
+  lead?: string;
 }
 
 export type OmitReason = "duplicates" | "promotions" | "instructions" | "otherVersions" | "outdated" | "partialCopies" | "budget";
@@ -54,6 +56,8 @@ export interface QuestionResult {
   candidates: Unit[];
   /** Exceptions and restrictions on the best candidate. */
   qualifiers: Unit[];
+  /** What else the best candidate's own section says must hold: its other conditions and the rest of its list. */
+  conditions: Unit[];
   /** Close, but not enough to count the question as covered. */
   near: Unit[];
 }
@@ -78,6 +82,7 @@ export const givesOrders = (text: string) => {
 };
 
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
+const CONDITION = /\b(if|unless|except|must|only|as long as|provided that|excluding|excludes|does not apply|no longer|cannot|required to|not (eligible|allowed|entitled|available|included|covered))\b/i;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
 const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
@@ -87,6 +92,8 @@ const number = has(NUMBER);
 /** A number of things: money and dates do not count. */
 const without = (text: string, ...parts: RegExp[]) => parts.reduce((t, re) => t.replace(re, " "), text);
 const DATE = /\b(19|20)\d\d-\d\d(-\d\d)?\b/g;
+/** "Painted in 2019" gives no height. */
+const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
@@ -184,7 +191,7 @@ const ASKS: Asks[] = [
   },
   {
     asked: /\bhow (fast|big|large|heavy|far|tall|deep|hot|cold|old|wide|high|thick|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
-    stated: (t) => number.test(without(t, REFERENCE)) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
+    stated: (t, q) => number.test(without(t, REFERENCE, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
     column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
   },
 ];
@@ -254,6 +261,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         slice,
         text: quote,
         ...rest,
+        ...(lead ? { lead } : {}),
         terms: termsOf(quote),
         context: lead || rest.columns ? new Set([...headings, ...termsOf(`${lead ?? ""} ${rest.columns ?? ""}`)]) : headings,
         title,
@@ -387,6 +395,15 @@ export class Pool {
   }
 
   private isPromo = (u: Unit) => this.promo.has(`${u.doc}:${u.slice.id}`);
+
+  /** A list is one statement: its items stand or fall together. Prose counts when it says what must hold. */
+  private conditionsOf(first: Unit, listOnly = false): Unit[] {
+    if (first.columns || first.start !== undefined) return [];
+    const section = this.units.filter((u) => u.slice === first.slice && u !== first && !u.columns && !this.isPromo(u));
+    const introduces = /:\s*$/.test(first.text);
+    const listed = (u: Unit) => !!u.lead && (introduces ? u.lead.endsWith(first.text) : u.lead === first.lead) && CONDITION.test(u.lead);
+    return section.filter((u) => listed(u) || (!listOnly && CONDITION.test(u.text)));
+  }
 
   /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. */
   rank(similarity?: Map<string, Map<string, number>>): Ranking {
@@ -540,15 +557,19 @@ export class Pool {
             .slice(0, 2)
         : [];
 
+      const conditions = first ? this.conditionsOf(first).filter((u) => !qualifiers.includes(u)) : [];
+
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
       const near = ranked
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && (s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
-      questions.set(question.id, { candidates, qualifiers, near });
+      // An unconfirmed line that opens a list is unreadable without the list.
+      if (!first && near[0]) conditions.push(...this.conditionsOf(near[0], true).filter((u) => !near.includes(u)));
+      questions.set(question.id, { candidates, qualifiers, conditions, near });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

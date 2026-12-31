@@ -193,8 +193,22 @@ export function Adaptive({ mode }: { mode: keyof typeof labels }) {
                     {v.verdict.replaceAll("_", " ")} {v.matches.map((m) => " [" + (m.index + 1) + "]")}
                   </p>
                   <p className="font-medium">{v.claim}</p>
+                  {v.matches.map((m, n) => (
+                    <blockquote key={n} className="mt-1 border-l-2 border-line pl-3 font-serif">
+                      [{m.index + 1}] {m.quote}
+                    </blockquote>
+                  ))}
                 </div>
               ))}
+              {data.questions.length > 1 &&
+                data.questions.map((q) => (
+                  <p key={q.question}>
+                    <span className="font-medium">{q.question}</span>{" "}
+                    {q.candidates.length
+                      ? "See " + q.candidates.map((i) => "[" + (i + 1) + "]").join(" ")
+                      : "No passage clearly states this."}
+                  </p>
+                ))}
               {data.evidence.map((r, i) => (
                 <article key={i} className="border-l-2 border-action pl-4">
                   <p className="font-serif text-lg">

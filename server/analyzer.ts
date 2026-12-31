@@ -7,6 +7,7 @@ export interface WarningItem {
     | "prompt_injection"
     | "hidden_text"
     | "login_wall"
+    | "bot_check" | "cookie_wall" | "paywall"
     | "blank_shell"| "too_complex"
     | "http_error"
     | "empty_page"
@@ -37,6 +38,36 @@ export function classifyMediaKind(url: string): MediaSlice["kind"] {
   if (/tiktok\.com/i.test(url)) return "tiktok";
   if (/x\.com|twitter\.com/i.test(url)) return "twitter_video";
   return "video_embed";
+}
+
+// A page can load normally and still hold only a wall. Checking what was read, and not just its status code,
+// follows the idea of content validation in hermes-sift (MIT, github.com/Pressimize/hermes-sift). No code was copied.
+const WALLS: { code: "bot_check" | "cookie_wall" | "paywall"; says: RegExp; message: string }[] = [
+  {
+    code: "bot_check",
+    says: /\b(verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|(confirm|prove) (that )?you('re| are) (not a (ro)?bot|(a )?human)|i'?m not a robot|checking (your browser|if the site connection is secure)|complete the (captcha|security check)|unusual traffic from your|(enable|turn on) javascript and cookies to continue|press (and|&) hold to confirm)\b|^\W*just a moment\b/i,
+    message: "The site answered with a check for bots instead of the page.",
+  },
+  {
+    code: "paywall",
+    says: /\b(subscribe (now )?to (continue|keep|read|unlock)|(continue|keep) reading (with|by) (a )?subscri|(this|the full) (article|story|content) is (only )?(for|available to) (paying |paid )?(subscribers|members)|subscribers? only (article|story|content)|you('ve| have) (reached|read|used) (your|all|the) (\w+ ){0,4}(free|monthly) (\w+ )?(articles?|stories|limit)|to (read|unlock) (the (full|rest)|this) (\w+ )?(article|story)?,? ?(subscribe|become a member))/i,
+    message: "The rest of the page is behind a paywall.",
+  },
+  {
+    code: "cookie_wall",
+    says: /\b(accept|consent to|agree to|allow|enable) (\w+ ){0,3}cookies? (to|before|in order to) (continue|proceed|access|view|read|enter|use)\b|\bbefore you continue to\b|^\W*(we|this (web)?site) (and our (\d+ )?partners )?(uses?|stores?) (\w+ ){0,3}cookies\b/i,
+    message: "The site shows only a cookie notice until it is accepted.",
+  },
+];
+/** The wall is all there is, or it is where a preview stops. A long page that merely mentions one is a page. */
+export function detectWall(text: string): (WarningItem & { preview: boolean }) | null {
+  const body = text.trim();
+  const short = body.split(/\s+/).length < 120;
+  for (const { code, says, message } of WALLS) {
+    if (short && says.test(body)) return { code, severity: "high", message, preview: false };
+    if (code === "paywall" && says.test(body.slice(-400))) return { code, severity: "high", message, preview: true };
+  }
+  return null;
 }
 
 export function detectAuthWall(status: number, text: string, html: string): WarningItem | null {

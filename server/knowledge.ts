@@ -44,6 +44,7 @@ function url({ provider, id }: Target) {
 const patterns: [RegExp, Need["relation"]][] = [
   [/^who (?:founded|co-founded|started|established) (.+)$/i, "foundedBy"],
   [/^who (?:is|are|was|were) (?:the )?(?:founders?|co-founders?) of (.+)$/i, "foundedBy"],
+  [/^who (?:was|were|is) (.+) (?:founded|co-founded|started|established) by$/i, "foundedBy"],
   [/^when was (.+) (?:founded|established)$/i, "foundingDate"],
   [/^(?:what|which) industry (?:is (.+) in|does (.+) operate in)$/i, "industry"],
   [/^(?:what|which) (?:companies|subsidiaries) does (.+) own$/i, "subsidiary"],

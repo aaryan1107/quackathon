@@ -6,9 +6,9 @@ The existing Research workbench remains the general web and document flow. Its r
 |---|---|---|
 | Input | Strict query, up to eight short evidence rows and eight claims. Verify never fetches. Supplied passages limit the request to those passages. | adaptive.ts, verdict.ts |
 | L0 | Inspect up to two explicit questions before public acquisition. Prefer fresh scoped edges. Report partial inverse lists. | knowledge.ts |
-| L1 | Rank operational references or supplied passages with the optional local embedder. Use reciprocal rank fusion for passage scores. | corpus.ts, planning.ts |
+| L1 | Rank operational references or supplied passages with the optional local embedder. Supplied passages use the Research ranker, with embedding similarity when it is on. See `supplied.ts`. | corpus.ts, planning.ts |
 | L2 | A bounded advisory plan can prioritize the caller's explicit questions. A fixed parser owns keys, providers and destinations. Issue only missing lookups. | planning.ts, knowledge.ts |
-| L3 | Rerank at most eight leading passages for larger or multi-hop sets. Other rows remain eligible for contradiction checks. | neural.ts |
+| L3 | Not used by the product. The pair reranker gave the same first passage as the simpler ranker on 96 real questions, so it now runs only in the benchmarks. | neural.ts, bench/supplied.ts |
 | L4 | Check up to 16 split statements against all rows, attach local entailment scores for up to two unresolved claims. Unsupported hypotheses stay open. | verdict.ts, adaptive.ts |
 | Output | Return untrusted plan, operational references, numbered evidence, alignment indices, gaps and trace. API indices are zero-based. UI numbering starts at one. | Adaptive.tsx, app.ts, mcp.ts |
 

@@ -1,0 +1,129 @@
+{
+ "l01-acquire": {
+  "problem": "first public lookup",
+  "mentions": [
+   "Yamauchi"
+  ],
+  "calls": [
+   1,
+   1
+  ]
+ },
+ "l02-repeat": {
+  "problem": "exact repeat",
+  "mentions": [
+   "Yamauchi"
+  ],
+  "calls": [
+   0,
+   0
+  ]
+ },
+ "l03-paraphrase": {
+  "problem": "paraphrase",
+  "mentions": [
+   "Yamauchi"
+  ],
+  "calls": [
+   0,
+   0
+  ]
+ },
+ "l04-paraphrase-2": {
+  "problem": "paraphrase",
+  "mentions": [
+   "Yamauchi"
+  ],
+  "calls": [
+   0,
+   0
+  ]
+ },
+ "l05-inverse": {
+  "problem": "inverse, partial list",
+  "mentions": [
+   "Nintendo"
+  ],
+  "calls": [
+   0,
+   0
+  ],
+  "partial": true
+ },
+ "l06-two-hop": {
+  "problem": "two hops",
+  "mentionsAny": [
+   "video game",
+   "entertainment",
+   "consumer electronics",
+   "toy"
+  ],
+  "calls": [
+   0,
+   0
+  ],
+  "partial": true
+ },
+ "l07-similar-name": {
+  "problem": "similar entity, not in graph",
+  "absent": [
+   "Yamauchi"
+  ],
+  "gap": true,
+  "calls": [
+   0,
+   0
+  ]
+ },
+ "l08-mixed": {
+  "problem": "only the missing question is fetched",
+  "mentions": [
+   "Yamauchi"
+  ],
+  "calls": [
+   1,
+   1
+  ],
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "l09-other-scope": {
+  "problem": "scope separation",
+  "absent": [
+   "Yamauchi"
+  ],
+  "gap": true,
+  "calls": [
+   0,
+   0
+  ]
+ },
+ "l10-revoked": {
+  "problem": "source revoked by the operator",
+  "absent": [
+   "Yamauchi"
+  ],
+  "gap": true,
+  "calls": [
+   0,
+   0
+  ]
+ }
+}

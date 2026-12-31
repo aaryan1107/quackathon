@@ -677,6 +677,34 @@ test("general causes from the first independent evaluation", async (t) => {
     const real = await offline(["What does 503 Service Unavailable mean?"], [md("https://docs.example/503", `# 503 Service Unavailable\n\nThe 503 Service Unavailable status means the server cannot handle the request yet. ${"It is often used during maintenance, and clients should wait before they retry. ".repeat(8)}`)]);
     assert(real.questions[0].candidates.length);
   });
+  await t.test("a year is not a height", async () => {
+    const tower = md("https://k.example/tower", "# Tower\n\nThe Kite tower was repaired in 2011. The Kite tower stands by the river.");
+    none(await offline(["How tall is the Kite tower?"], [tower]));
+  });
+  await t.test("a wall is named, and a page that only mentions one is still read", async () => {
+    const q = ["What does the Harbour plan cost?"];
+    const walls = {
+      bot_check: "Just a moment...\n\nVerify you are human by completing the action below. harbour.example needs to review the security of your connection.",
+      cookie_wall: "We use cookies and similar technologies. Accept all cookies to continue to Harbour plan prices.",
+      paywall: "The Harbour plan has a new price. Subscribe to continue reading. Already a subscriber? Log in.",
+    };
+    for (const [reason, content] of Object.entries(walls)) {
+      const map = await offline(q, [{ kind: "text", url: `https://harbour.example/${reason}`, content }]);
+      none(map);
+      assert(gap(map, reason), reason);
+      assert.equal(map.status, "blocked");
+    }
+    const long = "The harbour has boats, a cafe and a small museum that opens in summer. ".repeat(15);
+    const banner = await offline(q, [md("https://harbour.example/plans", `# Plans\n\nThe Harbour plan costs $12 per month.\n\n${long}\n\nThis site uses cookies.`)]);
+    assert.equal(banner.status, "found");
+    const small = await offline(q, [md("https://harbour.example/small", "# Plans\n\nThe Harbour plan costs $12 per month.\n\nThis site uses cookies. Already a subscriber? Log in.")]);
+    assert.equal(small.status, "found");
+    const guide = await offline(["How long does a CAPTCHA token last?"], [md("https://docs.example/captcha", `# CAPTCHA\n\nA CAPTCHA token lasts 2 minutes. The widget asks people to verify you are human.\n\n${long}`)]);
+    assert(guide.questions[0].candidates.length);
+    const preview = await offline(q, [md("https://news.example/harbour", `# Harbour news\n\nThe Harbour plan costs $12 per month.\n\n${long}\n\nSubscribe to continue reading.`)]);
+    assert.equal(preview.status, "partial");
+    assert.match(quotes(preview)[0], /\$12/);
+  });
   await t.test("a page about a recording is not what the speaker said", async () => {
     const map = await offline(["Which menu does the presenter open to rename a board?"], [
       md("https://k.example/v", "# Rename a board from the menu\n\nVideo, 3 minutes. The presenter opens a menu to rename a board."),
@@ -1330,4 +1358,21 @@ test("brief: only the usage figures get shorter, and what was spent or simulated
   assert.equal((await research({ ...request, detail: "brief", simulate: "produck_outage" })).usage.simulated, "produck_outage");
   assert.equal((await research({ project: "brief", continuation: brief.trace, detail: "full" })).usage.creditStatus, "none");
   assert.equal((await post("/api/research", { ...request, detail: "tiny" })).status, 400);
+});
+
+test("an answer brings the rest of its list, and a condition nobody was shown keeps the question open", async () => {
+  const page = (items: string[]) => `# Harbour grant\n\n## Who can apply\n\nYou can apply for the harbour grant if all of these are true:\n\n${items.map((i) => `- ${i}`).join("\n")}\n\n## Office\n\nThe office opens on Mondays. You must bring a pen.`;
+  const ask = async (items: string[], question = "Can I apply for the harbour grant?") =>
+    research({ project: `conditions-${items.length}`, query: question, questions: [question], inputs: [{ kind: "markdown", url: "https://harbour.example/grant", content: page(items) }], budget: { maxCalls: 0 } });
+  const short = await ask(["your boat is under 12 metres", "you live on the island", "you paid last year's fee"]);
+  const quoted = short.questions[0].qualifiers!.map((id) => short.evidence.find((e) => e.id === id)!.quote);
+  assert.deepEqual(quoted, ["your boat is under 12 metres", "you live on the island", "you paid last year's fee"]);
+  assert.equal(short.status, "found");
+  // "Who" wants a name, so the line stays unconfirmed, but its list still comes with it.
+  const who = await ask(["you live on the island"], "Who can apply for the harbour grant?");
+  assert.equal(who.questions[0].candidates.length, 0);
+  assert.ok(who.evidence.some((e) => e.quote === "you live on the island"));
+  const long = await ask(Array.from({ length: 11 }, (_, i) => `permit number ${i + 1} is on file`));
+  assert.equal(long.status, "partial");
+  assert.equal(long.gaps.find((g) => g.reason === "conditions_unquoted")?.limit, 5);
 });

@@ -1,6 +1,6 @@
-import { givesOrders } from "./evidence.js";
+import { givesOrders, sentencesOf } from "./evidence.js";
 import { z } from "zod";
-import { isNegated } from "./rank.js";
+import { isNegated, queryTerms, words } from "./rank.js";
 
 export const passage = z.strictObject({
   text: z.string().trim().min(1).max(4096),
@@ -19,41 +19,173 @@ export function admissible(row: Passage) {
         (!row.expiresAt || Date.parse(row.expiresAt) >= Date.parse(row.acquiredAt))))
   );
 }
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .trim()
-    .replace(/[.!?]+$/, "")
-    .replace(/\s+/g, " ");
 const condition = /\b(only if|unless|except|excluding|but|provided that|subject to|if|however|when|for eligible)\b/i;
-const neutral = (s: string) => s.replace(/\b(?:does |do |did )?not /g, "").replace(/\bincludes?\b/g, "include");
-// Ignore only a single quantity immediately following a matched predicate.
-const skeleton = (s: string) =>
-  s.replace(/\b(includes?|costs?|is|allows?|has|limits? to) ([$€£₹]?)\d+(?:[.,]\d+)*\b/, "$1 $2#");
+/** Words that weaken or limit a statement. Dropping one changes what is claimed. */
+const LIMITS = new Set("not no never neither nor without between either or may might could should probably possibly reportedly allegedly most some few many almost nearly about up under over least most than per unless except excluding but if however when".split(" "));
+const HEDGED = /\b(at least|at most|up to|over|under|about|more|less|fewer|from|nearly|almost|around)\b/i;
+const PREPOSITION = /^(on|in|at|during|for|from|since|after|before|until|within|under|by|with)$/;
+/** A number after one of these names a thing instead of measuring it. */
+const NAMES_A_THING = /^(plan|version|v|phase|chapter|section|page|step|level|room|model|type|class|part|number|no|article|line|route|gate|platform|unit|tier|stage|release)$/;
+/** These happen once, so another year contradicts them. */
+const ONCE = /\b(founded|established|born|opened|launched|built|died|created|released|acquired|signed|completed|published|designed|written|wrote|invented|discovered|won)\b/i;
+const NUMERIC = /^[$€£₹]?\d/;
+const SAME: Record<string, string> = { establish: "found", cofound: "found", cannot: "can" };
+
+const PAST: Record<string, string> = { written: "wrote", run: "ran", drawn: "drew", sung: "sang", given: "gave", taken: "took", chosen: "chose" };
+/** "X was founded by Y in 1998" and "Y founded X in 1998" say the same thing. */
+const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`);
+interface Token {
+  key: string;
+  raw: string;
+}
+function tokens(sentence: string): Token[] {
+  const plain = active(sentence.trim().replace(/[.!?]+$/, "")).replace(/\bco-founded\b/gi, "founded");
+  const list = (plain.match(/[$€£₹]?\d+(?:[.,:]\d+)*%?|\p{L}+(?:['’]\p{L}+)?|,/gu) ?? [])
+    .filter((raw) => !/^(a|an|the)$/i.test(raw))
+    .map((raw) => {
+      if (raw === "," || /^and$/i.test(raw)) return { key: "&", raw };
+      const key = NUMERIC.test(raw) ? raw.replace(/(?<=\d),(?=\d{3})/g, "") : LIMITS.has(raw.toLowerCase()) ? raw.toLowerCase() : words(raw).join("");
+      return { key: SAME[key] ?? key, raw };
+    });
+  return list.filter((t, i) => t.key !== "&" || (i > 0 && list[i - 1].key !== "&"));
+}
+const keys = (list: Token[]) => list.map((t) => t.key).join(" ");
+const named = (t?: Token) => !!t && /^\p{Lu}/u.test(t.raw);
+
+/** "On public holidays the office is closed" also reads "the office is closed on public holidays". */
+function readings(list: Token[]): Token[][] {
+  if (!PREPOSITION.test(list[0]?.raw.toLowerCase() ?? "")) return [list];
+  const turned = Array.from({ length: Math.min(8, list.length - 2) }, (_, i) => [...list.slice(i + 1), ...list.slice(0, i + 1)]);
+  return [list, ...turned.map((t) => t.filter((x, i) => x.key !== "&" || (i > 0 && i < t.length - 1)))];
+}
+/** The sentence with one member of a list or one of two joined statements left out: "on Android and iOS" also says "on iOS". */
+function* parts(list: Token[]): Generator<Token[]> {
+  yield list;
+  if (list.length > 60) return;
+  const loses = (from: number, to: number) => list.slice(from, to).some((t) => LIMITS.has(t.raw.toLowerCase()));
+  const joints = list.flatMap((t, i) => (t.key === "&" ? [i] : []));
+  for (const [at, t] of list.entries()) {
+    if (t.key !== "&" || LIMITS.has(list[at + 1]?.raw.toLowerCase())) continue;
+    for (let i = 0; i < at; i++) if (!loses(Math.max(0, i - 1), at)) yield [...list.slice(0, i), ...list.slice(at + 1)];
+    for (let j = at + 2; j <= list.length; j++) if (!loses(at, j)) yield [...list.slice(0, at), ...list.slice(j)];
+  }
+  // A member from the middle of a list.
+  for (const [n, from] of joints.slice(0, 6).entries()) {
+    const to = joints[n + 1];
+    if (to === undefined) continue;
+    for (let i = 0; i < from; i++) for (let j = to + 2; j <= list.length; j++) if (!loses(Math.max(0, i - 1), from) && !loses(to, j)) yield [...list.slice(0, i), ...list.slice(from + 1, to), ...list.slice(j)];
+  }
+}
+
+/** Same words in the same places, apart from one quantity. */
+function otherValue(claim: Token[], said: Token[], text: string): boolean {
+  if (claim.length !== said.length) return false;
+  const differ = claim.flatMap((t, i) => (t.key === said[i].key ? [] : [i]));
+  const [i] = differ;
+  if (differ.length !== 1 || !NUMERIC.test(claim[i].key) || !NUMERIC.test(said[i].key)) return false;
+  const before = claim[i - 1];
+  if (/^(19|20)\d\d$/.test(claim[i].key) && /^(19|20)\d\d$/.test(said[i].key)) return ONCE.test(text);
+  return !(before && (named(before) || NAMES_A_THING.test(before.raw.toLowerCase())));
+}
+
+type Relation = "support" | "partial" | "against";
+/** How one sentence bears on the claim. Null when the words do not settle it. */
+function relate(claim: string, sentence: string): Relation | null {
+  const whole = align(claim, sentence);
+  // "It is 30 metres deep and safe" when only the depth is stated.
+  const first = claim.search(/\s+and\s+/i);
+  if (whole || first < 0 || isNegated(claim) || claim.slice(0, first).split(/\s+/).length < 3) return whole;
+  return align(claim.slice(0, first), sentence) === "support" ? "partial" : null;
+}
+function align(claim: string, sentence: string): Relation | null {
+  const denied = isNegated(claim) !== isNegated(sentence);
+  const target = tokens(claim);
+  const said = tokens(sentence);
+  const have = new Set(said.map((t) => t.key));
+  if (target.filter((t) => !NUMERIC.test(t.key) && t.key !== "&" && !have.has(t.key)).length > 1) return null;
+  const claims = readings(target);
+  const statements = readings(said);
+
+  if (denied) {
+    const bare = (list: Token[]) => keys(list.filter((t) => !/^(not|no|never|do|did|doe)$/.test(t.key)));
+    return claims.some((c) => statements.some((s) => bare(c) === bare(s))) ? "against" : null;
+  }
+  const wanted = new Set(claims.map(keys));
+  // Something that happens once happened, whether or not the year is given.
+  const undated = ONCE.test(sentence) && !/\b(19|20|1\d)\d\d\b/.test(claim) ? sentence.replace(/,? in 1\d\d\d\b|,? in 20\d\d\b/, "") : sentence;
+  if (undated !== sentence) return align(claim, undated);
+  let against = false;
+  for (const statement of statements)
+    for (const part of parts(statement)) {
+      if (wanted.has(keys(part)) || (/^only$/i.test(part[0]?.raw ?? "") && wanted.has(keys(part.slice(1))))) return "support";
+      against ||= !isNegated(claim) && !HEDGED.test(claim) && claims.some((c) => otherValue(c, part, sentence));
+    }
+  if (against) return "against";
+  // Every word of the claim is there in order, but the sentence says more: a condition may have been dropped.
+  for (const c of claims)
+    for (const s of statements) {
+      let at = 0;
+      const extra: number[] = [];
+      s.forEach((t, i) => (t.key === c[at]?.key ? at++ : extra.push(i)));
+      if (at < c.length) continue;
+      const otherName = extra.some((i) => named(s[i]) && i > 0 && (named(s[i - 1]) || named(s[i + 1])));
+      const otherRate = extra.some((i) => s[i].key === "per");
+      if (!otherName && !otherRate) return "partial";
+    }
+  return null;
+}
+
+/** A sentence that opens with a condition belongs to the one before it. */
+function statementsIn(text: string): string[] {
+  const list: string[] = [];
+  for (const s of sentencesOf(text.replace(/\s+/g, " ")))
+    if (list.length && /^(except|unless|however|but|excluding|only if|provided)\b/i.test(s)) list.push(list.pop()!.replace(/[.!?]+$/, "") + " " + s[0].toLowerCase() + s.slice(1));
+    else list.push(s);
+  return list;
+}
+/** "This does not apply to discounted tickets", said straight after. */
+const TAKES_BACK = /^(this|that|these|those|it|they)\b.{0,30}\b(appl(y|ies)|covers?|extends?|holds?|only|unless|except|excludes?|if)\b/i;
+/** Another sentence of the passage restricts the same thing. */
+function restricted(claim: string, others: string[]): boolean {
+  const terms = queryTerms(claim);
+  const names = tokens(claim).filter((t, i) => i > 0 && named(t)).map((t) => t.key);
+  return others.some((s) => {
+    if (!condition.test(s) && isNegated(s) === isNegated(claim)) return false;
+    const list = tokens(s);
+    const has = new Set(words(s));
+    const elsewhere = list.some((t, i) => i > 0 && named(t)) && !names.every((n) => list.some((t) => t.key === n));
+    return !elsewhere && terms.filter((t) => has.has(t)).length >= Math.max(2, 0.4 * terms.length);
+  });
+}
+
+export interface Match {
+  index: number;
+  relation: Relation | "blocked" | "expired";
+  /** The sentence that settles it, word for word. */
+  quote?: string;
+}
 
 // Conservative textual alignment. A model may request review but cannot supply a missing citation.
 export function verify(claim: string, rows: Passage[]) {
-  const target = normalize(claim);
-  const matches = rows.flatMap((row, index) => {
+  const matches: Match[] = rows.flatMap((row, index): Match[] => {
     if (!admissible(row)) return [];
     if (row.quote && !row.text.includes(row.quote)) return [];
-    const text = normalize(row.text);
-    const main = text.split(condition)[0].replace(/[.,; ]+$/, "");
-    let relation: string;
-    if (text === target) relation = "support";
-    else if (main === target && condition.test(text)) relation = "partial";
-    else if (neutral(text) === neutral(target) && isNegated(text) !== isNegated(target)) relation = "against";
-    else if (
-      skeleton(text) === skeleton(target) &&
-      !isNegated(target) &&
-      !/\b(at least|up to|over|under|about|more|less|from)\b/.test(target)
-    )
-      relation = "against";
-    else return [];
-    if (row.quote && normalize(row.quote) !== target && normalize(row.quote) !== text) return [];
-    if (row.inaccessible) relation = "blocked";
-    else if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) relation = "expired";
-    return [{ index, relation }];
+    const statements = statementsIn(row.quote ?? row.text);
+    const found = statements.flatMap((quote) => {
+      const relation = relate(claim, quote);
+      return relation ? [{ index, relation, quote }] : [];
+    });
+    if (!found.length) return [];
+    if (row.inaccessible) return [{ index, relation: "blocked" }];
+    if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) return [{ index, relation: "expired" }];
+    const best = (kind: Relation) => found.find((m) => m.relation === kind);
+    const support = best("support");
+    if (support) {
+      const all = statementsIn(row.text);
+      const next = all[all.indexOf(support.quote!) + 1];
+      if ((next && TAKES_BACK.test(next)) || restricted(claim, all.filter((s) => s !== support.quote))) support.relation = "partial";
+    }
+    return [support ?? best("partial"), best("against")].filter((m) => m !== undefined);
   });
   const has = (kind: string) => matches.some((m) => m.relation === kind);
   const verdict =
@@ -61,14 +193,17 @@ export function verify(claim: string, rows: Passage[]) {
       ? "CONFLICTING_EVIDENCE"
       : has("against")
         ? "CONTRADICTED"
-        : has("partial")
-          ? "PARTIALLY_SUPPORTED"
-          : has("support")
-            ? "SUPPORTED"
+        : has("support")
+          ? has("partial") ? "PARTIALLY_SUPPORTED" : "SUPPORTED"
+          : has("partial")
+            ? "PARTIALLY_SUPPORTED"
             : has("expired")
               ? "OUTDATED_EVIDENCE"
               : has("blocked")
                 ? "INACCESSIBLE_EVIDENCE"
                 : "INSUFFICIENT_EVIDENCE";
-  return { claim, verdict, matches };
+  if (verdict !== "INSUFFICIENT_EVIDENCE") return { claim, verdict, matches };
+  // Nothing readable settles it, and one source could not be read.
+  const unread = rows.flatMap((row, index): Match[] => (row.inaccessible && admissible(row) ? [{ index, relation: "blocked" }] : []));
+  return { claim, verdict: unread.length ? "INACCESSIBLE_EVIDENCE" : verdict, matches: unread };
 }

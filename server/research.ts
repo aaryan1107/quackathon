@@ -483,7 +483,7 @@ async function getDoc(ns: string, state: State, meter: Meter, url: string, optio
     return { ...doc, snapshotId };
   } catch (err) {
     const reason = meter.note(err);
-    if (!kept || ["access_restricted", "page_missing"].includes(reason)) throw err;
+    if (!kept || ["access_restricted", "paywall", "page_missing"].includes(reason)) throw err;
     state.counters.reused++;
     state.steps.push({ step: "reuse", url: redactUrl(url), ok: true, reason: `stale_after_${reason}` });
     return { ...kept.doc, via: "snapshot", stale: true };
@@ -821,6 +821,9 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
   !docs.some((d) => d) || failures.length > 0 || pending.length > 0 || leads.length > 0 || notes.length > 0 ||
   chains.some((c) => c.next) || docs.some((d) => d?.partial);
 
+/** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
+const CONDITIONS = 6;
+
 function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean): EvidenceMap {
   const { docs, budget, counters } = state;
   const id = (unit: Unit) => {
@@ -837,6 +840,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
   const queue = (unit?: Unit) => unit && !order.includes(unit) && order.push(unit);
   results.forEach((r) => queue(r.candidates[0]));
   results.forEach((r) => queue(r.qualifiers[0]));
+  results.forEach((r) => r.conditions.slice(0, CONDITIONS).forEach(queue));
   ranking.conflicts.forEach((c) => c.units.forEach(queue));
   results.forEach((r) => queue(r.candidates[0] ? r.candidates[1] : r.near[0]));
   results.forEach((r) => queue(r.candidates[0] ? r.near[0] : r.near[1]));
@@ -928,7 +932,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     const page = unit.slice.page ?? ((d.chainPage ?? 1) > 1 ? d.chainPage : undefined);
     const section = safe(unit.slice.path.at(-1), 80);
     const copies = ranking.copies.get(unit.key);
-    const qualifies = results.some((r) => r.qualifiers.includes(unit));
+    const qualifies = results.some((r) => r.qualifiers.includes(unit) || r.conditions.includes(unit));
     return {
       id,
       snapshot: `s${unit.doc + 1}`,
@@ -972,12 +976,18 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     if (hidden) omitted.hiddenInstructions = hidden;
     if (wanted.length > picks.length) omitted.budget = wanted.length - picks.length;
     if (failures.length > shownFailures) omitted.failures = failures.length - shownFailures;
+    // A question is not settled while its own section holds a condition nobody was shown.
+    const unquoted = results.flatMap((r, i): Gap[] => {
+      const count = r.conditions.filter((u) => !has(u)).length;
+      return count && r.candidates.some(has) ? [{ question: state.questions[i].id, reason: "conditions_unquoted", limit: count }] : [];
+    });
+    shown.push(...unquoted);
     const map: EvidenceMap = {
-      status,
+      status: status === "found" && unquoted.length ? "partial" : status,
       notice: NOTICE,
       questions: state.questions.map((q, i) => {
         const near = ids(results[i].near);
-        const qualifiers = ids(results[i].qualifiers);
+        const qualifiers = ids([...results[i].qualifiers, ...results[i].conditions]);
         return {
           ...q,
           candidates: ids(results[i].candidates),

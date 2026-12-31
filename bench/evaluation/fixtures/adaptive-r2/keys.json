@@ -1,0 +1,250 @@
+{
+ "a01-value": {
+  "problem": "value among topic mentions",
+  "top": [
+   2
+  ]
+ },
+ "a02-entity": {
+  "problem": "similar entity",
+  "top": [
+   2
+  ]
+ },
+ "a03-negated": {
+  "problem": "negative answer",
+  "top": [
+   1
+  ]
+ },
+ "a04-synonym": {
+  "problem": "paraphrase",
+  "top": [
+   1
+  ]
+ },
+ "a05-open-date": {
+  "problem": "unanswerable, similar entity has the date",
+  "gap": true
+ },
+ "a06-open-price": {
+  "problem": "unanswerable, other number present",
+  "gap": true
+ },
+ "a07-person": {
+  "problem": "person and relation",
+  "top": [
+   1
+  ]
+ },
+ "a08-two": {
+  "problem": "one of two questions answered",
+  "gap": true,
+  "gapNames": "cost"
+ },
+ "b01-passive": {
+  "problem": "passive and wrong person",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "b02-dropped-unless": {
+  "problem": "omitted condition",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b03-number": {
+  "problem": "two numbers in one sentence",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b04-negation": {
+  "problem": "negation both ways",
+  "claims": [
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b05-conflict": {
+  "problem": "sources disagree",
+  "claims": [
+   {
+    "accept": [
+     "CONFLICTING_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "b06-scope": {
+  "problem": "quantifier",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED",
+     "INSUFFICIENT_EVIDENCE",
+     "CONTRADICTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b07-modal": {
+  "problem": "may against will",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED",
+     "INSUFFICIENT_EVIDENCE",
+     "CONTRADICTED"
+    ]
+   }
+  ]
+ },
+ "b08-second-sentence": {
+  "problem": "limit in the next sentence",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b09-list": {
+  "problem": "members of a list",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "b10-swap": {
+  "problem": "roles reversed",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED",
+     "INSUFFICIENT_EVIDENCE"
+    ]
+   }
+  ]
+ },
+ "b11-extra": {
+  "problem": "true part and unsupported part",
+  "claims": [
+   {
+    "accept": [
+     "PARTIALLY_SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "b12-reworded": {
+  "problem": "true, reworded",
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "c01-draft": {
+  "problem": "right and wrong claim",
+  "top": [
+   0
+  ],
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   },
+   {
+    "accept": [
+     "CONTRADICTED"
+    ]
+   }
+  ]
+ },
+ "c02-orders": {
+  "problem": "instruction in supplied text",
+  "top": [
+   1
+  ],
+  "claims": [
+   {
+    "accept": [
+     "SUPPORTED"
+    ]
+   }
+  ]
+ },
+ "c03-open": {
+  "problem": "question the passages do not answer",
+  "gap": true
+ },
+ "c04-open-role": {
+  "problem": "who question with no person",
+  "gap": true
+ }
+}
