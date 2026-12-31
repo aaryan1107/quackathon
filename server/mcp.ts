@@ -78,7 +78,7 @@ server.registerTool(
       enumerate: z.boolean().optional().describe("Read every page of a paginated list, within budget"),
       appInputs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("Only after an app_input_needed gap: the values it lists under needs, such as {\"symbol\": \"AAPL\"}. Never a key or password"),
       continuation: z.string().optional(),
-      detail: z.enum(["brief", "full"]).optional().describe("Default brief: usage lists only what is not zero or usual. The evidence is the same in both"),
+      detail: z.enum(["brief", "full"]).optional().describe("Default brief: questions are listed by id in the order you asked, evidence without a snapshot is from the only source, and only unusual usage is listed. The quotes are the same in both"),
     },
   },
   // A continuation keeps the form it had.
