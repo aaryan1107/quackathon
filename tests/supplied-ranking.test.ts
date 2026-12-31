@@ -1,4 +1,4 @@
-import { rankSupplied } from "../server/supplied.js";
+import { rankSupplied, readSupplied } from "../server/supplied.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { adaptive } from "../server/adaptive.js";
@@ -42,4 +42,19 @@ test("similarity alone cannot transfer a date between two sites with a shared na
     {source:"b",text:"Cedar harbour is on the coast."},
   ], [[0.92,0.85]]);
   assert.deepEqual(r.candidates,[]);
+});
+
+test("a reader puts the passage that answers in other words first, and only when it is sure", async () => {
+  const rows = [
+    { text: "Travellers often ask about the kettle and how long it takes.", source: "https://a.example" },
+    { text: "The Tarn brings a litre to the boil in three minutes.", source: "https://b.example" },
+  ];
+  const ask = ["How long does the kettle take?"];
+  let tokens = 0;
+  const sure = async (_q: string, list: { text: string }[], _s: AbortSignal, count?: (n: number) => void) => (count?.(9), list.map((p) => (/litre/.test(p.text) ? 9 : -5)));
+  const read = await readSupplied(ask, rows, sure, AbortSignal.timeout(1000), (n) => (tokens += n));
+  assert.deepEqual(rankSupplied(ask, rows, undefined, read)[0].candidates, [1]);
+  assert.equal(tokens, 9);
+  const doubt = await readSupplied(ask, rows, async (_q, list) => list.map(() => 1), AbortSignal.timeout(1000));
+  assert.deepEqual(rankSupplied(ask, rows, undefined, doubt)[0].candidates, []);
 });

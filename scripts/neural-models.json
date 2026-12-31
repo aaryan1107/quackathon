@@ -22,5 +22,31 @@
       "revision": "96eafd01cee2d16cf81aaa2fb226b14f422a37b3",
       "sha256": "41291881e13c6235ed47149cec903bee9493e45d9d7325587a9fa2e266c526c0"
     }
+  },
+  "reader": {
+    "first": {
+      "model": "deepset/roberta-base-squad2",
+      "revision": "adc3b06f79f797d1c575d5479d6f5efe54a9e3b4",
+      "sha256": "ac5db66fdcfecb400345d09787b71009d60805ef9883451071669cf951b5e2c7",
+      "files": [
+        "config.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "vocab.json",
+        "merges.txt"
+      ]
+    },
+    "second": {
+      "model": "deepset/deberta-v3-base-squad2",
+      "revision": "eea39c60cc305c2e4a9504f5ff117294bebb42db",
+      "sha256": "aff8759009b728d7d35c1163cd3578b911a3e3e1fbd2522c2b4af398e523f92a"
+    }
+  },
+  "meaning": {
+    "verify": {
+      "model": "cross-encoder/nli-deberta-v3-base",
+      "revision": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7",
+      "sha256": "d8148c6d49e0a7925134294c56326c71fe0ab1dc390e37355e00c7efbb488afa"
+    }
   }
 }

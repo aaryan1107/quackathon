@@ -13,7 +13,7 @@ def install(spec):
     destination = Path(".cache/pairs") / spec["revision"]
     destination.mkdir(parents=True, exist_ok=True)
     weight = "pytorch_model.bin" if spec["model"].startswith("lytang/") else "model.safetensors"
-    for name in ("config.json", "tokenizer_config.json", "tokenizer.json", weight):
+    for name in (*spec.get("files", ("config.json", "tokenizer_config.json", "tokenizer.json")), weight):
         target = destination / name
         if target.exists():
             continue
