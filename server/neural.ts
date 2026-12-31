@@ -133,7 +133,7 @@ export interface ReadPassage {
   after: string;
 }
 /** For each passage, how strongly its own words answer the question. Below zero means "no answer here" is likelier. */
-export type Reader = (question: string, passages: ReadPassage[], signal: AbortSignal) => Promise<number[]>;
+export type Reader = (question: string, passages: ReadPassage[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<number[]>;
 
 const readerModels = Object.values(models.reader);
 export const readerHealth = () => ({
@@ -141,19 +141,20 @@ export const readerHealth = () => ({
   installed: existsSync(python) && readerModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`)),
 });
 const readers = runner("scripts/reader.py", 300000);
-const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])) });
+const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), tokens: z.number().int().positive() });
 let turn: Promise<unknown> = Promise.resolve();
 
 // Both must agree, so the weaker opinion counts. The first is the more doubtful of the two by about this much.
 const EVEN = 2;
-const twoReaders: Reader = async (question, passages, signal) => {
+const twoReaders: Reader = async (question, passages, signal, count) => {
   // Requests wait for each other, so a busy moment does not change an answer.
   const mine = turn.then(() => {
     signal.throwIfAborted();
     return readers([], { question, passages }, reading, 16384, signal);
   });
   turn = mine.catch(() => {});
-  const { scores } = await mine;
+  const { scores, tokens } = await mine;
+  count?.(tokens);
   if (scores.length !== passages.length) throw new Error("Reader score count mismatch");
   return scores.map(([first, second]) => Math.min(first + EVEN, second));
 };
