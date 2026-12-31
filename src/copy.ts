@@ -154,4 +154,17 @@ const LIVE: Example = {
   maxCalls: 1,
 };
 
-export const EXAMPLES = [LIVE, OFFLINE];
+const LONG: Example = {
+  label: "One long article, 1 live call",
+  query: "Eiffel Tower",
+  questions: [
+    "When was the Eiffel Tower completed?",
+    "How many people have visited the tower?",
+    "How much does it cost to rent the tower for a wedding?",
+  ],
+  urls: ["https://en.wikipedia.org/wiki/Eiffel_Tower"],
+  pastes: [],
+  maxCalls: 1,
+};
+
+export const EXAMPLES = [LONG, LIVE, OFFLINE];

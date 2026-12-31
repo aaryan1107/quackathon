@@ -16,7 +16,9 @@ cp -n .env.example .env
 npm run dev
 ```
 
-Open http://localhost:5173 and choose **Two pasted sources, offline**. It needs no key. Live search needs `PRODUCK_API_KEY` in `.env` and may use credits.
+Open http://localhost:5173 and choose **Two pasted sources, offline**. It needs no key. Live search needs `PRODUCK_API_KEY` in `.env` and may use credits. The lookups under Integrated and Intelligence are free, but off until you set `QUACK_PUBLIC_LOOKUP=1` in `.env`.
+
+Short pages save little: the pasted example is shorter than its result. The long article example shows the saving.
 
 ## Use it from an agent
 

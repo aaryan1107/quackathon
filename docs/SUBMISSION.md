@@ -15,7 +15,7 @@ Agents paste whole pages into their context. In 40 of our own past sessions (our
 3. **Open questions stay open.** Each gap says why, and whether the page was read to the end.
 4. **It keeps working.** If a provider runs out, it uses another route. Saved pages are reused inside a project.
 5. **It checks the answer (experimental).** `check_answer` flags details no page gives and shows limits the draft skipped.
-6. **It checks claims against your own passages.** Verify gives a verdict for each claim and quotes the exact sentence behind it. Search says which questions your passages do not clearly answer. Intelligence reuses sourced facts without a second lookup.
+6. **It checks claims against your own passages.** Verify gives a verdict for each claim and quotes the exact sentence behind it. Facts from public records such as DBpedia are data fields, so they are labelled as not quotes. Search says which questions your passages do not clearly answer. Intelligence reuses sourced facts without a second lookup.
 
 It works over MCP, HTTP and a local workbench.
 
@@ -30,18 +30,19 @@ Nine failure tests pass. They use stubbed providers and pages, with calls counte
 - Not first or only. Gap tracking, exact quotes, compression and provider fallback all exist elsewhere.
 - Not more accurate than reading the whole page.
 - Not cheaper on short pages.
+- Not 73% on every page. That is the average for 14 articles of about 5,500 tokens with eight questions each. The size was measured again on 31 December and is unchanged. The answers were not.
 - The answer check is not reliable alone. On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions, mostly as lines to reread. It raised 0, 1, 1 and 0 false alarms on 5 good answers.
 
 ## Demo, 165 seconds
 
 | Time | Show | Say |
 | --- | --- | --- |
-| 0–20 | A long article going into an agent, with its token count | "This page costs 5,500 tokens before the agent has answered anything." |
+| 0–20 | The workbench, "One long article, 1 live call". Point at the two token counts | "This article is about 25,000 tokens. The agent gets about 1,300, and one question the page cannot answer stays open." Read the numbers on screen, because the article changes. |
 | 20–60 | A live question in Claude Code through QuackLens, then the trace | "One request. It searches the web through Produck, reads the page and returns the sentences." |
 | 60–85 | The workbench, "Two pasted sources, offline", the monthly limit question | "The page mentions exports but gives no monthly limit. It says so." |
 | 85–115 | Type "The Team plan includes CSV export, up to 40 files per month." and select Check answer | "No page says 40 files. And we forgot that exports are off during the trial." |
-| 115–140 | Choose "One long GitHub page, 1 live call" first, then turn on "Simulate a Produck outage" under More settings, because choosing an example turns it off. Run it twice | "Produck is switched off here, as a labelled simulation. It reads the page directly, and the second time it needs no call at all." |
-| 140–165 | The results table | "Nearly the same answers as the whole page, with 73% fewer source tokens." |
+| 115–140 | Choose "One long GitHub page, 1 live call" first, then turn on "Simulate a Produck outage" under More settings, because choosing an example turns it off. Run it twice. The second result opens at the top, where it says "No outside calls" | "Produck is switched off here, as a labelled simulation. It reads the page directly, and the second time it needs no call at all." |
+| 140–165 | The results table | "On 14 whole articles, with eight questions each: nearly the same answers as the whole page, with 73% fewer source tokens." Say this only over the table. The GitHub page saves about 57%, and the pasted example saves nothing. |
 
 Record the live part early. It needs a Produck key and may use credits.
 
