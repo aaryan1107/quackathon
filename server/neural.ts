@@ -99,6 +99,31 @@ export async function scorePairs(task: Task, query: string, texts: string[], sig
   }
 }
 
+// ------------------------------------------------------------------------------------------- meaning
+
+/** How likely each sentence is to state the claim, and to say otherwise. */
+export type MeaningModel = (claim: string, sentences: string[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<{ support: number; against: number }[]>;
+const { model: meaningName, revision: meaningRevision } = models.meaning.verify;
+const chance = z.array(z.number().min(0).max(1));
+const meanings = runner("scripts/neural.py", 60000);
+let next: Promise<unknown> = Promise.resolve();
+const meaningModel: MeaningModel = async (query, texts, signal, count) => {
+  const mine = next.then(() => {
+    signal.throwIfAborted();
+    return meanings(["meaning", "verify"], { query, texts }, z.object({ scores: chance.length(texts.length), against: chance.length(texts.length), tokens: z.number().int().positive() }), 8192, signal);
+  });
+  next = mine.catch(() => {});
+  const { scores, against, tokens } = await mine;
+  count?.(tokens);
+  return scores.map((support, i) => ({ support, against: against[i] }));
+};
+let customMeaning: MeaningModel | null = null;
+export const setMeaning = (m: MeaningModel | null) => void (customMeaning = m);
+/** Experimental, so it has to be switched on with QUACK_MEANING=on. */
+export const meaning = (): MeaningModel | null =>
+  customMeaning ?? (process.env.QUACK_MEANING === "on" && existsSync(python) && existsSync(`.cache/pairs/${meaningRevision}/model.safetensors`) ? meaningModel : null);
+export { meaningName };
+
 // ------------------------------------------------------------------------------------------- readers
 
 export interface ReadPassage {
@@ -116,7 +141,7 @@ export const readerHealth = () => ({
   installed: existsSync(python) && readerModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`)),
 });
 const readers = runner("scripts/reader.py", 300000);
-const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), answers: z.array(z.string()), tokens: z.number().int().positive() });
+const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])) });
 let turn: Promise<unknown> = Promise.resolve();
 
 // Both must agree, so the weaker opinion counts. The first is the more doubtful of the two by about this much.

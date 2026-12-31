@@ -3,12 +3,12 @@ import { z } from "zod";
 import { cacheMode } from "./cache.js";
 import { operational, corpusStatus } from "./corpus.js";
 import { knowledge, knowledgeProvider } from "./knowledge.js";
-import { pairHealth, scorePairs } from "./neural.js";
+import { meaning as meaningModel, meaningName, pairHealth, scorePairs } from "./neural.js";
 import { dense, fallback, likeness, linear, modelHealth, propose } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { refuseQuestion } from "./guard.js";
-import { admissible, passage, verify, type Passage } from "./verdict.js";
+import { admissible, passage, readMeaning, verify, type Passage } from "./verdict.js";
 import { produckKey } from "./produck.js";
 import { research } from "./research.js";
 import { questionsIn, rankSupplied } from "./supplied.js";
@@ -236,6 +236,16 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       level = 4;
     }
   }
+  // Other wording, read by a local model and held to fixed checks. The verdict stays as it is.
+  const wording = neural && ranked.length ? meaningModel() : null;
+  if (wording)
+    for (const v of verdicts) {
+      if (v.verdict !== "INSUFFICIENT_EVIDENCE") continue;
+      const reading = await optional("meaning", () => readMeaning(v.claim, ranked, wording, signal, (n) => meter(meaningName, n)));
+      if (!reading) break;
+      v.reading = reading;
+      level = 4;
+    }
   if (signal.aborted) gaps.push("Execution deadline reached.");
   if (!rows.length && !gaps.length) gaps.push("No evidence supplied or acquired.");
   for (const v of verdicts) if (v.verdict !== "SUPPORTED") gaps.push(v.claim + " — " + v.verdict);

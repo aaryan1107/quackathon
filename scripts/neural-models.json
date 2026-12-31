@@ -41,5 +41,12 @@
       "revision": "eea39c60cc305c2e4a9504f5ff117294bebb42db",
       "sha256": "aff8759009b728d7d35c1163cd3578b911a3e3e1fbd2522c2b4af398e523f92a"
     }
+  },
+  "meaning": {
+    "verify": {
+      "model": "cross-encoder/nli-deberta-v3-base",
+      "revision": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7",
+      "sha256": "d8148c6d49e0a7925134294c56326c71fe0ab1dc390e37355e00c7efbb488afa"
+    }
   }
 }
