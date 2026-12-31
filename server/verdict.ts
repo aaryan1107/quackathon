@@ -208,9 +208,11 @@ export function verify(claim: string, rows: Passage[]): Verified {
       const quote = statementsIn(row.quote ?? row.text).find((s) => disputes(claim, s, all[index].filter((x) => x !== s)));
       if (quote) matches.push({ index, relation: "against", quote });
     });
-  // "To qualify, the unit must be ..." may stand in another passage.
-  const terms = queryTerms(claim);
-  const rule = rows.flatMap((row) => (admissible(row) && !row.inaccessible ? statementsIn(row.text) : [])).find((s) => QUALIFIES.test(s) && terms.filter((t) => words(s).includes(t)).length >= Math.max(3, 0.4 * terms.length));
+  // "To qualify, the unit must be ..." may stand in another passage. It has to be about the same benefit, not only the same name.
+  const fresh = (row: Passage) => !row.expiresAt || Date.parse(row.expiresAt) > Date.now();
+  const names = new Set(tokens(claim).filter(named).map((t) => t.key));
+  const benefit = queryTerms(claim).filter((t) => !names.has(t));
+  const rule = all.flatMap((list, index) => (fresh(rows[index]) ? list : [])).find((s) => QUALIFIES.test(s) && benefit.filter((t) => words(s).includes(t)).length >= Math.max(2, 0.4 * benefit.length));
   if (rule) for (const m of matches) if (m.relation === "support" && m.quote !== rule) m.relation = "partial";
   const has = (kind: string) => matches.some((m) => m.relation === kind);
   const verdict =
@@ -233,7 +235,6 @@ export function verify(claim: string, rows: Passage[]): Verified {
   if (unread.length) return { claim, verdict: "INACCESSIBLE_EVIDENCE", matches: unread };
   // The words do not settle it, but a reader may. These are the closest sentences, not support.
   // The best of each passage comes first, so that two sources that disagree are both seen.
-  const fresh = (row: Passage) => !row.expiresAt || Date.parse(row.expiresAt) > Date.now();
   const ranked = all.map((list, index) => (fresh(rows[index]) ? list : []).map((quote) => ({ index, quote, score: closeness(claim, quote) })).filter((x) => x.score >= 0.3).sort((a, b) => b.score - a.score));
   const nearest = [...ranked.flatMap((l) => l.slice(0, 1)).sort((a, b) => b.score - a.score), ...ranked.flatMap((l) => l.slice(1)).sort((a, b) => b.score - a.score)]
     .slice(0, 2)
