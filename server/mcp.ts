@@ -7,6 +7,12 @@ import { z } from "zod";
 const ORIGIN = process.env.QUACK_API_ORIGIN || "http://127.0.0.1:3001";
 const project = process.env.QUACK_PROJECT || "default";
 
+/** What an agent acts on. The plan and the rest of the trace stay in the HTTP reply, for the workbench and the tests. */
+function forAgent({ evidence, questions, verdicts, reviews, context, gaps, trace }: Record<string, any>) {
+  const { calls, reused, failures } = trace ?? {};
+  const kept = { evidence, questions, verdicts, reviews, context, gaps, failures };
+  return { ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v?.length)), calls, ...(reused ? { reused } : {}) };
+}
 async function post(path: string, body: unknown) {
   const reply = (data: unknown, isError = false) => ({ content: [{ type: "text" as const, text: typeof data === "string" ? data : JSON.stringify(data) }], isError });
   try {
@@ -16,6 +22,7 @@ async function post(path: string, body: unknown) {
       body: JSON.stringify(body),
     });
     const data = await res.json();
+    if (path.startsWith("/api/adaptive/") && res.ok) return reply(forAgent(data));
     return reply(path === "/api/research/graph" && res.ok ? data.text : data, !res.ok);
   } catch {
     return reply({ error: `QuackLens is not running at ${ORIGIN}. Start it with npm run dev:server.` }, true);
