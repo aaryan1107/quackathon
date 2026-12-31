@@ -20,6 +20,8 @@ function command(program: string, args: string[], input?: Buffer, until = deadli
     stdio: ["pipe", "pipe", "pipe"],
   });
 }
+/** Tables and chart values worked out from where words stand can be wrong, so they are only tried when asked for. */
+const REBUILD = process.argv.includes("--tables");
 type Line = { text: string; box: number[] };
 type Page = { page: number; method: string; lines: Line[]; text?: string; chartSkippedForTime?: true };
 type Scan = { words: Line[]; lines: Array<Line & { paragraph: string }> };
@@ -46,7 +48,7 @@ function ocr(image: Buffer, mode: string[] = [], until = deadline): Scan {
 function readImage(image: Buffer) {
   const scan = ocr(image);
   // An empty cell in a picture may be text that was missed, so it is not shown as empty.
-  return { ...scan, text: pageText(scan.lines, scan.words, "(nothing read)") };
+  return { ...scan, text: pageText(scan.lines, REBUILD ? scan.words : [], "(nothing read)") };
 }
 /**
  * Adds the values printed on a chart to what was read. True when there was no time left to try.
@@ -55,7 +57,7 @@ function readImage(image: Buffer) {
  */
 function addChart(found: ReturnType<typeof readImage>, image: Buffer): boolean {
   const { words } = found;
-  if (tables(words).length || words.length > 150 || !words.some((w) => /\d/.test(w.text))) return false;
+  if (!REBUILD || tables(words).length || words.length > 150 || !words.some((w) => /\d/.test(w.text))) return false;
   const start = Date.now();
   // Stops early enough that the rest of the run can still finish.
   const until = Math.min(start + chartTime, deadline - 5000);
@@ -255,7 +257,7 @@ function emit(query: string, inputs: object[], report: object) {
   console.log(body);
 }
 async function convert() {
-  const [file, url, query, flag, ...options] = process.argv.slice(2);
+  const [file, url, query, flag, ...options] = process.argv.slice(2).filter((option) => option !== "--tables");
   const describe = options.at(-1) === "--describe";
   if (describe) options.pop();
   if (options.length > 1 || (flag !== "--frames" && (describe || options.length))) throw Error("usage");
@@ -319,7 +321,7 @@ async function convert() {
           if (text.trim()) lines.push({ text, box: box(line) });
         });
       const words = $(page).find("word").toArray().map((w) => ({ text: $(w).text(), box: box(w) }));
-      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines, text: pageText(lines, words, "", i > 0) });
+      pages.push({ page: i + 1, method: lines.length ? "native" : "unread", lines, text: pageText(lines, REBUILD ? words : [], "", i > 0) });
     });
     if (flag === "--ocr") {
       for (const p of pages.filter((p) => !p.lines.length).slice(0, 5)) {
@@ -340,11 +342,13 @@ async function convert() {
   } else if (image) {
     const read = readImage(bytes);
     const chartSkippedForTime = addChart(read, bytes) || undefined;
-    pages.push({ page: 1, method: "ocr", lines: read.words, chartSkippedForTime });
+    pages.push({ page: 1, method: "ocr", lines: read.words, text: read.text, chartSkippedForTime });
     content = read.text;
   } else content = new TextDecoder("utf8", { fatal: true }).decode(bytes);
   if (!content.replaceAll("\u2060", "").trim() || content.length > 4_000_000) throw Error("empty_or_oversized");
-  const truncated = pages.some((p) => p.method !== "native");
+  const rebuilt = pages.some((p) => p.text?.includes("| --- |"));
+  // A rebuilt table has to be checked against the page, so its source counts as partly read.
+  const truncated = rebuilt || pages.some((p) => p.method !== "native");
   emit(
     query,
     [
@@ -354,10 +358,10 @@ async function convert() {
         title: basename(file).slice(0, 300),
         content,
         truncated,
-        tool: pages.some((p) => p.method === "ocr") ? "local OCR" : "local extract",
+        tool: pages.some((p) => p.method === "ocr") ? "local OCR" : rebuilt ? "local tables" : "local extract",
       },
     ],
-    { status: truncated ? "partial" : "extracted", sha256: digest(bytes), pages: pages.map(({ text, ...p }) => p) },
+    { status: truncated ? "partial" : "extracted", tablesRebuiltByPosition: rebuilt, sha256: digest(bytes), pages: pages.map(({ text, ...p }) => p) },
   );
 }
 convert().catch((error) => {

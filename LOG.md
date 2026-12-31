@@ -13,7 +13,9 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
-| 1 Jan | Charts and tables: values from charts on web pages, and tables from PDFs, pictures and video frames, by position. Compared with Sieve (Team Chappal), which has no licence, so none of its code was used. Two reviews by Aaryan and Codex and four by Gemini Neon found ways to a false value: hidden numbers, axis scales, legends and pies. All are fixed and tested | `server/layout.ts`, `server/charts.ts`, `docs/EXTRACTION.md` |
+| 1 Jan | Charts on web pages: printed values are matched to their names. Tables and charts in PDFs, pictures and video only with `--tables`, and marked partial, because reviews kept finding ordinary layouts where position alone misleads. Compared with Sieve (Team Chappal), which has no licence, so none of its code was used | `server/charts.ts`, `server/layout.ts`, `docs/EXTRACTION.md` |
+| 1 Jan | Answers measured again on the current engine: 96 of 112 against 99 for the whole article, 73% fewer source tokens | `bench/real/README.md` |
+| 1 Jan | A final test set is locked and not scored: 200 questions and 150 claims from 29 new pages, written by Gemini Neon and checked by Grok 4.7. Kept outside the repository | shared Notion log |
 | 31 Dec | PRs 40 and 41 by Aaryan: better evidence selection, sampled video frames for text reading, and no second payment for a question that stayed open | `docs/FINAL_VISION_AUDIT.md` |
 | 31 Dec | The new engine checked at 5612d12: 334 tests pass, 3 skipped. 0 of 300 wrong claims passed on ten Verify sets, some of them seen before. The 14 articles still take 73% fewer source tokens (5,504 to 1,464). The model answers (97 of 112) were not run again on this engine | `bench/real/README.md` |
 | 31 Dec | The redesigned website copied to `main`. GitHub Pages still serves the branch `quacklens-paper-site` | `site-paper/` |

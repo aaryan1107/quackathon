@@ -251,13 +251,13 @@ function named([head, ...body]: string[][]): boolean {
     if (!c) return true;
     const below = body.map((r) => r[c]).filter(Boolean);
     // A value names no column, unless it is a year over something else than years. An address never does.
-    if (YEAR.test(name)) return !below.every((v) => YEAR.test(v));
+    if (YEAR.test(name)) return !below.some((v) => YEAR.test(v));
     if (isNumber(name) || (/\d/.test(name) && isValue(name))) return false;
     if (/@[\w-]+\.\w|:\/\//.test(name)) return false;
     // A value that comes round again is data. Only a plan called Free, in a line of prices, repeats as a name.
     const again = body.filter((r) => r[c].toLowerCase() === name.toLowerCase());
     if (again.length && !(/^free$/i.test(name) && again.every((r) => r.some((v) => /[$€£¥₹]\s?\d/.test(v))))) return false;
-    if (MARK.test(name) && below.some((v) => MARK.test(v))) return false;
+    if (MARK.test(name) && (!/^(yes|no)$/i.test(name) || below.some((v) => MARK.test(v)))) return false;
     // "5 GB" above "50 GB" and "500 GB" is another amount.
     return !(/\d/.test(name) && below.every((v) => shape(v) === shape(name)));
   });
@@ -270,7 +270,7 @@ const isValue = (text: string) => isNumber(text) || MARK.test(text) || /^\D{0,2}
 const kind = (text: string) => (/[$€£¥₹]/.test(text) ? "$" : text.includes("%") ? "%" : /^[≤≥<>]/.test(text) ? "<" : /\p{L}/u.test(text) ? "unit" : "");
 /** The first line of values may be the second line of the heading: "(USD)" or "≤ 50 kg" over "$15" and "$30". */
 function isSubheading([first, ...rest]: string[][]): boolean {
-  const note = /^(\(.*\)|[≤≥<>].*|(per|in|each)\b.*)$/i;
+  const note = /^(\(.*\)|[≤≥<>].*|(per|in|each)\b.*|[$€£]?0{3}s?|FY\s?\d+|[QHPV]\d+)$/i;
   return first.some((v, c) => {
     const below = rest.map((r) => r[c]).filter(Boolean);
     if (!v || !below.length) return false;

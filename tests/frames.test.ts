@@ -80,7 +80,7 @@ function convert(t: TestContext, cells: Cell[], chart = "exit 0") {
     `#!/bin/sh\ncat >/dev/null\ncase "$*" in *--psm*) echo chart >>"${log}"; ${chart};; esac\necho plain >>"${log}"\ncat "${join(dir, "words.tsv")}"\n`,
   );
   chmodSync(join(dir, "tesseract"), 0o755);
-  const r = spawnSync(process.execPath, ["--import", "tsx", "scripts/extract.ts", file, url, "What is the price?", "--frames"], {
+  const r = spawnSync(process.execPath, ["--import", "tsx", "scripts/extract.ts", file, url, "What is the price?", "--frames", "--tables"], {
     encoding: "utf8",
     env: { ...process.env, PATH: dir + delimiter + process.env.PATH },
   });
@@ -131,4 +131,26 @@ test("the last row of a table read from a picture can be quoted, and the end of 
     research({ project: `last-row-${tool.replace(" ", "-")}`, query: "Plans", questions: ["How many seats does the Enterprise plan have?"], inputs: [{ kind: "text", url: "https://a.example/plans", title: "Plans", content, truncated: true, tool }], budget: { maxCalls: 0 } });
   assert.match(JSON.stringify((await ask("local OCR")).evidence), /Enterprise \\| 500|Enterprise \| 500/);
   assert.doesNotMatch(JSON.stringify((await ask("web copy")).evidence), /Enterprise/);
+});
+
+test("tables and chart values are rebuilt only when asked for, and then the source counts as partly read", (t) => {
+  if (spawnSync("tesseract", ["--version"]).error || spawnSync("ffmpeg", ["-version"]).error) return t.skip("OCR unavailable");
+  const dir = folder(t);
+  const words = [["Plan", "Seats", "Price"], ["Free", "3", "$0"], ["Team", "25", "$12"], ["Partner", "150", "$45"]].flatMap((row, y) => row.map((text, x): Cell => [text, 20 + x * 200, 20 + y * 60]));
+  writeFileSync(join(dir, "words.tsv"), tsv(words));
+  writeFileSync(join(dir, "tesseract"), `#!/bin/sh\ncat >/dev/null\ncat "${join(dir, "words.tsv")}"\n`);
+  chmodSync(join(dir, "tesseract"), 0o755);
+  writeFileSync(join(dir, "a.png"), "not used by the stand-in");
+  const run = (...flags: string[]) => {
+    const r = spawnSync(process.execPath, ["--import", "tsx", "scripts/extract.ts", join(dir, "a.png"), "https://example.org/a", "How many seats?", "--ocr", ...flags], { encoding: "utf8", env: { ...process.env, PATH: dir + delimiter + process.env.PATH } });
+    assert.equal(r.status, 0, r.stderr);
+    return { input: JSON.parse(r.stdout).inputs[0], report: JSON.parse(r.stderr) };
+  };
+  const plain = run();
+  assert.doesNotMatch(plain.input.content, /\|/);
+  for (const word of ["Partner", "150", "$45"]) assert.ok(plain.input.content.includes(word));
+  const rebuilt = run("--tables");
+  assert.match(rebuilt.input.content, /\| Partner \| 150 \| \$45 \|/);
+  assert.equal(rebuilt.input.truncated, true);
+  assert.equal(rebuilt.report.tablesRebuiltByPosition, true);
 });

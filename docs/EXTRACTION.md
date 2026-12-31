@@ -18,15 +18,17 @@ Use the actual source URL and an authorized local file. The URL is citation meta
 
 ## Charts and tables
 
-`server/layout.ts` works out rows, columns and chart values from where text sits. `server/charts.ts` uses it for charts on web pages, and the converter uses it for PDFs, pictures and video frames. No model is involved.
+`server/layout.ts` works out rows, columns and chart values from where text sits. `server/charts.ts` uses it for charts on web pages, always. The converter uses it for PDFs, pictures and video frames **only with `--tables`**. No model is involved.
+
+Without `--tables`, a PDF, picture or video frame gives plain text. Position alone cannot always show which line is the heading, or whether two tables stand side by side, so a rebuilt table can be wrong. With `--tables` the source is marked partial and the private report says `tablesRebuiltByPosition`. Check such a value against the page before you rely on it.
 
 | Source | What is read |
 | --- | --- |
 | Chart drawn on the page (SVG), inside or outside a figure | The points a chart library describes for screen readers, as written. Otherwise each printed value goes to the one label it lines up with, under the heading "Value, matched by position". |
 | Canvas chart | Only the page's own short description. The drawing cannot be read, and fallback content is never on screen, so it is ignored. |
 | Table in HTML | Merged cells are filled in under every header they cover. |
-| Table in a PDF, picture or video frame | Rebuilt only when it is regular: a heading and at least three evenly spaced rows, at least three evenly spaced columns, nothing beside it, every cell in one column, a name of its own for every column, and at least one column of plain values. If a cell wraps onto a second line, a heading spans several columns or two lines, or a line beside the table does not fit, the text is left as it was: a row without "before 1 May" would say the opposite of the page. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
-| Bar chart in a picture | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
+| Table in a PDF, picture or video frame, with `--tables` | Rebuilt only when it is regular: a heading and at least three evenly spaced rows, at least three evenly spaced columns, nothing beside it, every cell in one column, a name of its own for every column, and at least one column of plain values. If a cell wraps onto a second line, a heading spans several columns or two lines, or a line beside the table does not fit, the text is left as it was: a row without "before 1 May" would say the opposite of the page. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
+| Bar chart in a picture, with `--tables` | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
 
 A chart is left as plain labels whenever position does not settle which value belongs to which name:
 
@@ -40,6 +42,8 @@ Heights, slices, lines and colours are never measured. Text that a reader cannot
 A question about a chart counts as answered only when the value came from the chart itself. A table beside an unread chart may be about something else, so the question stays open.
 
 In a video, the text and tables of every frame are read first. All chart readings share 15 seconds, and the private report marks a frame with `chartSkippedForTime` when that ran out.
+
+Known gaps with `--tables`: two tables side by side with even gaps can be read as one, columns closer together than a line is high can be joined, and a condition printed above a single column stays outside the table. A last review still found these.
 
 Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is text hidden by a clip path, by the colour behind it or by a place outside the drawing.
 

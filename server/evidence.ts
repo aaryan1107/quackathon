@@ -378,9 +378,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     });
   }
   // The last thing on a cut-off copy may itself be cut: "12,0" is not a number the page states.
-  // Text read from a picture is partial because words may be missed, not because it stops early.
+  // Text read from a picture, and a rebuilt table, are partial because they may be misread, not because they stop early.
   const end = units.at(-1);
-  if (doc.partial && !/^local (frame )?OCR$/.test(doc.tool ?? "") && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
+  if (doc.partial && !/^local ((frame )?OCR|tables)$/.test(doc.tool ?? "") && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
     units.pop();
     for (const u of units) if (u.slice === end.slice && u.after?.endsWith(end.text)) delete u.after;
   }
