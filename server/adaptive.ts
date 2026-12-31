@@ -1,0 +1,260 @@
+import { appendFile, mkdir } from "node:fs/promises";
+import { z } from "zod";
+import { cacheMode } from "./cache.js";
+import { operational, corpusStatus } from "./corpus.js";
+import { knowledge, knowledgeProvider } from "./knowledge.js";
+import { pairHealth, scorePairs } from "./neural.js";
+import { dense, fallback, fuse, linear, modelHealth, order, propose } from "./planning.js";
+import { countTokens, hash } from "./slices.js";
+import { givesOrders } from "./evidence.js";
+import { admissible, passage, verify, type Passage } from "./verdict.js";
+import { research } from "./research.js";
+
+const input = z.strictObject({
+  query: z.string().trim().min(1).max(512),
+  claims: z.array(z.string().trim().min(1).max(512)).max(8).default([]),
+  evidence: z.array(passage).max(8).default([]),
+  maxCalls: z.int().min(0).max(2).default(0),
+  neural: z.boolean().default(false),
+});
+export const modes = ["search", "verify", "intelligence", "integrated"] as const;
+type Mode = (typeof modes)[number];
+export async function readiness() {
+  return {
+    corpus: await corpusStatus(),
+    models: { ...(await modelHealth()), ...pairHealth() },
+    publicLookup: process.env.QUACK_PUBLIC_LOOKUP === "1" && cacheMode() !== "replay",
+    produckConfigured: !!process.env.PRODUCK_API_KEY,
+    freeWebFallback: process.env.QUACK_WEB_FALLBACK === "1",
+  };
+}
+
+let active = false;
+export async function adaptive(mode: Mode, body: unknown) {
+  const parsed = input.safeParse(body);
+  if (!parsed.success) throw Object.assign(Error("Check query, evidence and call limits"), { status: 400 });
+  if (active) throw Object.assign(Error("Local worker busy. Retry shortly."), { status: 429 });
+  active = true;
+  try {
+    return await execute(mode, parsed.data);
+  } finally {
+    active = false;
+  }
+}
+
+async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }: z.infer<typeof input>) {
+  const start = Date.now(),
+    signal = AbortSignal.timeout(45000);
+  const models: { model: string; tokens: number | null }[] = [];
+  const meter = (model: string, tokens: number) =>
+    models.push({ model, tokens: Number.isSafeInteger(tokens) ? tokens : null });
+  const failures: string[] = [],
+    gaps: string[] = [];
+  const budget =
+    evidence.length > 0 || mode === "verify" || cacheMode() === "replay" || process.env.QUACK_PUBLIC_LOOKUP !== "1"
+      ? 0
+      : maxCalls;
+  const rows: Passage[] = evidence.filter(admissible);
+  if (rows.length !== evidence.length) gaps.push("Excluded unsafe or invalid evidence.");
+  const check = mode === "verify" || mode === "integrated";
+  const atoms = check
+    ? (claims.length ? claims : mode === "verify" ? [query] : [])
+        .flatMap((s) => s.split(/(?<=[.!?])\s+(?=[A-Z])|;\s+/))
+        .filter(Boolean)
+    : [];
+  if (atoms.length > 16) throw Object.assign(Error("Limit the request to 16 statements"), { status: 400 });
+  const needs = !evidence.length && !givesOrders(query) && mode !== "verify";
+  const questions = needs ? [...new Set(query.split(/(?<=\?)\s+/))] : [];
+  if (questions.length > 2) throw Object.assign(Error("Submit at most two lookup questions"), { status: 400 });
+  const probes = await Promise.all(questions.map((q) => knowledge(q, 0, signal)));
+  const recalled = probes.some((p) => p.reused);
+  const complete = needs && probes.every((p) => p.reused);
+  const lookups: { questionHash: string; provider?: string; calls: number; reused: boolean }[] = [];
+  let route = recalled ? "graph" : rows.length ? "supplied" : "gap";
+  let calls = 0,
+    level = 0;
+  let plan = fallback(query, complete || !needs ? 0 : budget);
+  const provider = knowledgeProvider(questions.find((_, i) => !probes[i].reused) ?? questions[0] ?? query);
+  let context = (
+    await operational(query + " " + (provider ?? "") + " " + (check ? "evidence verification" : "entity retrieval"))
+  ).filter((c) => !givesOrders(c.text));
+  let planner = "rules";
+  const optional = async <T>(stage: string, fn: () => Promise<T>) => {
+    try {
+      signal.throwIfAborted();
+      return await fn();
+    } catch {
+      failures.push(stage + " unavailable or invalid");
+    }
+  };
+  if (neural && needs && !complete) {
+    if (context.length > 1) {
+      const list = await optional("context embedding", () =>
+        dense(
+          query,
+          context.map((c) => c.text),
+          signal,
+          meter,
+        ),
+      );
+      if (list) {
+        context = list.map((i) => context[i]);
+        level = 1;
+      }
+    }
+    if (budget && context.length && (provider || process.env.QUACK_WEB_FALLBACK === "1")) {
+      const advice = await optional("planner", () =>
+        propose(
+          query,
+          context.map((c) => c.text),
+          signal,
+          meter,
+        ),
+      );
+      if (advice) {
+        plan = advice;
+        planner = "local";
+        level = 2;
+      }
+    }
+  }
+  // Only the caller's own query can leave this process. Model-generated URLs and parameters are never sent.
+  // Advice may reorder the explicit subquestions, never add a new destination.
+  const priority = (q: string) => (plan.questions.includes(q) ? plan.questions.indexOf(q) : Infinity);
+  const sequence = questions.map((q, i) => ({ q, prior: probes[i] })).sort((a, b) => priority(a.q) - priority(b.q));
+  for (const { q, prior } of sequence) {
+    const result =
+      prior.reused || calls >= budget || signal.aborted ? prior : await knowledge(q, budget - calls, signal);
+    calls += result.calls;
+    lookups.push({ questionHash: hash(q), provider: knowledgeProvider(q), calls: result.calls, reused: result.reused });
+    if (calls) {
+      route = "public";
+      level = Math.max(level, 2);
+    }
+    for (const r of result.evidence) if (!rows.some((x) => x.source === r.source && x.text === r.text)) rows.push(r);
+    if (
+      questions.length === 1 &&
+      !result.evidence.length &&
+      mode !== "intelligence" &&
+      process.env.QUACK_WEB_FALLBACK === "1" &&
+      budget > calls &&
+      !signal.aborted &&
+      Date.now() - start < 42000 &&
+      !calls
+    ) {
+      route = "research";
+      level = Math.max(level, 2);
+      const map = await optional("research", () =>
+        research({
+          query,
+          project: "adaptive-local",
+          scope: "web",
+          budget: { maxCalls: budget, maxCredits: 0, localModel: false, deadlineMs: 44000 - (Date.now() - start) },
+        }),
+      );
+      if (map) {
+        calls += map.usage.outboundAttempts;
+        for (const item of map.evidence) {
+          const src = map.sources.find((s) => s.id === item.snapshot);
+          if (src && !src.stale && !item.truncated)
+            rows.push({ text: [item.before, item.quote, item.after].filter(Boolean).join(" "), source: src.url });
+        }
+        gaps.push(...map.gaps.map((g) => JSON.stringify(g)));
+      } else gaps.push("Web route unavailable.");
+    } else gaps.push(...result.gaps.map((g) => (questions.length > 1 ? q + " — " + g : g)));
+  }
+  for (let i = rows.length - 1; i >= 0; i--) if (!admissible(rows[i])) rows.splice(i, 1);
+  const texts = rows.map((r) => r.text);
+  let indices = linear(query, texts);
+  if (neural && !complete && rows.length > 1 && mode !== "verify") {
+    const semantic = await optional("embedding", () => dense(query, texts, signal, meter));
+    if (semantic) {
+      indices = fuse(indices, semantic);
+      level = Math.max(level, 1);
+    }
+    if (plan.depth === 2 || rows.length > 3) {
+      const top = indices.slice(0, 8);
+      const scores = await optional("reranker", () =>
+        scorePairs(
+          "rank",
+          query,
+          top.map((i) => texts[i]),
+          signal,
+          (n) => meter(pairHealth().rank.model, n),
+        ),
+      );
+      if (scores) {
+        indices = [...order(scores).map((i) => top[i]), ...indices.slice(8)];
+        level = Math.max(level, 3);
+      }
+    }
+  }
+  const ranked = indices.map((i) => rows[i]);
+  const verdicts = atoms.map((claim) => verify(claim, ranked));
+  const reviews: { claimIndex: number; scores: number[] }[] = [];
+  if (neural && ranked.length && check) {
+    for (const [i, v] of verdicts.entries()) {
+      if (v.verdict === "SUPPORTED" || reviews.length === 2 || (complete && v.verdict === "INSUFFICIENT_EVIDENCE"))
+        continue;
+      const scores = await optional("entailment", () =>
+        scorePairs(
+          "verify",
+          v.claim,
+          ranked.slice(0, 8).map((r) => r.text),
+          signal,
+          (n) => meter(pairHealth().verify.model, n),
+        ),
+      );
+      if (!scores) break;
+      reviews.push({ claimIndex: i, scores });
+      level = 4;
+    }
+  }
+  if (signal.aborted) gaps.push("Execution deadline reached.");
+  if (!rows.length && !gaps.length) gaps.push("No evidence supplied or acquired.");
+  for (const v of verdicts) if (v.verdict !== "SUPPORTED") gaps.push(v.claim + " — " + v.verdict);
+  const trace = {
+    mode,
+    route,
+    lookups,
+    provider:
+      questions.length > 1
+        ? null
+        : route === "public" || route === "graph"
+          ? provider
+          : route === "research"
+            ? "free research"
+            : null,
+    level,
+    alternatives: ["supplied", "graph", "public", "research"],
+    budget,
+    calls,
+    reused: recalled,
+    models,
+    modelTokens:
+      models.some((m) => m.tokens === null) || failures.length
+        ? null
+        : models.reduce((sum, m) => sum + (m.tokens ?? 0), 0),
+    sourceTokens: texts.reduce((sum, s) => sum + countTokens(s), 0),
+    costUSD: calls ? null : 0,
+    elapsedMs: Date.now() - start,
+    failures,
+    recovery: failures.length ? "deterministic fallback" : "none",
+  };
+  if (process.env.QUACK_OUTCOMES === "1") {
+    await mkdir(".cache", { recursive: true });
+    await appendFile(
+      ".cache/outcomes.jsonl",
+      JSON.stringify({
+        ...trace,
+        at: new Date().toISOString(),
+        queryHash: hash(query),
+        evidence: ranked.map((r) => hash(r.source + "\n" + r.text)),
+        verdicts: verdicts.map((v) => v.verdict),
+        labels: "unreviewed",
+      }) + "\n",
+      { mode: 0o600 },
+    );
+  }
+  return { planner, plan, context: context.slice(0, 3), evidence: ranked, verdicts, reviews, gaps, trace };
+}
