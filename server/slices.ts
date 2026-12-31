@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
 import { countTokens as count } from "gpt-tokenizer";
+import { readSvg, safeText, splitOrder } from "./charts.js";
 
 export const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
 export type SliceKind = "section" | "table" | "figure";
@@ -130,7 +131,9 @@ class Builder {
   }
 }
 
-const SKIP = new Set(["script", "style", "noscript", "template", "head", "svg", "iframe", "select", "textarea", "canvas"]);
+const SKIP = new Set(["script", "style", "noscript", "template", "head", "iframe", "select", "textarea"]);
+/** Their content is for browsers that cannot show them, or for no reader at all. */
+const UNSHOWN = "canvas, video, audio, object, iframe, template, noscript, script, style";
 const INLINE = new Set([
   "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "img", "ins",
   "kbd", "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "tt", "u", "var", "wbr",
@@ -200,10 +203,23 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
     if (node.type !== "root" && !name) return;
     if (SKIP.has(name)) return;
     const el = node as Element;
+    if (name === "svg") {
+      const chart = readSvg($, el);
+      if (!chart) return;
+      endLine(prefix);
+      return out.whole("figure", chart.title, chart.text);
+    }
     const children = (article = inArticle, p = prefix) => {
       for (const child of el.children) walk(child, article, p);
     };
 
+    if (name === "canvas") {
+      // Its fallback content is never on screen, so only the short description is kept, like the alt text of a picture.
+      const label = safeText($(el).attr("aria-label"));
+      if (!label) return;
+      endLine(prefix);
+      return out.whole("figure", label, label);
+    }
     if (name === "br") return endLine(prefix);
     if (INLINE.has(name)) return children();
 
@@ -226,10 +242,15 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
       }
     }
     if (name === "figure" && !$(el).find("table, pre").length && $(el).find("img, svg, video, canvas").length) {
+      // What stands inside these is for browsers that cannot show them, so no reader sees it.
+      $(el).find(UNSHOWN).removeAttr("data-value").contents().remove();
       const caption = squash($(el).find("figcaption").first().text());
       const alt = $(el).find("img[alt]").toArray().map((i) => squash($(i).attr("alt") ?? "")).filter((a) => a && a !== caption);
-      const labels = $(el).find("svg text,[data-value]").toArray().map((t) => squash($(t).attr("data-value")??$(t).text())).filter(Boolean);
-      const lines = [caption, ...alt.map((a) => `Image: ${a}`), labels.length ? `Chart labels: ${labels.join("; ")}` : ""];
+      const drawn = $(el).find("canvas[aria-label]").toArray().map((c) => safeText($(c).attr("aria-label"))).filter((t) => t && t !== caption);
+      const outer = $(el).find("svg").toArray().filter((svg) => !$(svg).parent().closest("svg").length);
+      const charts = outer.flatMap((svg) => readSvg($, svg, { caption }) ?? []);
+      const values = $(el).find("[data-value]").toArray().filter((t) => !$(t).closest("svg").length).map((t) => safeText($(t).attr("data-value"))).filter(Boolean);
+      const lines = [caption, ...alt.map((a) => `Image: ${a}`), ...drawn, ...charts.map((c) => (caption ? c.text.slice(caption.length).trim() : c.text)), values.length && !splitOrder(values) ? `Chart labels: ${values.join("; ")}` : ""];
       const text = lines.filter(Boolean).join("\n");
       if (text) out.whole("figure", caption || alt[0] || "", text);
       return;

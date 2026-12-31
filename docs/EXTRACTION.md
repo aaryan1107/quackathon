@@ -13,8 +13,54 @@ Use the actual source URL and an authorized local file. The URL is citation meta
 
 - Use Poppler's pdftotext for PDFs. Native lines include top-left xMin, yMin, xMax and yMax in page points. The report records SHA-256 of the input. Research receives page numbers through form feeds. Bounding boxes remain in the local report.
 - Optional `--ocr` uses pdftoppm and English Tesseract for up to five textless pages. PNG and JPEG require that flag. OCR boxes are word coordinates in raster pixels, with the longer PDF dimension scaled to 2,000 pixels. OCR and unread pages force partial status. A page containing only a native header may still hide a scan. Review mixed pages manually.
-- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. Audio transcription is unsupported. Use authorized caption files. PDF layout order and table row or column recovery are not guaranteed. Prefer structured uploads for critical table values.
+- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. Audio transcription is unsupported. Use authorized caption files. Tables in PDFs, pictures and video frames are rebuilt from word positions (see below). Prefer structured uploads for critical table values.
 - The converter rejects unsupported inputs, empty results, PDFs over 50 pages, files over 24 MB, requests over 5 MB and extraction failures. External processes run with output and time limits. This CLI is for a local operator with trusted files and installed tools. Hostile documents require an isolated sandbox.
+
+## Charts and tables
+
+`server/layout.ts` works out rows, columns and chart values from where text sits. `server/charts.ts` uses it for charts on web pages, always. The converter uses it for PDFs, pictures and video frames **only with `--tables`**. No model is involved.
+
+Without `--tables`, a PDF, picture or video frame gives plain text. Position alone cannot always show which line is the heading, or whether two tables stand side by side, so a rebuilt table can be wrong. With `--tables` the source is marked partial and the private report says `tablesRebuiltByPosition`. Check such a value against the page before you rely on it.
+
+| Source | What is read |
+| --- | --- |
+| Chart drawn on the page (SVG), inside or outside a figure | The points a chart library describes for screen readers, as written. Otherwise each printed value goes to the one label it lines up with, under the heading "Value, matched by position". |
+| Canvas chart | Only the page's own short description. The drawing cannot be read, and fallback content is never on screen, so it is ignored. |
+| Table in HTML | Merged cells are filled in under every header they cover. |
+| Table in a PDF, picture or video frame, with `--tables` | Rebuilt only when it is regular: a heading and at least three evenly spaced rows, at least three evenly spaced columns, nothing beside it, every cell in one column, a name of its own for every column, and at least one column of plain values. If a cell wraps onto a second line, a heading spans several columns or two lines, or a line beside the table does not fit, the text is left as it was: a row without "before 1 May" would say the opposite of the page. In a picture, an empty cell says "(nothing read)", because the text may have been missed. In a video, each row is one timed line with its column names. |
+| Bar chart in a picture, with `--tables` | Values printed on the bars, only when two separate readings give exactly the same chart. Needs FFmpeg. |
+
+A chart is left as plain labels whenever position does not settle which value belongs to which name:
+
+- fewer than three evenly spaced names, two series, or bars without printed values
+- numbers that form the scale of an axis, or a legend standing level with one
+- pies and rings, where a legend entry can stand under the slice of another
+- labels that are turned, scaled or moved in a way that is not certain
+
+Heights, slices, lines and colours are never measured. Text that a reader cannot see is skipped: hidden, fully transparent or zero-size text, unused definitions, and content meant for browsers that cannot show a canvas or video. If the labels of a chart read as an order to the agent once they are put together, only its title is kept.
+
+A question about a chart counts as answered only when the value came from the chart itself. A table beside an unread chart may be about something else, so the question stays open.
+
+In a video, the text and tables of every frame are read first. All chart readings share 15 seconds, and the private report marks a frame with `chartSkippedForTime` when that ran out.
+
+Known gaps with `--tables`: two tables side by side with even gaps can be read as one, columns closer together than a line is high can be joined, and a condition printed above a single column stays outside the table. A last review still found these.
+
+Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is text hidden by a clip path, by the colour behind it or by a place outside the drawing.
+
+**Measured on 1 January 2027**, with pictures generated for the purpose:
+
+- 120 random bar charts as pictures: no wrong pairing. 11 of the 82 readable ones were read, and all 38 with two series or no printed values were refused. While choosing the settings, looser rules read more charts but once took 53 for 93, so they were dropped.
+- Random label positions, without pictures: 40,000 bar layouts and 40,000 line charts without printed values gave no value. 12,000 bar charts with values gave 9,323 right, none wrong and 2,677 unread. 200,000 pies gave 4 wrong results. On web pages the shapes of a pie are recognised as well, but a pie in a picture has only these rules.
+- 20,000 random tables: about half of the plain ones were read. The rest were left as text, among them every table with two columns, because a list of facts looks the same. None of the 5,000 with a wrapped cell and none of the 5,000 with a heading on two lines lost a part. Of 27 difficult PDF layouts, 4 were read correctly and 23 were left as text.
+- One table on white, without lines and on a dark page: all values right, except one that was not read on the dark page and is marked so. The bordered table was also read from a video.
+- One LaTeX table read correctly, and a two-column article stayed in reading order. The PDF and video tests pass with Poppler 26.12.
+- One live bar chart from Our World in Data was read from its SVG. Its line chart gave labels only.
+
+OCR can still misread a digit in a table. Pictures stay marked partial, so check a critical value against the image.
+
+## Pages behind a login
+
+QuackLens never asks for a password or cookie, and does not sign in. Open the page in your own browser, save it as HTML and run the converter on that file. Charts drawn by JavaScript are then in the file too. The copy stays local. It can contain private data, so keep it in `.cache/extract` and delete it afterwards.
 
 ## Local video evidence
 
