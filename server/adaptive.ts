@@ -4,11 +4,12 @@ import { cacheMode } from "./cache.js";
 import { operational, corpusStatus } from "./corpus.js";
 import { knowledge, knowledgeProvider } from "./knowledge.js";
 import { pairHealth, scorePairs } from "./neural.js";
-import { dense, fallback, fuse, linear, modelHealth, order, propose } from "./planning.js";
+import { dense, fallback, likeness, linear, modelHealth, propose } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { admissible, passage, verify, type Passage } from "./verdict.js";
 import { research } from "./research.js";
+import { questionsIn, rankSupplied } from "./supplied.js";
 
 const input = z.strictObject({
   query: z.string().trim().min(1).max(512),
@@ -165,30 +166,29 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   }
   for (let i = rows.length - 1; i >= 0; i--) if (!admissible(rows[i])) rows.splice(i, 1);
   const texts = rows.map((r) => r.text);
-  let indices = linear(query, texts);
-  if (neural && !complete && rows.length > 1 && mode !== "verify") {
-    const semantic = await optional("embedding", () => dense(query, texts, signal, meter));
-    if (semantic) {
-      indices = fuse(indices, semantic);
-      level = Math.max(level, 1);
-    }
-    if (plan.depth === 2 || rows.length > 3) {
-      const top = indices.slice(0, 8);
-      const scores = await optional("reranker", () =>
-        scorePairs(
-          "rank",
-          query,
-          top.map((i) => texts[i]),
-          signal,
-          (n) => meter(pairHealth().rank.model, n),
-        ),
-      );
-      if (scores) {
-        indices = [...order(scores).map((i) => top[i]), ...indices.slice(8)];
-        level = Math.max(level, 3);
-      }
-    }
+  const asked = mode === "verify" || !rows.length ? [] : questionsIn(query);
+  let meaning: number[][] | undefined;
+  if (neural && !complete && rows.length > 1 && asked.length) {
+    meaning = await optional("embedding", async () => {
+      const list: number[][] = [];
+      for (const q of asked) list.push(await likeness(q, texts, signal, meter));
+      return list;
+    });
+    if (meaning) level = Math.max(level, 1);
   }
+  const answers = asked.length ? rankSupplied(asked, rows, meaning) : [];
+  // Each question's best row comes before any question's second.
+  const turns = (lists: number[][]) =>
+    Array.from({ length: rows.length }, (_, n) => lists.map((l) => l[n])).flat().filter((i) => i !== undefined);
+  const indices = [
+    ...new Set([...turns(answers.map((a) => a.candidates)), ...turns(answers.map((a) => a.near)), ...linear(query, texts)]),
+  ];
+  const position = (i: number) => indices.indexOf(i);
+  const found = answers.map((a) => ({ ...a, candidates: a.candidates.map(position), near: a.near.map(position) }));
+  if (evidence.length)
+    for (const a of answers)
+      if (!a.candidates.length)
+        gaps.push(a.question + " — no supplied passage clearly states this." + (a.near.length ? " The nearest are unconfirmed." : ""));
   const ranked = indices.map((i) => rows[i]);
   const verdicts = atoms.map((claim) => verify(claim, ranked));
   const reviews: { claimIndex: number; scores: number[] }[] = [];
@@ -256,5 +256,5 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       { mode: 0o600 },
     );
   }
-  return { planner, plan, context: context.slice(0, 3), evidence: ranked, verdicts, reviews, gaps, trace };
+  return { planner, plan, context: context.slice(0, 3), evidence: ranked, questions: found, verdicts, reviews, gaps, trace };
 }

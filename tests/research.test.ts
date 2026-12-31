@@ -1331,3 +1331,20 @@ test("brief: only the usage figures get shorter, and what was spent or simulated
   assert.equal((await research({ project: "brief", continuation: brief.trace, detail: "full" })).usage.creditStatus, "none");
   assert.equal((await post("/api/research", { ...request, detail: "tiny" })).status, 400);
 });
+
+test("an answer brings the rest of its list, and a condition nobody was shown keeps the question open", async () => {
+  const page = (items: string[]) => `# Harbour grant\n\n## Who can apply\n\nYou can apply for the harbour grant if all of these are true:\n\n${items.map((i) => `- ${i}`).join("\n")}\n\n## Office\n\nThe office opens on Mondays. You must bring a pen.`;
+  const ask = async (items: string[], question = "Can I apply for the harbour grant?") =>
+    research({ project: `conditions-${items.length}`, query: question, questions: [question], inputs: [{ kind: "markdown", url: "https://harbour.example/grant", content: page(items) }], budget: { maxCalls: 0 } });
+  const short = await ask(["your boat is under 12 metres", "you live on the island", "you paid last year's fee"]);
+  const quoted = short.questions[0].qualifiers!.map((id) => short.evidence.find((e) => e.id === id)!.quote);
+  assert.deepEqual(quoted, ["your boat is under 12 metres", "you live on the island", "you paid last year's fee"]);
+  assert.equal(short.status, "found");
+  // "Who" wants a name, so the line stays unconfirmed, but its list still comes with it.
+  const who = await ask(["you live on the island"], "Who can apply for the harbour grant?");
+  assert.equal(who.questions[0].candidates.length, 0);
+  assert.ok(who.evidence.some((e) => e.quote === "you live on the island"));
+  const long = await ask(Array.from({ length: 11 }, (_, i) => `permit number ${i + 1} is on file`));
+  assert.equal(long.status, "partial");
+  assert.equal(long.gaps.find((g) => g.reason === "conditions_unquoted")?.limit, 5);
+});
