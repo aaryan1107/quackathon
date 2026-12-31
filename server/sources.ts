@@ -35,6 +35,8 @@ export interface Doc {
   partial: boolean;
   /** Older than the caller's freshness limit, used because it could not be refreshed. */
   stale?: boolean;
+  /** Changes by the minute, like a price or the weather. Never saved as a project snapshot or treated as a lasting fact. */
+  live?: boolean;
   slices: DocSlice[];
   media: MediaSlice[];
   tokens: number;
@@ -132,7 +134,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
 }
 
 /** Records become a table, so a value is always quoted next to its field names. */
-function fromRecords(url: string, data: unknown, via: Doc["via"], fetchedAt: string, title = url): Doc {
+export function fromRecords(url: string, data: unknown, via: Doc["via"], fetchedAt: string, title = url): Doc {
   const rows = (Array.isArray(data) ? data : [data]).filter((r) => r && typeof r === "object").slice(0, 200) as Record<
     string,
     unknown

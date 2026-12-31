@@ -9,6 +9,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises
 import path from "node:path";
 import { fetchDirect, requirePublic } from "./direct.js";
 import { CallError, callProduck, type ProduckPayload } from "./produck.js";
+import { callProduckApp, isAppRoute } from "./produck-apps.js";
 
 export { CallError };
 
@@ -126,7 +127,7 @@ const network: Transport = async (route, payload) => {
   if (route === DIRECT) return fetchDirect(String(payload.query?.url));
   const target = targetOf(payload);
   if (target) await requirePublic(target);
-  return callProduck(route, payload);
+  return isAppRoute(route) ? callProduckApp(route, payload) : callProduck(route, payload);
 };
 let transport = network;
 /** Tests swap the network out here. */
@@ -155,14 +156,14 @@ function toCallError(route: string, err: unknown): CallError {
   return new CallError("provider", /\b(429|402)\b/.test(message) ? "quota" : "failed", message);
 }
 
-async function run(route: string, payload: ProduckPayload, dir: string, name: string): Promise<CachedCall> {
+async function run(route: string, payload: ProduckPayload, dir: string, name: string, maxAgeMs: number): Promise<CachedCall> {
   const mode = cacheMode();
   const meter = meters.getStore();
   const file = path.join(dir, name);
   if (mode !== "refresh" || refreshed.has(file)) {
     // A replay may fall back on the shared recordings. A live project only ever sees its own.
     const hit = (await readEntry(file)) ?? (mode === "replay" ? await readEntry(path.join(cacheDir(), name)) : null);
-    const expired = mode !== "replay" && !!meter && Date.now() - Date.parse(hit?.fetchedAt ?? "") >= meter.maxAgeMs;
+    const expired = mode !== "replay" && Date.now() - Date.parse(hit?.fetchedAt ?? "") >= Math.min(maxAgeMs, meter?.maxAgeMs ?? Infinity);
     if (
       hit?.ok &&
       !expired &&
@@ -224,7 +225,8 @@ async function run(route: string, payload: ProduckPayload, dir: string, name: st
   return { response: entry.response, fetchedAt: entry.fetchedAt, networkMs: entry.latencyMs, cached: false };
 }
 
-export function cachedCall(route: string, payload: ProduckPayload): Promise<CachedCall> {
+/** maxAgeMs shortens how long a recording is reused, for replies that change by the minute. */
+export function cachedCall(route: string, payload: ProduckPayload, maxAgeMs = Infinity): Promise<CachedCall> {
   const meter = meters.getStore();
   const dir = meter ? path.join(projectDir(meter.namespace), "calls") : cacheDir();
   const name = `${cacheKey(route, payload)}.json`;
@@ -238,12 +240,12 @@ export function cachedCall(route: string, payload: ProduckPayload): Promise<Cach
         return { ...call, cached: true };
       },
       (err) => {
-        if (err instanceof CallError && err.scope === "local") return cachedCall(route, payload);
+        if (err instanceof CallError && err.scope === "local") return cachedCall(route, payload, maxAgeMs);
         throw err;
       },
     );
   if (!job) {
-    job = run(route, payload, dir, name).finally(() => inFlight.delete(key));
+    job = run(route, payload, dir, name, maxAgeMs).finally(() => inFlight.delete(key));
     inFlight.set(key, job);
   }
   if (!meter) return job;

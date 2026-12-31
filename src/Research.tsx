@@ -419,6 +419,7 @@ function sourceNotes(s: Source): string {
     s.readAt ? `read ${s.readAt.slice(0, 10)}` : "",
     s.partial ? "incomplete copy" : "",
     s.stale ? "out of date" : "",
+    s.live && s.asOf ? `live reading at ${new Date(s.asOf).toLocaleString()}` : "",
     s.nextPage ? `page ${s.nextPage} not read` : "",
   ].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase());
 }

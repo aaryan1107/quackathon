@@ -129,7 +129,7 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
       const doc = state.docs[entry.doc];
       const slice = doc?.slices.find((s) => s.id === entry.slice);
       // All of what was shown, or nothing: half the evidence could give a different answer.
-      if (!doc || !slice || !["direct", "produck", "snapshot"].includes(doc.via) || doc.partial || doc.stale) return [];
+      if (!doc || !slice || !["direct", "produck", "snapshot"].includes(doc.via) || doc.partial || doc.stale || doc.live) return [];
       if (!["page", "structured"].includes(doc.kind) || slice.segments || slice.text.length > PASSAGE_CHARS || !publicUrl(doc.url)) return [];
       if ([entry.quote, doc.title, slice.title, ...slice.path, ...slice.text.split("\n")].some(givesOrders)) return [];
       // No search led to a page that was only recalled, so it must at least mention what the question names.

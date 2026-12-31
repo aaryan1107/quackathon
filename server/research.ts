@@ -4,9 +4,11 @@ import { randomBytes } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { API_CALLS, apiFor, askApi, type ApiNeed } from "./apis.js";
+import { appNeed, askApp, parseAppInputs, type AppAnswer, type AppInputs, type AppNeed } from "./apps.js";
 import { cachedCall, cacheMode, CallError, DIRECT, projectDir, redactUrl, liveCallLimit, withMeter, type CallMeter } from "./cache.js";
 import { discover, type Specialist } from "./discovery.js";
 import { isPublicHost } from "./direct.js";
+import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
@@ -42,6 +44,8 @@ export interface ResearchRequest {
   scope?: "inputs" | "web";
   enumerate?: boolean;
   project?: string;
+  /** Values for a Produck app's inputs that the question does not state, by the name a gap gave. */
+  appInputs?: AppInputs;
   simulate?: "produck_outage";
   continuation?: string;
 }
@@ -53,6 +57,8 @@ export interface Gap {
   source?: string;
   url?: string;
   provider?: string;
+  /** Inputs an app requires. Send them as appInputs. */
+  needs?: string[];
   /** The server's own limit on live calls, when that is the reason. */
   limit?: number;
   resume?: string;
@@ -93,6 +99,9 @@ export interface Source {
   language?: string;
   partial?: true;
   stale?: true;
+  /** A reading that changes by the minute, true only at asOf. */
+  live?: true;
+  asOf?: string;
   /** A further page exists and was not read. */
   nextPage?: number;
 }
@@ -177,6 +186,7 @@ interface State {
   memory?: boolean;
   enumerate: boolean;
   simulate?: string;
+  appInputs?: AppInputs;
   budget: Budget;
   brief?: boolean;
   docs: Array<Doc | null>;
@@ -184,7 +194,7 @@ interface State {
   leads: Array<{ url: string; title: string }>;
   chains: Chain[];
   read: string[];
-  failures: Array<{ url?: string; reason: string; provider?: string }>;
+  failures: Array<{ url?: string; reason: string; provider?: string; needs?: string[] }>;
   notes: Array<{ doc: number; reason: string }>;
   done: string[];
   leadsRead: number;
@@ -325,6 +335,7 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
     memory: !inputs.length && request.scope !== "inputs" && request.enumerate !== true && !request.simulate && published === "any" && f.maxAgeHours === undefined,
     enumerate: request.enumerate === true,
     simulate: request.simulate as string | undefined,
+    appInputs: parseAppInputs(request.appInputs, bad),
     budget: parseBudget(request.budget, DEFAULTS),
     docs: [], pending: [], leads: [], chains: [], read: [], failures: [], notes: [], done: [], leadsRead: 0, steps: [], extraOmitted: [], registry: {},
     counters: { attempts: 0, produck: 0, cacheHits: 0, modelCalls: 0, reused: 0, elapsedMs: 0, depleted: [] },
@@ -581,6 +592,23 @@ async function askPublicApi(ns: string, state: State, meter: Meter, need: ApiNee
   }
 }
 
+/** At most one app for each kind of question. Its reply is evidence like any other, but it is never saved as a snapshot. */
+async function askProduckApp(state: State, meter: Meter, need: AppNeed): Promise<void> {
+  const answer: AppAnswer = { docs: [], offered: [] };
+  let reason: string | undefined;
+  try {
+    await askApp(need, state.appInputs ?? {}, () => state.budget.maxCalls - state.counters.attempts, answer);
+    if (answer.gap) state.failures.push(answer.gap);
+    reason = answer.gap?.reason ?? (answer.chosen ? undefined : "no_suitable_app");
+  } catch (err) {
+    reason = err instanceof CallError && err.status === NOTHING_OFFERED ? "no_suitable_app" : meter.note(err);
+    if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== `app:${need.id}`);
+    else if (["source_failed", "empty_page"].includes(reason)) state.failures.push({ reason: "app_failed", ...(answer.chosen ? { provider: answer.chosen.split(":")[0] } : {}) });
+  }
+  for (const doc of answer.docs) addDoc(state, doc);
+  state.steps.push({ step: "app", route: answer.chosen ?? need.id, ok: !reason, ...(reason ? { reason } : {}), offered: answer.offered });
+}
+
 async function search(state: State, meter: Meter, engine: "exa" | "tavily", open: Question[]): Promise<void> {
   const focus = open.filter((q) => q.text !== state.query).map((q) => q.text);
   const query = [state.query, ...(engine === "exa" ? focus : focus.slice(0, 1))].join(" ").slice(0, 380);
@@ -640,6 +668,12 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     await recoverPartial(ns, state, meter, cut);
     return true;
   }
+  const app = state.web && open.length && appsEnabled() ? appNeed(state.query, open.map((q) => q.text), state.done.flatMap((d) => (d.startsWith("app:") ? [d.slice(4)] : []))) : null;
+  const askNow = () => !!app && state.budget.maxCalls - state.counters.attempts >= 2 && meter.remainingMs() > 5000 && once(`app:${app.id}`);
+  if (app?.first && askNow()) {
+    await askProduckApp(state, meter, app);
+    return true;
+  }
   if (state.memory && open.length && cacheMode() === "live" && once("graph")) {
     await recallFacts(ns, state, meter, open);
     return true;
@@ -695,6 +729,11 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     const batch = state.leads.splice(0, 2);
     state.leadsRead += batch.length;
     await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
+    return true;
+  }
+  // One search and its best pages have not answered it. An app that holds such records comes before a second search.
+  if (app && state.done.includes("exa") && askNow()) {
+    await askProduckApp(state, meter, app);
     return true;
   }
   if (state.web)
@@ -824,7 +863,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
     if (!docs[i]!.publishedAt) gap({ source: `s${i + 1}`, reason: "date_unknown" }, false);
     if (state.version && !docs[i]!.version) gap({ source: `s${i + 1}`, reason: "version_unknown" }, false);
   }
-  const failures = state.failures.map(({ url, reason, provider }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}), ...(provider ? { provider } : {}) }));
+  const failures = state.failures.map(({ url, reason, provider, needs }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}), ...(provider ? { provider } : {}), ...(needs ? { needs } : {}) }));
 
   const examined = docs.filter((d) => d).length;
   const none = open.every(Boolean) && results.every((r) => !r.near.length);
@@ -853,6 +892,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean)
       ...(d.language ? { language: d.language } : {}),
       ...(d.partial ? { partial: true } : {}),
       ...(d.stale ? { stale: true } : {}),
+      ...(d.live ? { live: true, asOf: d.fetchedAt } : {}),
       ...(chain ? { nextPage: chain.page + 1 } : {}),
     };
   };
