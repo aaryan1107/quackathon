@@ -7,7 +7,7 @@ import { isPublicHost } from "./direct.js";
 import { givesOrders } from "./evidence.js";
 import { neo4j, neo4jEnabled } from "./neo4j.js";
 import { countTokens, hash, sliceId, type SliceKind } from "./slices.js";
-import { readJson, writeJson } from "./snapshots.js";
+import { isRevoked, readJson, writeJson } from "./snapshots.js";
 import type { Doc, DocSlice } from "./sources.js";
 
 export type Stability = "stable" | "may_change";
@@ -195,7 +195,7 @@ const file = (ns: string, key: string) => path.join(folder(ns), `${key}.json`);
 export async function recall(ns: string, key: string, timeoutMs = 1500): Promise<Fact | null> {
   const [saved] = neo4jEnabled() ? await neo4j.get(ns, key, timeoutMs).catch(() => []) : [];
   const fact = validFact(saved) ?? validFact(await readJson(file(ns, key)));
-  return fact?.key === key ? fact : null;
+  return fact?.key === key && !fact.quotes.some((q) => isRevoked(q.url)) ? fact : null;
 }
 
 export async function remember(ns: string, fact: Fact): Promise<void> {
