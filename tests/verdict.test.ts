@@ -36,6 +36,16 @@ const judge = (statement: string, ...texts: string[]) => verify(statement, texts
 for (const [expected, statement, ...texts] of [
   // The same statement in another order, voice or part of a list.
   ["SUPPORTED", "The Lark Fund was founded by Ada Moss in 1990.", "Ada Moss established the Lark Fund in 1990."],
+  // The next sentence can take the statement back for some people.
+  ["PARTIALLY_SUPPORTED", "Lockers are free.", "Lockers are free. That applies only to residents."],
+  ["PARTIALLY_SUPPORTED", "Refills are free.", "Refills are free. This does not cover juice."],
+  ["SUPPORTED", "The pool is 30 metres long.", "The pool is 30 metres long. It is not heated."],
+  // The year of a one-time event can be left out. The year of a state cannot.
+  ["SUPPORTED", "The mill was built by Jo Reed.", "Jo Reed built the mill in 1880."],
+  ["PARTIALLY_SUPPORTED", "Jo Reed owned the mill.", "Jo Reed owned the mill in 1880."],
+  // One half of the claim is stated and the other is not.
+  ["PARTIALLY_SUPPORTED", "The hall seats 90 people and has a bar.", "The hall seats 90 people."],
+  ["INSUFFICIENT_EVIDENCE", "The hall seats 90 people and has a bar.", "The annex seats 90 people."],
   ["SUPPORTED", "In winter the pool is closed.", "The pool is closed in winter."],
   ["SUPPORTED", "The guide is sold in Polish.", "The guide is sold in English, Polish and Czech."],
   ["SUPPORTED", "The shop closes at 17:00.", "The shop opens at 09:00 and closes at 17:00."],

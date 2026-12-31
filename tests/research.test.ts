@@ -677,6 +677,10 @@ test("general causes from the first independent evaluation", async (t) => {
     const real = await offline(["What does 503 Service Unavailable mean?"], [md("https://docs.example/503", `# 503 Service Unavailable\n\nThe 503 Service Unavailable status means the server cannot handle the request yet. ${"It is often used during maintenance, and clients should wait before they retry. ".repeat(8)}`)]);
     assert(real.questions[0].candidates.length);
   });
+  await t.test("a year is not a height", async () => {
+    const tower = md("https://k.example/tower", "# Tower\n\nThe Kite tower was repaired in 2011. The Kite tower stands by the river.");
+    none(await offline(["How tall is the Kite tower?"], [tower]));
+  });
   await t.test("a wall is named, and a page that only mentions one is still read", async () => {
     const q = ["What does the Harbour plan cost?"];
     const walls = {

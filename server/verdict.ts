@@ -27,12 +27,13 @@ const PREPOSITION = /^(on|in|at|during|for|from|since|after|before|until|within|
 /** A number after one of these names a thing instead of measuring it. */
 const NAMES_A_THING = /^(plan|version|v|phase|chapter|section|page|step|level|room|model|type|class|part|number|no|article|line|route|gate|platform|unit|tier|stage|release)$/;
 /** These happen once, so another year contradicts them. */
-const ONCE = /\b(founded|established|born|opened|launched|built|died|created|released|acquired|signed|completed|published)\b/i;
+const ONCE = /\b(founded|established|born|opened|launched|built|died|created|released|acquired|signed|completed|published|designed|written|wrote|invented|discovered|won)\b/i;
 const NUMERIC = /^[$€£₹]?\d/;
 const SAME: Record<string, string> = { establish: "found", cofound: "found", cannot: "can" };
 
+const PAST: Record<string, string> = { written: "wrote", run: "ran", drawn: "drew", sung: "sang", given: "gave", taken: "took", chosen: "chose" };
 /** "X was founded by Y in 1998" and "Y founded X in 1998" say the same thing. */
-const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed) by (.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, "$3 $2 $1$4");
+const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`);
 interface Token {
   key: string;
   raw: string;
@@ -90,6 +91,13 @@ function otherValue(claim: Token[], said: Token[], text: string): boolean {
 type Relation = "support" | "partial" | "against";
 /** How one sentence bears on the claim. Null when the words do not settle it. */
 function relate(claim: string, sentence: string): Relation | null {
+  const whole = align(claim, sentence);
+  // "It is 30 metres deep and safe" when only the depth is stated.
+  const first = claim.search(/\s+and\s+/i);
+  if (whole || first < 0 || isNegated(claim) || claim.slice(0, first).split(/\s+/).length < 3) return whole;
+  return align(claim.slice(0, first), sentence) === "support" ? "partial" : null;
+}
+function align(claim: string, sentence: string): Relation | null {
   const denied = isNegated(claim) !== isNegated(sentence);
   const target = tokens(claim);
   const said = tokens(sentence);
@@ -103,6 +111,9 @@ function relate(claim: string, sentence: string): Relation | null {
     return claims.some((c) => statements.some((s) => bare(c) === bare(s))) ? "against" : null;
   }
   const wanted = new Set(claims.map(keys));
+  // Something that happens once happened, whether or not the year is given.
+  const undated = ONCE.test(sentence) && !/\b(19|20|1\d)\d\d\b/.test(claim) ? sentence.replace(/,? in 1\d\d\d\b|,? in 20\d\d\b/, "") : sentence;
+  if (undated !== sentence) return align(claim, undated);
   let against = false;
   for (const statement of statements)
     for (const part of parts(statement)) {
@@ -132,6 +143,8 @@ function statementsIn(text: string): string[] {
     else list.push(s);
   return list;
 }
+/** "This does not apply to discounted tickets", said straight after. */
+const TAKES_BACK = /^(this|that|these|those|it|they)\b.{0,30}\b(appl(y|ies)|covers?|extends?|holds?|only|unless|except|excludes?|if)\b/i;
 /** Another sentence of the passage restricts the same thing. */
 function restricted(claim: string, others: string[]): boolean {
   const terms = queryTerms(claim);
@@ -167,7 +180,11 @@ export function verify(claim: string, rows: Passage[]) {
     if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) return [{ index, relation: "expired" }];
     const best = (kind: Relation) => found.find((m) => m.relation === kind);
     const support = best("support");
-    if (support && restricted(claim, statementsIn(row.text).filter((s) => s !== support.quote))) support.relation = "partial";
+    if (support) {
+      const all = statementsIn(row.text);
+      const next = all[all.indexOf(support.quote!) + 1];
+      if ((next && TAKES_BACK.test(next)) || restricted(claim, all.filter((s) => s !== support.quote))) support.relation = "partial";
+    }
     return [support ?? best("partial"), best("against")].filter((m) => m !== undefined);
   });
   const has = (kind: string) => matches.some((m) => m.relation === kind);

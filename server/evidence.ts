@@ -92,6 +92,8 @@ const number = has(NUMBER);
 /** A number of things: money and dates do not count. */
 const without = (text: string, ...parts: RegExp[]) => parts.reduce((t, re) => t.replace(re, " "), text);
 const DATE = /\b(19|20)\d\d-\d\d(-\d\d)?\b/g;
+/** "Painted in 2019" gives no height. */
+const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
@@ -189,7 +191,7 @@ const ASKS: Asks[] = [
   },
   {
     asked: /\bhow (fast|big|large|heavy|far|tall|deep|hot|cold|old|wide|high|thick|loud|early|late)\b|\bhow much\b(?!.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b)/i,
-    stated: (t) => number.test(without(t, REFERENCE)) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
+    stated: (t, q) => number.test(without(t, REFERENCE, ...(/\b(old|early|late)\b/i.test(q) ? [] : [YEAR]))) || /\b(half|quarter|unlimited|none|midnight|noon)\b/i.test(t),
     column: /\b(size|weight|distance|speed|height|depth|width|age|amount|value|temperature)\b/i, words: new Set(),
   },
 ];
