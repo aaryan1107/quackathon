@@ -797,7 +797,7 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
 
 async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<string, Map<string, number>> | undefined> {
   if (!semanticEnabled() || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
-  const signal = AbortSignal.timeout(Math.min(8000, meter.remainingMs()));
+  const signal = AbortSignal.timeout(Math.min(5000, meter.remainingMs()));
   const count = () => void state.counters.modelCalls++;
   const asked = state.questions.map((q) => `search_query: ${q.text}`);
   const score = async (texts: string[]) => {
@@ -833,8 +833,8 @@ async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Mete
   const read = reader();
   if (!read || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unchecked };
   for (const q of state.questions) if (ranking.questions.get(q.id)!.top.length) unchecked.add(q.id);
-  // A busy machine can take this long. The request's own deadline still comes first.
-  const signal = AbortSignal.timeout(Math.max(1, Math.min(25_000, meter.remainingMs())));
+  // On a busy machine a prompt reply that says it was not checked is worth more than a late one.
+  const signal = AbortSignal.timeout(Math.max(1, Math.min(12_000, meter.remainingMs())));
   const started = Date.now();
   const opinions = new Map<string, Map<string, number>>();
   let ok = true;
