@@ -171,8 +171,8 @@ const readers = runner("scripts/reader.py", 300000);
 const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), tokens: z.number().int().positive() });
 let turn: Promise<unknown> = Promise.resolve();
 
-// Both must agree, so the weaker opinion counts. The first is the more doubtful of the two by about this much.
-const EVEN = 2;
+// Both must agree, so the weaker opinion counts. At the mark of 5 the larger second reader is sure (7) and the small first one at least leans the same way (0).
+const [LEANS, SURE] = [5, 2];
 const twoReaders: Reader = async (question, passages, signal, count) => {
   // Requests wait for each other, so a busy moment does not change an answer.
   const mine = turn.then(() => {
@@ -183,7 +183,7 @@ const twoReaders: Reader = async (question, passages, signal, count) => {
   const { scores, tokens } = await mine;
   count?.(tokens);
   if (scores.length !== passages.length) throw new Error("Reader score count mismatch");
-  return scores.map(([first, second]) => Math.min(first + EVEN, second));
+  return scores.map(([first, second]) => Math.min(first + LEANS, second - SURE));
 };
 
 let custom: Reader | null = null;

@@ -37,9 +37,9 @@
       ]
     },
     "second": {
-      "model": "deepset/deberta-v3-base-squad2",
-      "revision": "eea39c60cc305c2e4a9504f5ff117294bebb42db",
-      "sha256": "aff8759009b728d7d35c1163cd3578b911a3e3e1fbd2522c2b4af398e523f92a"
+      "model": "deepset/deberta-v3-large-squad2",
+      "revision": "ff971b7ff7946434a93edc8271fa4de35eab29f7",
+      "sha256": "6b812abad65a88f85d211877306e139c6ce643768b3138a7d490b46f010ceab8"
     }
   },
   "meaning": {

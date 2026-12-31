@@ -50,16 +50,16 @@ The positive passage scored highest in each case. Both the contradictory and unr
 
 ## Answer readers
 
-Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. Both have to agree. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
+Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. The larger second one must be sure and the small first one must at least lean the same way. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
 
 ```sh
-.venv/bin/python scripts/neural-install.py reader     # 2 models, about 1.2 GB
+.venv/bin/python scripts/neural-install.py reader     # 2 models, about 2.2 GB
 ```
 
 | Reader | Upstream | License | Trained by its publisher on |
 |---|---|---|---|
 | first | [roberta-base-squad2](https://huggingface.co/deepset/roberta-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
-| second | [deberta-v3-base-squad2](https://huggingface.co/deepset/deberta-v3-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
+| second | [deberta-v3-large-squad2](https://huggingface.co/deepset/deberta-v3-large-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
 
 We did not train or change either model. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
 
