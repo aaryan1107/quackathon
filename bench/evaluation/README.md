@@ -70,3 +70,7 @@ For real articles and human-written questions, see [bench/real](../real/README.m
 - Quotes are compared after removing Markdown symbols and extra spaces. Words, digits, units and capital letters must match.
 - The 1,500-token limit on the long-reference case is estimated as four characters per token.
 - This measures retrieval. It does not measure the final answer, total agent tokens or savings.
+
+## Adaptive modes
+
+`adaptive.mjs` starts the product as a separate process and scores Search, Verify, Intelligence and Integrated. `--set adaptive-r2` runs the second set, `--live` makes up to two free DBpedia calls, and `--neural` asks for the local models. Without `--neural` the server runs where it cannot find any. The [latest report](reports/2026-12-31-adaptive.md) says which numbers are first runs and which are regression checks.
