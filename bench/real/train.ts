@@ -91,5 +91,6 @@ console.log("rank:", FEATURES.map((f, i) => `${f} ${weights[i]}`).join(", "));
 const doubt = trainDoubt(training);
 console.log("sure:", [...FEATURES, "bias"].map((f, i) => `${f} ${doubt[i]}`).join(", "));
 // 0.2 was chosen on the train part: it removes 29% of the false candidates there and 14% of the right ones.
-const file = { trainedOn: sets.map((s) => `${s} train`), features: FEATURES, rank: weights, sure: doubt.slice(0, -1), sureBias: doubt.at(-1), doubtBelow: 0.2 };
+const doubtFrom = Math.min(...training.flat().map((s) => s.rows.length));
+const file = { trainedOn: sets.map((s) => `${s} train`), features: FEATURES, rank: weights, sure: doubt.slice(0, -1), sureBias: doubt.at(-1), doubtBelow: 0.2, doubtFrom };
 if (!process.argv.includes("--dry")) writeFileSync(new URL("../../server/weights.json", import.meta.url), JSON.stringify(file, null, 2) + "\n");

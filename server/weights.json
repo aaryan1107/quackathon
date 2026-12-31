@@ -64,5 +64,6 @@
     0.513
   ],
   "sureBias": -4.566,
-  "doubtBelow": 0.2
+  "doubtBelow": 0.2,
+  "doubtFrom": 53
 }

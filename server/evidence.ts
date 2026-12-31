@@ -1,7 +1,7 @@
 // Finds the sentences, table rows and transcript lines that bear on each question, across every source
 // at once. It selects candidates. It never decides that a question is answered.
 import { computeTrustAndReason, pageKey } from "./engine.js";
-import { DOUBT_BELOW, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
+import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
 import { isNegated, queryTerms, words } from "./rank.js";
 import type { Doc, DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
@@ -481,8 +481,8 @@ export class Pool {
         });
       });
       this.observe?.(question, scored);
-      // A sentence with every word of the question needs no second opinion.
-      for (const s of scored) s.strong &&= !!s.unit.columns || s.unit.start !== undefined || s.own >= terms.length || sureness(s.features) >= DOUBT_BELOW;
+      // Trained on long pages, where chance matches are common. A sentence with every word of the question needs no second opinion.
+      if (scored.length >= DOUBT_FROM) for (const s of scored) s.strong &&= !!s.unit.columns || s.unit.start !== undefined || s.own >= terms.length || sureness(s.features) >= DOUBT_BELOW;
       const learned = scored.map((s) => learnedScore(s.features));
       const bestLearned = learned.reduce((n, x) => Math.max(n, x), -Infinity);
       const floor = similarity ? scored.reduce((n, s) => Math.min(n, s.cosine), 1) : 0;

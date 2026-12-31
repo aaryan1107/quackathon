@@ -69,3 +69,5 @@ export const learnedScore = (f: number[], weights: number[] = trained.rank) => d
 export const sureness = (f: number[], weights: number[] = trained.sure, bias = trained.sureBias) => 1 / (1 + Math.exp(-dot(f, weights) - bias));
 /** A candidate below this is shown as a near match instead. */
 export const DOUBT_BELOW = trained.doubtBelow;
+/** The shortest training page has this many passages. Below that the doubt is untested, so it is not used. */
+export const DOUBT_FROM = trained.doubtFrom;
