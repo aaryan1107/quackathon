@@ -23,3 +23,5 @@ Search `index.html` for `DEMO VIDEO GOES HERE` and put the embed there.
 Green is the cutting mat, white is paper and near-black is hardware. Yellow only marks sentences that go to the agent. Rust only marks open questions.
 
 If you change the text of the sample page, change it in both `index.html` and the `DOC` list in `lens.js`.
+
+The navigation, footer, section grounds and transitions are in `polish.css`, `polish.js` and `grounds.css`. They were designed by Gemini Neon through Antigravity, with navbar.gallery and footer.design as references, and adjusted by Claude. Motion uses GSAP and ScrollTrigger 3.15.1, kept in `vendor/` under the [GSAP standard licence](https://gsap.com/standard-license).
