@@ -411,11 +411,12 @@ function Reading({ usage }: { usage: EvidenceMap["usage"] }) {
 }
 
 function sourceNotes(s: Source): string {
-  const via = { direct: "read directly", produck: "read through Produck", upload: "text you supplied", snapshot: "saved copy from this project" } as Record<string, string>;
+  const via = { direct: "read directly", produck: "read through Produck", upload: "text you supplied", snapshot: "saved copy from this project", graph: "saved from earlier research" } as Record<string, string>;
   return [
     via[s.via] ?? s.via,
     s.kind.replaceAll("_", " "),
     s.publishedAt ? `published ${s.publishedAt}` : "",
+    s.readAt ? `read ${s.readAt.slice(0, 10)}` : "",
     s.partial ? "incomplete copy" : "",
     s.stale ? "out of date" : "",
     s.nextPage ? `page ${s.nextPage} not read` : "",

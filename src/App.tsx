@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Memory } from "./Memory";
 import { PageTools } from "./PageTools";
 import { Research } from "./Research";
 
@@ -10,11 +11,14 @@ interface Health {
 }
 const VIEWS = [
   ["research", "Research"],
+  ["memory", "Memory"],
   ["pages", "Page tools"],
 ] as const;
 
+const viewNow = () => VIEWS.find(([id]) => location.hash === `#${id}`)?.[0] ?? "research";
+
 export default function App() {
-  const [view, setView] = useState<"research" | "pages">(() => (location.hash === "#pages" ? "pages" : "research"));
+  const [view, setView] = useState(viewNow);
   const [health, setHealth] = useState<Health | null>(null);
 
   useEffect(() => {
@@ -22,7 +26,7 @@ export default function App() {
       .then((r) => r.json())
       .then(setHealth)
       .catch(() => setHealth({ ok: false, mode: "down" }));
-    const follow = () => setView(location.hash === "#pages" ? "pages" : "research");
+    const follow = () => setView(viewNow());
     addEventListener("hashchange", follow);
     return () => removeEventListener("hashchange", follow);
   }, []);
@@ -58,6 +62,9 @@ export default function App() {
       {/* Both stay mounted so switching views does not lose a result. */}
       <main className="flex-1" hidden={view !== "research"}>
         <Research />
+      </main>
+      <main className="flex-1" hidden={view !== "memory"}>
+        <Memory active={view === "memory"} />
       </main>
       <main className="flex-1" hidden={view !== "pages"}>
         <PageTools />
