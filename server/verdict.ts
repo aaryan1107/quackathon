@@ -9,6 +9,8 @@ export const passage = z.strictObject({
   expiresAt: z.iso.datetime().optional(),
   quote: z.string().min(1).max(4096).optional(),
   inaccessible: z.boolean().optional(),
+  /** Put together from a record's data fields, so it is not a quote. */
+  record: z.boolean().optional(),
 });
 export type Passage = z.infer<typeof passage>;
 export function admissible(row: Passage) {

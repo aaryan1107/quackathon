@@ -6,8 +6,8 @@ const STOP = new Set(
     "that the their there these this to us was we were what when where which who why will with you your").split(" ")
 );
 
-/** Enough stemming for "limits"/"limited"/"limit" to meet. */
-const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, "") : w.replace(/s$/, "")).replace(/e$/, "");
+/** Enough stemming for "limits"/"limited"/"limit" to meet. "Exceed" and "speed" do not end in -ed. */
+const stem = (w: string) => (w.length > 4 ? w.replace(/(ing|(?<!e)ed|es|s)$/, "") : w.replace(/s$/, "")).replace(/e$/, "");
 export const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(stem);
 export const queryTerms = (query: string) => [
   ...new Set((query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !STOP.has(w)).map(stem)),

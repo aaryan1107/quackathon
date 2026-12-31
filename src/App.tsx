@@ -56,6 +56,8 @@ export default function App() {
               ? "QuackLens server not running. Start it with npm run dev:server."
             : health.mode === "replay"
               ? "Offline, replaying saved calls"
+              : /is not set/.test(health.error ?? "")
+                ? "No Produck key. Linked pages and pasted text still work."
               : health.ok
                 ? `Produck connected, ${health.servicesCount} services`
                 : `Produck unavailable: ${health.error ?? "unknown reason"}`}

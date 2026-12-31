@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { verify } from "../server/verdict.js";
 import { knowledge } from "../server/knowledge.js";
 
 const base = "http://dbpedia.org/resource/";
@@ -134,4 +136,40 @@ test("operator revocation excludes a source even when a snapshot exists", async(
     assert.equal(r.calls,0);assert.equal(r.evidence.length,0);
     assert.equal((await ask("Which companies did Ada Anson found?",0)).evidence.length,0);
   } finally {delete process.env.QUACK_REVOKED_SOURCES;}
+});
+
+test("a record that holds only the founding year answers when, and settles a statement about it", async () => {
+  const founded = (extra: object) => async () => response({ [base + "Example"]: { [dbo + "foundedBy"]: [uri("Ada_Anson")], ...extra } });
+  const year = (value: string) => ({ [dbo + "foundingYear"]: [{ type: "literal", value }] });
+  const fresh = () => (process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "ql-knowledge-")));
+  for (const value of ["2006", "2006-01-01"]) {
+    fresh();
+    const { evidence } = await knowledge("When was Example founded?", 1, signal, founded(year(value)));
+    assert.deepEqual(evidence.map((e) => [e.text, e.record]), [["Example was founded in 2006.", true]]);
+  }
+  fresh();
+  const claims = ["Example was founded by Ada Anson.", "Example was founded in 1991."];
+  const { evidence } = await knowledge("Who founded Example?", 1, signal, founded(year("2006")), claims);
+  assert.deepEqual(evidence.map((e) => e.text), ["Example was founded by Ada Anson.", "Example was founded in 2006."]);
+  assert.equal(verify(claims[1], evidence).verdict, "CONTRADICTED");
+  assert.equal(verify("Example was founded in 2006.", evidence).verdict, "SUPPORTED");
+  const again = await knowledge("Who founded Example?", 0, signal, undefined, claims);
+  assert.equal(again.evidence.length, 2, "the saved copy settles it too");
+  assert.equal((await knowledge("Who founded Example?", 0, signal, undefined, ["Other was founded in 1991."])).evidence.length, 1);
+  fresh();
+  const both = await knowledge("When was Example founded?", 1, signal, founded({ ...year("1989"), [dbo + "foundingDate"]: [{ type: "literal", value: "1989-08-15" }] }));
+  assert.deepEqual(both.evidence.map((e) => e.text), ["Example was founded on 1989-08-15."], "the full date is enough");
+});
+
+test("a copy saved before a field was read is fetched again", async () => {
+  await ask("Who founded Example?");
+  const dir = join(process.env.QUACK_CACHE_DIR!, "foundation");
+  const scope = join(dir, readdirSync(dir)[0]);
+  const [file] = readdirSync(scope);
+  const { reader, ...old } = JSON.parse(readFileSync(join(scope, file), "utf8"));
+  assert.equal(reader, 2);
+  const text = JSON.stringify(old);
+  rmSync(join(scope, file));
+  writeFileSync(join(scope, `${file.slice(0, 13)}-${createHash("sha256").update(text).digest("hex")}.json`), text);
+  assert.equal((await ask("Who founded Example?")).calls, 1);
 });

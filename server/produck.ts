@@ -26,8 +26,14 @@ export class CallError extends Error {
   }
 }
 
-function getApiKey(): string {
+/** The key, unless it is still the text from the example file. */
+export function produckKey(): string | undefined {
   const key = process.env.PRODUCK_API_KEY?.trim();
+  return key && !/^your_/i.test(key) ? key : undefined;
+}
+
+function getApiKey(): string {
+  const key = produckKey();
   if (!key) {
     throw new CallError("router", "outage", "PRODUCK_API_KEY is not set in .env");
   }
