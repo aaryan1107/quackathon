@@ -21,6 +21,8 @@ export interface Table {
 
 const NUMBER = /^[~≈<>]?\s?[-+−]?\s?[$€£¥₹]?\s?(\d[\d,]*(?:\.\d+)?|\.\d+)\s?(?:%|‰|°[CF]?|[kKmMbB]n?|bn|tn|ms|s|x)?$/;
 const YEAR = /^(1[5-9]|20)\d\d$/;
+/** The heading over values that were matched to their names. It is our wording, not the page's. */
+export const MATCHED = ["Label", "Value, matched by position"];
 export const isNumber = (text: string) => NUMBER.test(text.trim());
 /** More words than any page holds. */
 const MAX_WORDS = 20_000;
@@ -260,9 +262,19 @@ function named([head, ...body]: string[][]): boolean {
   });
 }
 
-/** A table has short cells and a name for every column. Two columns of prose have neither. */
+/** A number, a mark, or a number with a short unit: "3", "Yes", "$12", "50 GB". */
+const isValue = (text: string) => isNumber(text) || MARK.test(text) || /^\D{0,2}\d[\d.,]*\s?[\p{L}/%]{0,5}$/u.test(text);
+
+/**
+ * A table has short cells, a name of its own for every column, and at least one column of plain values with an
+ * entry in each row. Newsletter columns, addresses and the second line of a wrapped cell do not.
+ */
 function isTable(rows: string[][] | null): rows is string[][] {
   if (!rows || rows.length < 3) return false;
+  const [head, ...body] = rows;
+  if (new Set(head.map((name) => name.toLowerCase())).size < head.length) return false;
+  const plain = head.map((_, c) => c).filter((c) => c > 0 && body.some((r) => r[c]) && body.every((r) => !r[c] || isValue(r[c])));
+  if (!body.every((r) => plain.some((c) => r[c]))) return false;
   const filled = rows.flat().filter(Boolean);
   const words = filled.map((c) => c.split(/\s+/).length);
   return (
@@ -273,6 +285,32 @@ function isTable(rows: string[][] | null): rows is string[][] {
     words.reduce((a, b) => a + b, 0) / words.length <= 4 &&
     words.every((n) => n <= 12)
   );
+}
+
+const centre = (row: Cell[]) => median(row.map((c) => (c.box[1] + c.box[3]) / 2));
+
+/**
+ * Whether a line just above or below belongs to these rows but found no place in them. It may be the rest of a
+ * wrapped cell, such as "before 1 May" under "Yes", or a heading over several columns. Without it a row can say
+ * the opposite of the page, so the whole table is left as text. A sentence that runs across the columns is separate.
+ */
+function isCut(rows: Cell[][], from: number, to: number): boolean {
+  const at = rows.slice(from, to).map(centre);
+  const gaps = at.slice(1).map((y, i) => y - at[i]);
+  // Two lines closer together than the rest are one row that wrapped.
+  if (gaps.length > 2 && Math.min(...gaps.slice(1)) < Math.max(...gaps.slice(1)) * 0.75) return true;
+  const columns: number[][] = [];
+  for (const { box } of rows.slice(from, to).flat().sort((a, b) => a.box[0] - b.box[0])) {
+    const last = columns.at(-1);
+    if (last && box[0] < last[1]) last[1] = Math.max(last[1], box[2]);
+    else columns.push([box[0], box[2]]);
+  }
+  return [[from - 1, from], [to, to - 1]].some(([line, edge]) => {
+    const row = rows[line];
+    if (!row || Math.abs(centre(row) - centre(rows[edge])) > median(gaps) * 1.2) return false; // the rest of a cell is no further off than a row
+    const crossed = columns.filter(([a, b]) => row[0].box[0] < b && row[0].box[2] > a).length;
+    return row.length > 1 || crossed < 2 || row[0].box[0] > columns[0][1];
+  });
 }
 
 /** Words with text and a box that can be measured. */
@@ -301,6 +339,7 @@ export function tables(words: Word[]): Table[] {
         while (rows[i + 1]?.length >= 2) i++;
         break;
       }
+      if (isCut(rows, i, stop)) continue;
       const boxes = run.flat().map((c) => c.box);
       const edge = (k: number) => boxes.reduce((n, b) => Math[k < 2 ? "min" : "max"](n, b[k]), boxes[0][k]);
       out.push({ rows: found, box: [0, 1, 2, 3].map(edge) });
@@ -334,5 +373,5 @@ export function chartText(words: Word[]): string {
   const found = rowsOf(placed(words)).flat();
   const height = median(found.map((c) => c.box[3] - c.box[1]));
   const pairs = pairValues(found.map((c) => ({ text: c.text, left: c.box[0], right: c.box[2], x: (c.box[0] + c.box[2]) / 2, y: (c.box[1] + c.box[3]) / 2 })), height * 0.6);
-  return pairs ? markdown([["Label", "Value, matched by position"], ...pairs]) : "";
+  return pairs ? markdown([MATCHED, ...pairs]) : "";
 }

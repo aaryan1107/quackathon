@@ -103,3 +103,20 @@ test("a row that did not fit in the result does not count as an answer", async (
   assert.ok(!candidates(short).includes("| Team | 55 |"), JSON.stringify(short.evidence));
   unexamined(short);
 });
+
+test("review: the heading we put over matched values does not answer a question about something else", async () => {
+  const share = ["Norway", "Brazil", "Germany"].map((n, i) => T(60 + i * 80, 220, n)).join("") + ["99.0%", "86.6%", "59.1%"].map((v, i) => T(60 + i * 80, 100 + i * 10, v)).join("");
+  const none = async (body: string, question: string) => {
+    const map = await ask(body, question);
+    assert.deepEqual(candidates(map), [], question);
+    assert.notEqual(map.status, "found", question);
+  };
+  await none(`<svg><title>Share of electricity from renewables</title>${share}</svg>`, "What is the value of Norway's coal share?");
+  for (const q of ["What is the value of Team churn?", "What is the value of the Team refund?", "What is the Team plan's storage value?", "What is the label value of Free storage?", "What value does the chart show for Team churn?"]) await none(printed, q);
+});
+
+test("review: prose does not answer a question about a chart", async () => {
+  const none = async (body: string, question: string) => assert.notEqual((await ask(body, question)).status, "found", question);
+  await none(`<p>Our chart of accounts was migrated.</p><h2>Norway</h2><p>Norway recorded 4 storms in May.</p>`, "How many storms does the chart show for Norway?");
+  await none(`<p>This chart is updated monthly. The pricing chart is on another page.</p><p>Team support is available by email on weekdays.</p>`, "What does the chart show for Team support?");
+});

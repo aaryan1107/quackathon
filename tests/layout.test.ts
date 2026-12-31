@@ -191,3 +191,17 @@ test("empty, broken and very large input neither throws nor stalls", () => {
   pairValues(Array.from({ length: 400 }, (_, i) => L((i % 20) * 30, Math.floor(i / 20) * 30, i % 2 ? String(i) : `n${i}`)));
   assert.ok(Date.now() - start < 5000, `${Date.now() - start} ms`);
 });
+
+test("review: a table whose cells wrap, or that has no plain values, stays text", () => {
+  const at = [10, 160, 300, 440];
+  const put = (rows: string[][], pitch = 20): Word[] =>
+    rows.flatMap((row, y) => row.flatMap((cell, c) => { let x = at[c]; return cell.split(" ").filter(Boolean).map((text) => { const box = [x, y * pitch, x + text.length * 6, y * pitch + 11]; x = box[2] + 4; return { text, box }; }); }));
+  const text = (rows: string[][]) => assert.deepEqual(tables(put(rows)), [], JSON.stringify(rows));
+  text([["Ticket", "Refundable", "Exchange"], ["Flexible", "Yes", "Yes"], ["Saver", "Yes", "No"], ["", "before 1 May"], ["Promo", "No", "No"], ["Group", "Yes", "No"]]);
+  text([["Visitor", "Weekday", "Weekend"], ["Child", "$4", "$6"], ["Senior", "$5", "$7"], ["Adults who are", "$18", "$22"], ["not members"], ["Members", "$9", "$11"]]);
+  text([["", "Europe", "", "Asia"], ["Product", "Q1", "Q2", "Q3"], ["Apples", "10", "20", "30"], ["Pears", "11", "21", "31"]]);
+  text([["Product", "Q1", "Q2", "Q1"], ["Apples", "10", "20", "30"], ["Pears", "11", "21", "31"]]);
+  text([["Dogs are welcome on", "Parking charges at", "The library closes"], ["the beach but they", "the harbour rise in", "for repairs in June"], ["are banned there", "visitors pay thirty", "until it reopens in"]]);
+  text([["Late fee", "Twenty pounds"], ["Renewal fee", "Ten pounds"], ["Lost card fee", "Five pounds"]]);
+  assert.equal(tables(put([["Ticket", "Refundable", "Price"], ["Flexible", "Yes", "$40"], ["Saver", "No", "$20"], ["Promo", "No", "$10"]])).length, 1);
+});

@@ -1,7 +1,7 @@
 // Values a chart states in its own markup. Drawing alone is never measured: a bar with no printed value stays unread.
 import type * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
-import { isNumber, markdown, pairValues, type Label } from "./layout.js";
+import { isNumber, markdown, MATCHED, pairValues, type Label } from "./layout.js";
 import { looksLikeInstruction, stripInvisible } from "./sanitize.js";
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -206,7 +206,7 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
     const used = new Set([...pairs.flat(), ...intro]);
     const rest = labels.map((l) => l.text).filter((t) => /\p{L}/u.test(t) && !isNumber(t) && !used.has(t));
     const about = rest.length ? [`Chart labels: ${rest.slice(0, 20).join("; ")}`] : [];
-    return { title: title || rest[0] || "", text: [...intro, ...about, markdown([["Label", "Value, matched by position"], ...pairs])].join("\n") };
+    return { title: title || rest[0] || "", text: [...intro, ...about, markdown([MATCHED, ...pairs])].join("\n") };
   }
   if (!labels.length || (!figure && (labels.length < 3 || !labels.some((l) => /\d/.test(l.text))))) return null;
   return { title, text: [...intro, `Chart labels: ${listed(labels.map((l) => l.text)).join("; ")}`].join("\n") };
