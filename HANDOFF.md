@@ -105,3 +105,7 @@ Status vocabulary: found, partial, blocked, not_found. An absent answer applies 
 Run the same agent and questions with ordinary tools versus QuackLens. Count internal and external model work, tool output, follow-ups, retries, failures, credits and wall time. Target at least 20% fewer aggregate model tokens with no fewer correct answers and no more confident mistakes. 40% is a stretch target. Report cache reuse separately from actual Produck workflow replay.
 
 Show real multi-API execution, dynamic discovery and a live working demo. Prepare a video under three minutes, a short write-up and a reviewed public submission. Target 31 Dec 2026 at 7:30 PM IST internally. The deck lists 1 Jan at 8 PM IST. Confirm the official deadline before relying on extra time. No keys, private recordings, chat histories or client data in Git, Notion or the demo.
+
+## 31 December integration branch
+
+The earlier parallel-lane instructions are historical. For the additive adaptive workbench, [implementation status](docs/IMPLEMENTATION_STATUS.md) maps the commits, tests and remaining limitations. Start with the [demo runbook](docs/DEMO_RUNBOOK.md). The original research and evaluation contracts are preserved.
