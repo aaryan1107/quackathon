@@ -3,7 +3,7 @@ import { z } from "zod";
 import { cacheMode } from "./cache.js";
 import { operational, corpusStatus } from "./corpus.js";
 import { knowledge, knowledgeProvider } from "./knowledge.js";
-import { pairHealth, scorePairs } from "./neural.js";
+import { pairHealth, pairs, scorePairs } from "./neural.js";
 import { dense, fallback, likeness, linear, modelHealth, propose } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
@@ -208,10 +208,11 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       if (v.verdict !== "INSUFFICIENT_EVIDENCE") continue;
       const other = restated(v.claim, ranked);
       if (other.verdict !== "SUPPORTED") continue;
-      const scores = await optional("entailment", () => scorePairs("verify", v.claim, texts, signal, (n) => meter(pairHealth().verify.model, n)));
-      if (!scores) break;
+      const found = await optional("entailment", () => pairs("verify", v.claim, texts, signal, (n) => meter(pairHealth().verify.model, n)));
+      if (!found) break;
       level = 4;
-      if (Math.max(...scores) > 0.9) verdicts[i] = { ...other, reworded: true };
+      // Without a contradiction score, a source that disagrees could go unseen.
+      if (found.against && Math.max(...found.scores) > 0.9 && Math.max(...found.against) < 0.5) verdicts[i] = { ...other, reworded: true };
     }
   }
   if (neural && ranked.length && check) {

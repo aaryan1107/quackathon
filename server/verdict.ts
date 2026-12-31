@@ -23,7 +23,7 @@ export function admissible(row: Passage) {
         (!row.expiresAt || Date.parse(row.expiresAt) >= Date.parse(row.acquiredAt))))
   );
 }
-const condition = /\b(only if|unless|except|excluding|but|provided that|subject to|if|however|when|for eligible)\b/i;
+const condition = /\b(only if|unless|except|excluding|but|provided|providing|subject to|if|however|when|for eligible)\b/i;
 /** Words that weaken or limit a statement. Dropping one changes what is claimed. */
 const LIMITS = new Set("not no never neither nor without between either or may might could should probably possibly reportedly allegedly most some few many almost nearly about up under over least most than per unless except excluding but if however when".split(" "));
 const HEDGED = /\b(at least|at most|up to|over|under|about|more|less|fewer|from|nearly|almost|around)\b/i;
@@ -69,7 +69,7 @@ const SAID = /\b(said|says|told|according to|insist(s|ed)|suggest(s|ed)|predict(
 /** "According to the handbook" names the source. "According to the defendant" names a person. */
 const DOCUMENT = /\baccording to (?:[\p{L}\d'’-]+ ){0,6}?(reports?|handbook|page|policy|policies|guide|manual|documentation|docs|website|site|notice|terms|release|records?|schedule|statute|law|contract|agreement|label|specification|spec|dataset|census|register|study|rules?|post)\b/iu;
 /** Left out with the end of a sentence, these take a limit with them: "and Tuesday during August", ", for members". */
-const TAIL_LIMIT = /^(during|for|until|till|through|throughout|in|except|with|without|within|to|among|while|after|before|if|when|unless|only)$/i;
+const TAIL_LIMIT = /^(provided|providing|as|subject|during|for|until|till|through|throughout|in|except|with|without|within|to|among|while|after|before|if|when|unless|only)$/i;
 /** The sentence with one member of a list or one of two joined statements left out: "on Android and iOS" also says "on iOS". */
 function* parts(list: Token[]): Generator<Token[]> {
   yield list;

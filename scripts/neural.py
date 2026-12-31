@@ -22,6 +22,7 @@ if rank and not compact:
 
 @torch.inference_mode()
 def score(query, texts):
+    against = None  # how likely each passage is to contradict the claim, where the model says so
     if compact:
         repeated = [query] * len(texts)
         inputs = tokenizer(*(repeated, texts) if rank else (texts, repeated), padding=True, return_tensors="pt")
@@ -43,7 +44,9 @@ def score(query, texts):
     inputs = inputs.to(device)
     if compact:
         logits = model(**inputs).logits
-        scores = logits[:, 0].sigmoid() if rank else logits.softmax(-1)[:, model.config.label2id["entailment"]]
+        chances = logits.softmax(-1)
+        scores = logits[:, 0].sigmoid() if rank else chances[:, model.config.label2id["entailment"]]
+        against = None if rank else chances[:, model.config.label2id["contradiction"]].tolist()
     elif rank:
         logits = model(**inputs, use_cache=False, logits_to_keep=1).logits[:, -1].float()
         scores = logits[:, tokenizer.convert_tokens_to_ids(["no", "yes"])].softmax(-1)[:, 1]
@@ -52,7 +55,7 @@ def score(query, texts):
         logits = model(**inputs, decoder_input_ids=start, use_cache=False).logits[:, 0].float()
         scores = logits[:, [3, 209]].softmax(-1)[:, 1]
         tokens += len(texts)
-    return {"scores": scores.tolist(), "tokens": tokens}
+    return {"scores": scores.tolist(), "tokens": tokens, **({"against": against} if against else {})}
 
 
 for line in sys.stdin:
