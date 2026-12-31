@@ -4,6 +4,7 @@ import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./
 import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
 import { canReadDirectly, isPublicHost } from "./direct.js";
+import { isHiddenService } from "./guard.js";
 import { transcript } from "./engine.js";
 import { parsePage, readScrape, type RawPage } from "./pages.js";
 import { countTokens, hash, sliceId, type Slice } from "./slices.js";
@@ -51,7 +52,7 @@ export interface Doc {
 export type Input =
   | { kind: "url"; url: string }
   | { kind: "snapshot"; id: string }
-  | { kind: "search_results"; results: Array<{ url: string; title?: string }> }
+  | { kind: "search_results"; results: Array<{ url: string; title?: string }>; dropped?: string[] }
   | Upload;
 
 export interface Upload {
@@ -271,6 +272,7 @@ async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
     const call = await cachedCall(DIRECT, { query: { url: at } });
     const { location, body } = call.response as DirectResponse;
     if (location) {
+      if (isHiddenService(location)) throw new ReadError("hidden_service");
       if (!canReadDirectly(location)) throw new ReadError("redirect_refused");
       if (sameOriginOnly && new URL(location).origin !== new URL(url).origin) throw new ReadError("redirect_refused");
       at = location;
@@ -303,6 +305,8 @@ async function readScraped(url: string): Promise<Doc> {
   if (status >= 400) throw new ReadError(status < 500 ? "page_missing" : "source_failed");
   const title = scrape.metadata?.title;
   const final = URL.parse(String(scrape.metadata?.url ?? ""));
+  // The provider follows redirects itself, so where it ended up can only be checked afterwards.
+  if (final && isHiddenService(final.href)) throw new ReadError("hidden_service");
   return fromPage(
     { url: final && isPublicHost(final.hostname) ? cited(url, final.href) : url, html: scrape.rawHtml, markdown: scrape.markdown, partial: truncated, title: Array.isArray(title) ? title[0] : title },
     "produck",

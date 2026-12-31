@@ -9,6 +9,7 @@ import {
 } from "./analyzer.js";
 import { scrapeBody } from "./produck.js";
 import { cachedCall, DIRECT } from "./cache.js";
+import { refuseHidden } from "./guard.js";
 import { emptyReport, sanitizeHtml, sanitizeMarkdown, tooComplex, type HiddenReport } from "./sanitize.js";
 import { countTokens, sliceHtml, sliceMarkdown, type Slice } from "./slices.js";
 
@@ -219,6 +220,7 @@ export async function loadPage(url: string): Promise<LoadedPage> {
     body: { url, formats: ["rawHtml", "markdown"], onlyMainContent: false },
   });
   const { scrape, truncated } = readScrape(call.response);
+  refuseHidden(String((scrape.metadata as { url?: unknown } | undefined)?.url ?? ""));
   if (truncated && !scrape.markdown?.trim()) throw Error("Incomplete scrape");
   if (
     !truncated &&

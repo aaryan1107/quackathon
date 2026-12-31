@@ -9,7 +9,7 @@ export interface ProduckPayload {
 export type CallKind =
   | "quota" | "outage" | "failed"
   // Refused here, before anything was sent.
-  | "call_budget" | "deadline" | "unpriced_call" | "process_cap" | "replay_miss" | "private_address" | "private_link" | "provider_quota" | "produck_unavailable";
+  | "call_budget" | "deadline" | "unpriced_call" | "process_cap" | "replay_miss" | "private_address" | "hidden_service" | "private_link" | "provider_quota" | "produck_unavailable";
 
 /**
  * Who failed decides what can still be tried. "router" is Produck itself, so every route through it is
