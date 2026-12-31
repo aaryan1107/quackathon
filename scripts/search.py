@@ -1,0 +1,85 @@
+"""Orders the passages of a page for a question: by meaning, then a closer look at the best of them.
+
+Input and output are newline-delimited JSON over private pipes. An order is not a claim that a passage answers.
+"""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import torch
+from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
+
+registry = json.loads(Path(__file__).with_name("neural-models.json").read_text())["search"]
+torch.set_num_threads(4)
+device = "mps" if torch.backends.mps.is_available() else "cpu"
+ASKED = "Represent this sentence for searching relevant passages: "
+CLOSER = 40  # passages each ranking may send to the closer look
+known = {}  # vectors by content. They live as long as this process and are never written to disk.
+
+
+def load(task, kind, **extra):
+    directory = Path(".cache/pairs") / registry[task]["revision"]
+    tokenizer = AutoTokenizer.from_pretrained(directory, local_files_only=True)
+    model = kind.from_pretrained(directory, local_files_only=True, dtype=torch.float32, use_safetensors=True, **extra)
+    return tokenizer, model.eval().to(device)
+
+
+embedder = load("embed", AutoModel, add_pooling_layer=False)
+ranker = load("closer", AutoModelForSequenceClassification)
+used = 0
+
+
+def batches(pair, texts, first=None, size=64, limit=256):
+    """Runs similar lengths together, and gives results back in the order asked."""
+    global used
+    tokenizer, model = pair
+    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+    out = [None] * len(texts)
+    for start in range(0, len(order), size):
+        part = order[start : start + size]
+        chosen = [texts[i] for i in part]
+        inputs = tokenizer([first] * len(part), chosen, truncation="only_second", padding=True, max_length=limit, return_tensors="pt") if first else tokenizer(chosen, truncation=True, padding=True, max_length=limit, return_tensors="pt")
+        used += int(inputs.attention_mask.sum())
+        output = model(**inputs.to(device))
+        rows = torch.nn.functional.normalize(output.last_hidden_state[:, 0], dim=1) if first is None else output.logits[:, -1]
+        for i, row in zip(part, rows.float().cpu()):
+            out[i] = row
+    return out
+
+
+def vectors(texts):
+    keys = [hashlib.sha256(t.encode()).digest() for t in texts]
+    new = {k: t for k, t in zip(keys, texts) if k not in known}
+    if new:
+        if len(known) > 50000:
+            known.clear()
+            new = dict(zip(keys, texts))
+        known.update(zip(new, batches(embedder, list(new.values()))))
+    return torch.stack([known[k] for k in keys])
+
+
+def ranks(scores):
+    place = [0] * len(scores)
+    for n, i in enumerate(sorted(range(len(scores)), key=lambda i: -scores[i])):
+        place[i] = n
+    return place
+
+
+@torch.inference_mode()
+def search(question, passages, words):
+    """words is the word ranker's score for each passage. The three orders are added up by reciprocal rank."""
+    headed = [f"{p['head']}. {p['text']}" if p["head"] else p["text"] for p in passages]
+    asked = batches(embedder, [ASKED + question])[0]
+    by_word, by_meaning = ranks(words), ranks((vectors(headed) @ asked).tolist())
+    close = [i for i in range(len(passages)) if min(by_word[i], by_meaning[i]) < CLOSER]
+    whole = [" ".join(filter(None, [f"{p['head']}." if p["head"] else "", p["before"], p["text"], p["after"]])) for p in (passages[i] for i in close)]
+    looked = dict(zip(close, ranks([float(x) for x in batches(ranker, whole, question)])))
+    return [1 / (61 + by_word[i]) + 1 / (61 + by_meaning[i]) + 1 / (61 + looked.get(i, len(passages))) for i in range(len(passages))]
+
+
+for line in sys.stdin:
+    request = json.loads(line)
+    used = 0
+    scores = search(request["question"], request["passages"], request["words"])
+    print(json.dumps({"scores": scores, "tokens": used}, allow_nan=False), flush=True)

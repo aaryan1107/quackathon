@@ -66,6 +66,8 @@ export interface QuestionResult {
   top: Unit[];
   /** How likely the best near passage is to answer, from 0 to 1. It only decides whether to spend more, never what is confirmed. */
   likely: number;
+  /** Every passage, best first. */
+  ordered: Unit[];
 }
 export interface Ranking {
   questions: Map<string, QuestionResult>;
@@ -558,8 +560,8 @@ export class Pool {
     return kept;
   }
 
-  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage. */
-  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>): Ranking {
+  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage, and order for the places the local search models gave. */
+  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, number>>): Ranking {
     const questions = new Map<string, QuestionResult>();
     const conflicts: Conflict[] = [];
     const omitted = [...this.omitted];
@@ -690,6 +692,8 @@ export class Pool {
             (s.denied ? 0.7 : 1) -
           Math.min(s.unit.text.length, 1000) / 50_000; // near-ties go to the shorter quote
       }
+      const places = order?.get(question.id);
+      if (places) for (const s of scored) s.score = (places.get(s.unit.key) ?? 0) * (this.isPromo(s.unit) ? 0.3 : 1);
       scored.sort((a, b) => b.score - a.score);
       // Other words, same meaning: enough only when the passage states the kind of value asked for.
       if (similarity && asks.length)
@@ -763,15 +767,16 @@ export class Pool {
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
+      const found = places && new Set(ranked.slice(0, READ));
       const near = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || found?.has(s) || s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
         .slice(0, NEAR)
         .map((s) => s.unit);
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
       const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
-      questions.set(question.id, { likely, top: leading, candidates, qualifiers: said, conditions, near: opinions && first ? [] : near.filter((u) => u === near[0] || !within(u, conditions)) });
+      questions.set(question.id, { likely, ordered: scored.map((s) => s.unit), top: leading, candidates, qualifiers: said, conditions, near: opinions && first ? [] : near.filter((u) => u === near[0] || !within(u, conditions)) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

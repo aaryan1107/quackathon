@@ -15,7 +15,7 @@ import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VIS
 import { compare } from "./check.js";
 import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
-import { reader } from "./neural.js";
+import { reader, searcher } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -827,6 +827,30 @@ async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<st
   }
 }
 
+/** Local search models put the passages in order for every question. They find other wording, and nothing becomes a candidate by its place. */
+async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter): Promise<Map<string, Map<string, number>> | undefined> {
+  const search = searcher();
+  if (!search || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
+  const signal = AbortSignal.timeout(Math.min(6000, meter.remainingMs()));
+  const started = Date.now();
+  const places = new Map<string, Map<string, number>>();
+  let ok = true;
+  try {
+    for (const q of state.questions) {
+      const units = words.questions.get(q.id)!.ordered.slice(0, SEARCHED);
+      state.counters.modelCalls++;
+      const scores = await search(q.text, units.map((u) => ({ head: u.slice.path.at(-1)?.slice(0, 120) ?? "", before: u.before ?? "", text: u.columns ? `${u.columns.slice(0, 420)}\n${u.text}` : u.text, after: u.after ?? "" })), units.map((_, i) => -i), signal);
+      places.set(q.id, new Map(units.map((u, i) => [u.key, scores[i]])));
+    }
+  } catch {
+    ok = false; // the word order stands for the rest
+  }
+  state.steps.push({ step: "rank", route: "local search models", ok, ...(ok ? {} : { reason: "model_unavailable" }), ms: Date.now() - started });
+  return places.size ? places : undefined;
+}
+/** The most passages the search models look at for one question. */
+const SEARCHED = 2000;
+
 /** Local readers look at the best passages for every question. Without them the word rules decide, and usage.read is absent. */
 async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Meter): Promise<{ opinions?: Map<string, Map<string, number>>; unchecked: Set<string> }> {
   const unchecked = new Set<string>();
@@ -1248,11 +1272,12 @@ export async function research(request: unknown): Promise<EvidenceMap> {
       state.ended = meter.stopped ?? state.ended;
     });
     const pool = new Pool(state.docs, state);
-    const similarity = await byMeaning(state, pool, meter);
-    const first = pool.rank(similarity);
+    const order = await bySearch(state, pool, pool.rank(), meter);
+    const similarity = order ? undefined : await byMeaning(state, pool, meter);
+    const first = pool.rank(similarity, undefined, order);
     const { opinions, unchecked } = await byReading(state, pool, first, meter);
-    const ranking = opinions ? pool.rank(similarity, opinions) : first;
-    const map = buildMap(state, ranking, meter, !!similarity, !!opinions, unchecked);
+    const ranking = opinions ? pool.rank(similarity, opinions, order) : first;
+    const map = buildMap(state, ranking, meter, !!(similarity ?? order), !!opinions, unchecked);
     state.counters.elapsedMs = map.usage.elapsedMs;
     state.ranked = [...ranking.omitted, ...state.extraOmitted];
     state.map = map;

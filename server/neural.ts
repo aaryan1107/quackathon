@@ -124,7 +124,7 @@ export const meaning = (): MeaningModel | null =>
   customMeaning ?? (process.env.QUACK_MEANING === "on" && existsSync(python) && existsSync(`.cache/pairs/${meaningRevision}/model.safetensors`) ? meaningModel : null);
 export { meaningName };
 
-// ------------------------------------------------------------------------------------------- readers
+// -------------------------------------------------------------------------------------------- search
 
 export interface ReadPassage {
   /** Read for context. The answer cannot come from here. */
@@ -132,6 +132,33 @@ export interface ReadPassage {
   text: string;
   after: string;
 }
+export interface SearchPassage extends ReadPassage {
+  /** The heading it stands under. */
+  head: string;
+}
+/** A place for every passage, higher is better. words is what the word ranker gave each one. */
+export type Searcher = (question: string, passages: SearchPassage[], words: number[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<number[]>;
+const searchModels = Object.values(models.search);
+const searches = runner("scripts/search.py", 300000);
+let queue: Promise<unknown> = Promise.resolve();
+const searchModel: Searcher = async (question, passages, words, signal, count) => {
+  const mine = queue.then(() => {
+    signal.throwIfAborted();
+    return searches([], { question, passages, words }, z.object({ scores: z.array(z.number()).length(passages.length), tokens: z.number().int().positive() }), 1_000_000, signal);
+  });
+  queue = mine.catch(() => {});
+  const { scores, tokens } = await mine;
+  count?.(tokens);
+  return scores;
+};
+let customSearch: Searcher | null = null;
+/** Tests swap the models out here. */
+export const setSearcher = (s: Searcher | null) => void (customSearch = s);
+export const searcher = (): Searcher | null =>
+  customSearch ?? (process.env.QUACK_SEARCH !== "off" && existsSync(python) && searchModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`)) ? searchModel : null);
+
+// ------------------------------------------------------------------------------------------- readers
+
 /** For each passage, how strongly its own words answer the question. Below zero means "no answer here" is likelier. */
 export type Reader = (question: string, passages: ReadPassage[], signal: AbortSignal, count?: (tokens: number) => void) => Promise<number[]>;
 

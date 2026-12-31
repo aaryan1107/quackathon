@@ -65,8 +65,23 @@ We did not train or change either model. Any score on SQuAD training articles is
 
 - **On and off:** `budget.localModel: false`, or `maxCalls: 0` without `localModel`, uses the word rules alone. `QUACK_READER=off` turns the readers off for the whole server. `usage.read: true` in a result means they decided.
 - **Rules they cannot overrule:** a passage about another version, name, measure, count or number is never promoted. They do not turn down a passage for a yes or no question, or one that asks two things.
-- **When they fail:** requests wait for each other, up to 30 seconds each. If the readers are missing or fail, the word rules decide, `usage.read` is absent and the trace has a `read` step with `ok: false`.
+- **When they fail:** the readers get at most 12 seconds of a request. If they do not finish, the word rules decide, each affected question has a gap `answer_unchecked`, its label is `unchecked_candidate` instead of `candidate`, and the result is not kept for repeat questions. If they are not installed, the word rules decide and `usage.read` is absent.
 - **Lifetime:** the worker is released after five idle minutes. Text stays on the machine.
+
+## Search inside a page
+
+Long papers often answer in other words than the question. When two small models are installed and the request allows a local model, they put the passages of a page in order before the readers look at them. Three orders are added up by reciprocal rank: the word ranker's, one by meaning, and a closer look at the best 40 of each.
+
+| Job | Model | Licence | Trained by its publisher on |
+|---|---|---|---|
+| meaning | [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), BAAI | MIT | a very large public mix of web, encyclopedia, forum and paper text ([BGE](https://github.com/FlagOpen/FlagEmbedding)), so it may have seen test pages |
+| closer look | [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) | Apache-2.0 | MS MARCO |
+
+```sh
+.venv/bin/python scripts/neural-install.py search
+```
+
+A place in this order never makes a passage a candidate. `QUACK_SEARCH=off` turns it off. It gets at most 6 seconds, and the word order stands if it fails. Vectors are kept in memory by content while the worker lives, for up to five idle minutes, and are not written to disk.
 
 ## Wording check in Verify, experimental
 

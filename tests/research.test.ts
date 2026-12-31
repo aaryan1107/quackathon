@@ -68,7 +68,7 @@ beforeEach(() => {
   process.env.QUACK_CACHE_MODE = "live";
   process.env.QUACK_MAX_LIVE_CALLS = "1000";
   process.env.QUACK_SEMANTIC = "off";
-  process.env.QUACK_READER = "off";
+  process.env.QUACK_READER = process.env.QUACK_SEARCH = "off";
   setEmbedder(null);
   setReader(null);
   forgetLimits();
