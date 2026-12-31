@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { verify } from "../server/verdict.js";
-import { knowledge } from "../server/knowledge.js";
+import { knowledge, worded } from "../server/knowledge.js";
 
 const base = "http://dbpedia.org/resource/";
 const dbo = "http://dbpedia.org/ontology/";
@@ -181,4 +181,11 @@ test("a founding date can be asked for in the usual ways", async () => {
     assert.deepEqual([evidence.map((e) => e.text), calls], [["Example was founded in 1989, on 15 August."], 0], q);
   }
   for (const q of ["In what year was Example sold?", "In what year was Example's rival founded by Ada Anson closed?"]) assert.equal((await ask(q, 0)).evidence.length, 0, q);
+});
+
+test("a record is worded plainly, and an unusual date is never bent", () => {
+  const founded = (object: string) => worded({ subject: "Example", predicate: "foundingDate", object });
+  assert.equal(founded("1976"), "Example was founded in 1976.");
+  assert.equal(founded("1976-04-01"), "Example was founded in 1976, on 1 April.");
+  for (const odd of ["1976-04", "1976-1980", "1976-04-00", "1976-13-15", "-0500-08-15", "1976-04-01T00:00:00Z"]) assert.equal(founded(odd), `Example was founded on ${odd}.`);
 });

@@ -185,14 +185,16 @@ const TOPICS: [RegExp, Relation][] = [
   [/\b(?:owns|subsidiar(?:y|ies))\b/i, "subsidiary"],
 ];
 
-/** A record as a plain sentence, so that a claim about it reads the same way. */
-function worded({ subject, predicate, object }: Edge): string {
-  const [year, month, day] = object.split("-");
+/** A record as a plain sentence, so that a claim about it reads the same way. An unusual date is given as it stands. */
+export function worded({ subject, predicate, object }: Edge): string {
+  const [, year, month, day] = /^(\d{4})(?:-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$/.exec(object) ?? [];
   switch (predicate) {
     case "foundedBy": return `${subject} was founded by ${object}.`;
-    case "foundingDate": return `${subject} was founded in ${year}${day ? `, on ${Number(day)} ${MONTHS[Number(month) - 1]}` : ""}.`;
+    case "foundingDate":
+      if (!year) return `${subject} was founded on ${object}.`;
+      return `${subject} was founded in ${year}${day ? `, on ${Number(day)} ${MONTHS[Number(month) - 1]}` : ""}.`;
     case "industry": return `${subject} operates in the ${object}${/\bindustry$/i.test(object) ? "" : " industry"}.`;
-    case "subsidiary": return `${subject} owns ${object}.`;
+    case "subsidiary": return `${subject} has subsidiary ${object}.`;
     default: return `${subject} has ${predicate} ${object}.`;
   }
 }
