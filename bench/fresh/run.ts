@@ -1,5 +1,5 @@
 // Runs a held-out set through the real MCP server of any checkout, and saves every reply for scoring.
-//   node --import tsx bench/fresh/run.ts LABEL [--server DIR] [--neural] [--set FILE] [--only research|pairs] [--parallel N]
+//   node --import tsx bench/fresh/run.ts LABEL [--server DIR] [--neural] [--set FILE] [--only research|pairs] [--parallel N] [--env NAME=VALUE ...]
 // Times are only comparable with --parallel 1, the default. The pair model takes one request at a time, so pairs never run side by side.
 // Offline: no provider key, no outside call. Replies stay in .cache/fresh1/runs, which is not committed.
 import { execFileSync, spawn } from "node:child_process";
@@ -20,10 +20,11 @@ const { docs, pairs } = JSON.parse(readFileSync(flag("--set", ".cache/fresh1/set
 const commit = execFileSync("git", ["-C", cwd, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
 const dirty = execFileSync("git", ["-C", cwd, "status", "--porcelain", "--", "server"], { encoding: "utf8" }).trim() !== "";
 
+const switches = Object.fromEntries(args.flatMap((a, i) => (args[i - 1] === "--env" ? [a.split("=")] : [])));
 const port = String(3200 + Math.floor(Math.random() * 700));
 const env = {
   PATH: process.env.PATH!, PORT: port, QUACK_CACHE_DIR: mkdtempSync(join(tmpdir(), "fresh-")), QUACK_OUTCOMES: "0",
-  QUACK_PUBLIC_LOOKUP: "off", QUACK_PRODUCK_APPS: "off", QUACK_WEB_FALLBACK: "off", ...(neural ? {} : { QUACK_SEMANTIC: "off" }),
+  QUACK_PUBLIC_LOOKUP: "off", QUACK_PRODUCK_APPS: "off", QUACK_WEB_FALLBACK: "off", ...(neural ? {} : { QUACK_SEMANTIC: "off" }), ...switches,
 };
 const memory = 'data:text/javascript,setInterval(()=>console.log("RSS "+process.memoryUsage.rss()),200).unref()';
 const server = spawn(process.execPath, ["--import", memory, "--import", "tsx", "server/index.ts"], { cwd, env, stdio: ["ignore", "pipe", "inherit"] });
@@ -53,7 +54,7 @@ async function pool<T>(items: T[], work: (item: T) => Promise<void>) {
 
 async function main() {
   await new Promise<void>((ok) => server.stdout!.on("data", (d) => String(d).includes("listening") && ok()));
-  const out: any = { label, commit, dirty, neural, parallel: Number(flag("--parallel", "1")), questions: {}, pairs: {} };
+  const out: any = { label, commit, dirty, neural, switches, parallel: Number(flag("--parallel", "1")), questions: {}, pairs: {} };
   if (only !== "pairs")
     await pool([...docs.entries()], async ([i, d]: any) => {
       const client = await connect(`fresh-${i}`);

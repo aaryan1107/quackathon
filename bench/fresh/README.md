@@ -22,6 +22,8 @@ node bench/fresh/audit.mjs LABEL--gpt-oss-20b                      # where wrong
 - On the old development set the runner gives the known 16/48, 46/48 and 2/48.
 - Every run starts with an empty cache folder. Failed requests are counted apart and never as an abstention.
 - **Not covered:** pricing tables, policies, transcripts, conflicting pages and missing conditions. Public labels contain some noise, and a model may have seen these texts in training.
+- **Choosing the answering setup.** The first setup, `strict-low`, refused 66 of 100 answerable questions even with the whole document, so it measures the model's caution more than the material. Its results are kept. The replacement is chosen on 48 development questions with whole documents only, before it sees a fresh question or a QuackLens reply: most questions handled correctly (right answers plus right refusals), then fewer invented answers, then less time. Every version is then answered with that one setup.
+- A reply where the local readers did not run is counted as unavailable, not as an abstention.
 - An answer given to a question the document does not answer is reported on its own. It is not the same number as a false candidate, which is only what the map labels.
 - `audit.mjs` never changes a grade. Verdicts from reading the answers are printed beside the automatic ones, with who read them.
 - Answers are graded by word overlap, not by a person. The harness makes one `research` call per question, so tool choice by an agent is not tested.
