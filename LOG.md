@@ -4,14 +4,18 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** nothing open. Everything built so far is on main.
-- **Next:** make the repository public, record the video, submit before 1 January 2027, 8 PM.
+- **Doing:** Aaryan's side is finishing the engine. Tirth is checking answer keys. A website is ready and needs a host.
+- **Next:** freeze the code, record the video, submit before 1 January 2027, 8 PM.
 - **Blocked:** nothing.
 
 ## Done
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Website: a duck dives through a sea of words as you scroll. Built by Opus, first version compared with one by Gemini Neon | PR 23, `site/` |
+| 31 Dec | Verify shows the closest sentences and notices sources that disagree. Review findings fixed | PR 27, PR 28 |
+| 31 Dec | 24 unseen questions written by Gemini: Search 6/6, Verify 0/6, Integrated 0/4 | [Report](bench/evaluation/reports/2026-12-31-unseen.md) |
+| 31 Dec | First run on a fresh clone with Node 24: everything starts, six findings for the demo | [Report](bench/evaluation/reports/2026-12-31-first-run.md) |
 | 31 Dec | Nine bugs found by checking the code against the design, each with a test | `tests/honest-results.test.ts` |
 | 31 Dec | npm audit: 6 warnings to 0 | `vendor/domutils`, `package.json` |
 | 31 Dec | Agent review of PR 7, 5 confirmed bugs fixed | PR 7 |
@@ -32,6 +36,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | Problem | How we found it | Cause | Solution |
 | --- | --- | --- | --- |
+| Verify passed claims that a page only reported or doubted, such as "According to the defendant, the witness lied" | Sonnet review | Parts of a sentence could be cut off, and with them who said it | Views, denials and trailing limits now count, and a quote is judged with its whole sentence. 0 of 160 wrong claims pass |
+| Verify called true claims "insufficient evidence" when the page used other words | 24 unseen questions written by Gemini | It needs a near copy of one sentence | A looser matcher passed 7 of 60 wrong claims on fresh questions, so it was dropped. Verify now shows the closest sentences instead |
 | Six npm security warnings with no compatible fix | `npm audit` | cheerio 1.2 needs helpers that the patched domutils 4 dropped | Use the patched version with a two-line adapter that adds them back. Eight real pages parse exactly as before. Remove the adapter once cheerio supports domutils 4 |
 | Orders to the agent could hide in a name or title | Sonnet review of PR 7 | Invisible characters split the words, and author names were not checked | Ignore invisible characters when checking, and drop such names |
 | "pricing/billing" was taken for a GitHub repository | Sonnet review of PR 7 | Any two words with a slash matched | Need a word such as release, changelog or library beside it |
@@ -73,4 +79,4 @@ What we are doing, what is done, which problems came up and how each was solved.
 - **Videos over about 40 minutes** are read in part, and the result says so. Reading the rest needs a connected Supadata account.
 - **The draft check is experimental.** On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions. False alarms on 5 good answers were 0, 1, 1 and 0.
 - **Slack data** was not used. No connection was available, and private messages would need consent.
-- No person has reviewed the code or the answer keys. Tested on Node 26.13 only.
+- No person has reviewed the code or the answer keys. Tested on Node 24.16 and 26.13.
