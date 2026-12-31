@@ -9,6 +9,8 @@ this file alone. The salt, questions and keys stay in .cache. Only the hash of t
 Needs pyarrow and the raw files in .cache/fresh1/raw.
   python3 bench/fresh/build.py fresh1            # wiki, papers and pairs
   python3 bench/fresh/build.py fresh2 papers     # papers only, none from fresh1, for models trained on SQuAD
+  python3 bench/fresh/build.py fresh3 final      # for one last check: QASPER training papers, IBM support pages
+                                                 # (TechQA, Apache 2.0) and new pairs, nothing from fresh1 or fresh2
 """
 import hashlib, json, pathlib, re, secrets, sys
 
@@ -16,7 +18,7 @@ import pyarrow.parquet as pq
 
 CACHE = pathlib.Path(__file__).resolve().parents[2] / ".cache"
 RAW, FIRST = CACHE / "fresh1" / "raw", CACHE / "fresh1" / "set.json"
-NAME, PAPERS = sys.argv[1], "papers" in sys.argv
+NAME, PAPERS, FINAL = sys.argv[1], "papers" in sys.argv, "final" in sys.argv
 DIR = CACHE / NAME
 DIR.mkdir(exist_ok=True)
 OUT = DIR / "set.json"
@@ -55,7 +57,7 @@ def wiki(articles=15):
             return docs
 
 
-def papers(each=40, files=("test",), skip=()):
+def papers(each=40, files=("test",), skip=(), annotators=2, longest=10**9):
     yes, no = [], []
     for pid, p in [x for f in files for x in json.loads((RAW / f"qasper-{f}-v0.3.json").read_text()).items()]:
         if p["title"] in skip:
@@ -69,10 +71,12 @@ def papers(each=40, files=("test",), skip=()):
                     paras.append(x)
                     lines.append(x)
         doc = {"kind": "paper", "title": p["title"], "paras": paras, "content": "\n\n".join(lines)}
+        if len(doc["content"]) > longest:
+            continue
         for qa in p["qas"]:
             got = [a["answer"] for a in qa["answers"]]
             q = {"id": qa["question_id"], "q": qa["question"].strip()}
-            if len(got) >= 2 and all(a["unanswerable"] for a in got):
+            if len(got) >= annotators and all(a["unanswerable"] for a in got):
                 no.append((doc, {**q, "gold": [], "answers": []}))
             elif not any(a["unanswerable"] for a in got):
                 short = [a for a in got if len(a["extractive_spans"]) == 1 and len(a["extractive_spans"][0].split()) <= 12]
@@ -87,32 +91,52 @@ def papers(each=40, files=("test",), skip=()):
     return list(picked.values())
 
 
+def support(want=40):
+    """Support pages with a short answer copied from the page. TechQA names no page for its unanswerable questions, so none are used."""
+    docs = {}
+    for r in sorted(json.loads((RAW / "techqa.json").read_text()), key=lambda r: rank(r["id"])):
+        if r["is_impossible"] or len(r["contexts"]) != 1 or len(r["question"]) > 400 or len(r["answer"].split()) > 25:
+            continue
+        name, page = r["contexts"][0]["filename"], r["contexts"][0]["text"]
+        paras = [x.strip() for x in page.split("\n") if x.strip()]
+        gold = [i for i, x in enumerate(paras) if r["answer"].strip() in x]
+        if gold and len(page) < 60000 and name not in docs:
+            title = paras[0][:120]
+            docs[name] = {"kind": "support", "title": title, "paras": paras, "content": "\n\n".join(paras), "qs": [{"id": r["id"], "q": re.sub(r"\s+", " ", r["question"]).strip(), "gold": gold, "answers": [r["answer"].strip()]}]}
+    return list(docs.values())[:want]
+
+
 def tidy(s):
     s = re.sub(r"\s+([,.;:!?%)\]])", r"\1", s.replace("``", '"').replace("''", '"'))
     return re.sub(r"\s+", " ", re.sub(r"([(\[$£€])\s+", r"\1", re.sub(r"\s+('s|n't|'re|'ve|'ll|'d)\b", r"\1", s))).strip()
 
 
-def pairs():
-    paws, vita, seen = {1: [], 0: []}, {}, set()
+def pairs(old=()):
+    paws, vita, seen = {1: [], 0: []}, {}, {norm(p["page"]) for p in old if "page" in p}
+    before = {p["id"] for p in old}
     for r in sorted(pq.read_table(RAW / "paws-test.parquet").to_pylist(), key=lambda r: rank(f"paws{r['id']}")):
         a, b = tidy(r["sentence1"]), tidy(r["sentence2"])
-        if a != b:
+        if a != b and f"paws-{r['id']}" not in before:
             paws[r["label"]].append({"id": f"paws-{r['id']}", "source": "paws", "claim": b, "evidence": a, "label": "same" if r["label"] else "different"})
     rows = [json.loads(line) for line in (RAW / "vitaminc-test.jsonl").open()]
     for r in sorted(rows, key=lambda r: rank(r["unique_id"])):
-        if r["revision_type"] != "real" or "\ufffd" in r["claim"] + r["evidence"] or r["page"] in seen or norm(r["page"]) in used:
+        if r["revision_type"] != "real" or "\ufffd" in r["claim"] + r["evidence"] or norm(r["page"]) in seen or norm(r["page"]) in used:
             continue
-        seen.add(r["page"])  # one per page, so pairs are independent
+        seen.add(norm(r["page"]))  # one per page, so pairs are independent
         label = {"SUPPORTS": "same", "REFUTES": "refuted", "NOT ENOUGH INFO": "not_enough"}[r["label"]]
         vita.setdefault(label, []).append({"id": f"vita-{r['unique_id']}", "source": "vitaminc", "claim": tidy(r["claim"]), "evidence": tidy(r["evidence"]), "page": r["page"].replace("_", " "), "label": label})
     return paws[1][:25] + vita["same"][:25] + paws[0][:50] + vita["refuted"][:25] + vita["not_enough"][:25]
 
 
-if PAPERS:
-    docs = papers(60, ("test", "dev"), {d["title"] for d in json.loads(FIRST.read_text())["docs"]})
+first = json.loads(FIRST.read_text()) if PAPERS or FINAL else {}
+if FINAL:
+    second = json.loads((CACHE / "fresh2" / "set.json").read_text())
+    docs = papers(100, ("train",), {d["title"] for s in (first, second) for d in s["docs"]}, 1, 64000) + support()  # what the answering model can read whole
+elif PAPERS:
+    docs = papers(60, ("test", "dev"), {d["title"] for d in first["docs"]})
 else:
     docs = wiki() + papers()
-out = {"docs": docs, "pairs": [] if PAPERS else pairs()}
+out = {"docs": docs, "pairs": [] if PAPERS else pairs(first.get("pairs", []))}
 data = json.dumps(out, ensure_ascii=False, sort_keys=True)
 OUT.write_text(data)
 (DIR / "SALT").write_text(SALT)
