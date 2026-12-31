@@ -89,6 +89,7 @@ for (const [statement, text, quote] of [
   ["The vaccine causes autism.", "Critics claim the drug is safe and the vaccine causes autism."],
   ["The museum is open on Monday.", "The museum is open on Monday and Tuesday during August."],
   ["Entry is free.", "Entry is free, for members."],
+  ["Marsh Tip accepts cans, jars and bottles.", "Marsh Tip accepts cans, jars and bottles, provided all of them are rinsed."],
   ["The bridge is safe.", "The mayor said the road is closed and the bridge is safe."],
   ["Mina won the race.", "Leo dreamed that he sang, and Mina won the race."],
   ["March published the report.", "The report was published by March."],

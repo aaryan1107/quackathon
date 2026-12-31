@@ -13,6 +13,9 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Website: navbar, footer, a colour for each section and GSAP transitions by Gemini Neon through Antigravity, adjusted by Claude. Names removed. Checked from 360 to 2400 px, with keyboard, reduced motion and no JavaScript | `site-paper/`, branch `quacklens-paper-site` |
+| 31 Dec | Verify now sees a condition that starts with "provided" | `server/verdict.ts` |
+| 31 Dec | Tried and not merged: accept other wording when the rules and a small local model agree. On the last two unseen sets it found 5 of 30 true claims against 2, but passed 2 of 60 wrong ones against 0 | branch `verify-model` |
 | 31 Dec | Everything checked again in a fresh clone: 289 tests, types, build, 9/9 failure cases, all links, no keys or private emails in the history | `main` |
 | 31 Dec | The paper website is live, with the claim checker, more features and how it was checked | [Website](https://aaryan1107.github.io/quackathon/), `site-paper/` |
 | 31 Dec | The root address of the website showed a blank page. It now opens the website | `index.html` |
