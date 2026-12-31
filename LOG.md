@@ -4,7 +4,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** Aaryan's side is finishing the engine. Tirth is checking answer keys and writing unseen questions.
+- **Doing:** Aaryan's side is finishing the engine. Tirth is checking answer keys. Gemini Neon and Opus are building a website.
 - **Next:** freeze the code, record the video, submit before 1 January 2027, 8 PM.
 - **Blocked:** nothing.
 
@@ -12,6 +12,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | 24 unseen questions written by Gemini: Search 6/6, Verify 0/6, Integrated 0/4 | [Report](bench/evaluation/reports/2026-12-31-unseen.md) |
 | 31 Dec | First run on a fresh clone with Node 24: everything starts, six findings for the demo | [Report](bench/evaluation/reports/2026-12-31-first-run.md) |
 | 31 Dec | Nine bugs found by checking the code against the design, each with a test | `tests/honest-results.test.ts` |
 | 31 Dec | npm audit: 6 warnings to 0 | `vendor/domutils`, `package.json` |
