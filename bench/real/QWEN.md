@@ -21,6 +21,20 @@ The score limits were chosen on 43 other pages (the check part) before the held-
 - "Evidence" and "conditions" are passages people marked. No answering model was used, so this does not show that final answers are better.
 - The result does not get bigger in outside cost: the model runs on the Mac.
 
+## Against today's main
+
+The table above compares with `main` at `6d2dd45`. The engine improved after that, so all columns were run again on `c57156c`, on the same 469 held-out questions, with the adapter from Aaryan:
+
+| | main today | Tuned Qwen3 | Both together | Tuned, smaller |
+| --- | --- | --- | --- | --- |
+| Marked conditions shown | **139/281** | 116/281 | 116/281 | 101/281 |
+| Questions with every condition | **49/114** | 40/114 | 40/114 | 32/114 |
+| Marked evidence in the result | 327/443 | 410/443 | **413/443** | 388/443 |
+| Left open when the page has no answer | 20/26 | 20/26 | 25/26 | 20/26 |
+| Tokens per question | 487 | 530 | 574 | 434 |
+
+So the model no longer shows more conditions than the app does without it. It does bring the marked evidence into the result more often, for about 0.95 s more per question. It stays out of the app: no answering model was used, so better final answers are not shown.
+
 ## Time
 
 About 0.8 s a question on an M5 with the model loaded (2,200 model tokens), plus about 1 s to load it. Today's pair worker unloads after 10 idle seconds.

@@ -5,13 +5,15 @@ What we are doing, what is done, which problems came up and how each was solved.
 ## Right now
 
 - **Doing:** nothing is being changed in the engine. Aaryan's full comparison was planned for 8:24 PM on 31 December, with no engine merges while it runs.
-- **Next:** Tirth records the video. One of the two websites is chosen later. After the comparison, rerun the demo and the private questions, then cut the cost of connecting QuackLens. Submit before 1 January 2027, 8 PM.
+- **Next:** Tirth records the video. One of the two websites is chosen later. Submit before 1 January 2027, 8 PM.
 - **Blocked:** Aaryan has no Claude usage left for now.
 
 ## Done
 
 | When | What | Where |
 | --- | --- | --- |
+| 31 Dec | Tuned Qwen3 against today's main on 469 held-out questions: fewer conditions (116 against 139 of 281), more marked evidence (410 against 327 of 443). Not wired in | [QWEN.md](bench/real/QWEN.md) |
+| 31 Dec | Last demo run on a fresh clone of the final code: every step works | `docs/DEMO_RUNBOOK.md` |
 | 31 Dec | Main result checked again on the final code: 97 of 112 with 73% fewer source tokens, one run | [bench/real](bench/real/README.md) |
 | 31 Dec | Connecting the MCP server: 3,139 to 2,882 tokens, by describing the `research` inputs once instead of per kind | `server/mcp.ts` |
 | 31 Dec | Second website, the paper trail: an article and the answer drawn as paper at one scale | PR 33, draft |
