@@ -76,7 +76,15 @@ export function runner(script: string, idleMs: number, command = python, stuckMs
       signal.addEventListener("abort", stop, { once: true });
       work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
     });
-  return async function ask<T>(args: string[], request: object, shape: z.ZodType<T>, limit: number, signal: AbortSignal): Promise<T> {
+  const start = (args: string[]) => (worker = { child: open(args), key: args.join(" "), free: Promise.resolve() });
+  /** Starts loading before the first request, and lets go again if none comes. */
+  function warm(args: string[]) {
+    if (worker) return;
+    const { child } = start(args);
+    idle = setTimeout(() => release(child), idleMs);
+    idle.unref();
+  }
+  async function ask<T>(args: string[], request: object, shape: z.ZodType<T>, limit: number, signal: AbortSignal): Promise<T> {
     const key = args.join(" ");
     while (worker?.key === key) {
       // A late reply to someone else may still be on its way.
@@ -88,11 +96,11 @@ export function runner(script: string, idleMs: number, command = python, stuckMs
     clearTimeout(idle);
     if (worker?.key !== key) {
       worker?.child.kill();
-      worker = { child: open(args), key, free: Promise.resolve() };
+      start(args);
     }
-    const { child } = worker;
+    const { child } = worker!;
     const reply = send(child, request, limit);
-    worker.free = reply.catch(() => {});
+    worker!.free = reply.catch(() => {});
     const text = await within(reply, signal);
     try {
       return shape.parse(JSON.parse(text));
@@ -100,7 +108,8 @@ export function runner(script: string, idleMs: number, command = python, stuckMs
       release(child);
       throw error;
     }
-  };
+  }
+  return Object.assign(ask, { warm });
 }
 
 const pairs = runner("scripts/neural.py", 10000);
@@ -208,8 +217,8 @@ export function together(first: number, second: number, closer: number | undefin
   const over = closer === undefined
     ? 0.7553 * a + 0.6562 * b - 2.3902 + 0.5
     : 0.4709 * a + 0.5858 * b + 0.7207 * part(closer, -12, 10) + 1.5585 / (1 + place) - 3.3741 + 0.55;
-  // Neither reader can be outvoted: each must at least lean towards an answer.
-  return first < -2 || second < 3 ? Math.min(0, 5 + 5 * over) : 5 + 5 * over;
+  // Neither reader can be outvoted: each must at least lean towards an answer. The larger one may make up for some doubt in the smaller.
+  return second < 3 || first < (second >= 9 ? -6 : -2) ? Math.min(0, 5 + 5 * over) : 5 + 5 * over;
 }
 const twoReaders: Reader = async (question, passages, signal, count) => {
   // Requests wait for each other, so a busy moment does not change an answer.
@@ -228,3 +237,8 @@ let custom: Reader | null = null;
 /** Tests swap the models out here. */
 export const setReader = (r: Reader | null) => void (custom = r);
 export const reader = (): Reader | null => custom ?? (process.env.QUACK_READER !== "off" && readerHealth().installed ? twoReaders : null);
+/** Loads the search models and the readers side by side, while pages are still being read. */
+export function warmUp() {
+  if (searcher() === searchModel) searches.warm([]);
+  if (reader() === twoReaders) readers.warm([]);
+}

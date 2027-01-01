@@ -50,7 +50,7 @@ The positive passage scored highest in each case. Both the contradictory and unr
 
 ## Answer readers
 
-Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. A passage becomes a candidate when the two scores, the closer look of the search step and its place in the order add up to enough. Each reader must also at least lean towards an answer (above -2 for the first and 3 for the second), so neither can be outvoted. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
+Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. A passage becomes a candidate when the two scores, the closer look of the search step and its place in the order add up to enough. Each reader must also at least lean towards an answer (above -2 for the first and 3 for the second), so neither can be outvoted. When the second is very sure, at 9 or more, the first may be as low as -6: the smaller model doubts some plain one-line facts. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
 
 ```sh
 .venv/bin/python scripts/neural-install.py reader     # 2 models, about 2.2 GB

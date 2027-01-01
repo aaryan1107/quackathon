@@ -68,6 +68,9 @@ test("the two readers and the search step weigh in together, and none of them de
   assert(together(8, 9, undefined, 0) >= 5, "without the search step the readers still can");
   assert(together(14, -8, 8, 0) < 5);
   assert(together(-8, 14, 0, 0) < 5);
+  assert(together(-4, 11, 9, 0) >= 5, "a very sure larger reader makes up for some doubt");
+  assert(together(-4, 8, 9, 0) < 5);
+  assert(together(-7, 14, 10, 0) < 5);
   assert(together(-6, -6, 10, 0) < 5, "a good place in the order is not an answer");
   assert(together(5, 6, 5, 0) > together(5, 6, 5, 4));
   assert(together(5, 6, 5, 0) > together(5, 6, -5, 0));
@@ -108,4 +111,8 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
   assert.deepEqual(await call(3, 5000), { n: 3 }, "the late reply to the first caller is not given to the third");
   assert.deepEqual(await Promise.all([call(4, 5000), call(5, 5000)]), [{ n: 4 }, { n: 5 }]);
   assert.equal(readFileSync(log, "utf8"), "start\n", "one worker served them all");
+  const early = runner(script, 5000, command);
+  early.warm([]);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.deepEqual(await early([], { n: 6 }, z.object({ n: z.number() }), 1000, AbortSignal.timeout(400)), { n: 6 }, "already loaded");
 });

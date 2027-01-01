@@ -15,7 +15,7 @@ import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VIS
 import { compare } from "./check.js";
 import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
-import { reader, searcher, type Found } from "./neural.js";
+import { reader, searcher, warmUp, type Found } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -1282,6 +1282,7 @@ export async function research(request: unknown): Promise<EvidenceMap> {
   try {
     const meter = new Meter(ns, state);
     state.ended = undefined;
+    if (state.budget.localModel ?? state.budget.maxCalls > 0) warmUp();
     await withMeter(meter, async () => {
       while (!meter.stopped) {
         const { questions } = new Pool(state.docs, state).rank();
