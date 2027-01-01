@@ -1,8 +1,8 @@
 // Values a chart states in its own markup. Drawing alone is never measured: a bar with no printed value stays unread.
 import type * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
-import { isNumber, markdown, measures, MATCHED, pairValues, type Label } from "./layout.js";
-import { looksLikeInstruction, stripInvisible } from "./sanitize.js";
+import { barsDisagree, isNumber, markdown, measures, MATCHED, pairByBars, pairValues, type Bar, type Label } from "./layout.js";
+import { looksLikeInstruction, OUTLINED, stripInvisible } from "./sanitize.js";
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const MAX_LABELS = 200;
@@ -138,12 +138,95 @@ export const isPoint = (line: string): boolean => {
   if (/^(Image|Chart labels):/.test(line)) return false;
   const parts = line.split("; ");
   const fields = parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-  return fields || /^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}[:,] [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?( \p{L}[\p{L} ]{0,40}\.)?$/u.test(line);
+  const name = String.raw`^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}`;
+  const number = String.raw`\(?[-+−]?[$€£¥₹]?\d[\d,.]*`;
+  if (fields || new RegExp(String.raw`${name}[:,] ${number}( ?(%|\p{L}{1,12}))?\)?\.?( \p{L}[\p{L} ]{0,40}\.)?$`, "u").test(line)) return true;
+  // Without a mark between them, "Product D 72.5%" is a point, and "Sales rose to 5%" and "We opened 3 shops." are sentences.
+  return new RegExp(String.raw`${name} ${number}(?<!\.)( ?(%|[kKmMbB]n?))?\)?$`, "u").test(line) &&
+    !/ (is|are|was|were|be|has|have|had|to|by|of|from|than|about|around|in|at|on|over|under|above|below|nearly|only|rose|fell|grew|reached|hit|opened|sold|got) \S+$/i.test(line);
 };
 
 export interface Chart {
   title: string;
   text: string;
+}
+
+/**
+ * Text drawn letter by letter as shapes, with the written text beside it. It is used only when it has one shape for each
+ * letter and the shapes are numbered as the letters are: one font keeps its letters in the order of the alphabet, so the
+ * difference between the two is the same for every letter of the chart. The place is the middle of the text, or the end
+ * nearest to its bar when it is turned.
+ */
+function outlined(el: Element, frame: Frame | null, fonts: Map<string, number>): { text: string; at: Point | null; turned: boolean } | "unsure" | null {
+  const text = el.attribs[OUTLINED];
+  const shapes = (el.children as AnyNode[]).filter((n): n is Element => n.type === "tag" && (n as Element).name === "use");
+  if (!text || !shapes.length) return null;
+  const letters = [...text];
+  if (letters.length !== shapes.length) return "unsure";
+  for (const [i, shape] of shapes.entries()) {
+    const id = (shape.attribs["xlink:href"] ?? shape.attribs.href ?? "").match(/^#(.+)-([\da-f]{1,6})$/);
+    const code = letters[i].codePointAt(0)!;
+    if (!id || code < 32 || code > 126) return "unsure";
+    const shift = code - Number.parseInt(id[2], 16);
+    if ((fonts.get(id[1]) ?? shift) !== shift) return "unsure";
+    fonts.set(id[1], shift);
+  }
+  const start = (shape: Element) => Number.parseFloat(shape.attribs.transform?.match(/translate\(\s*(-?[\d.]+)/)?.[1] ?? shape.attribs.x ?? "0");
+  const width = start(shapes.at(-1)!) + 60; // a letter is about 60 wide, in hundredths of the font size
+  if (!frame || !Number.isFinite(width)) return { text, at: null, turned: false };
+  const [a, b, c, d, e, f] = frame;
+  const turned = Math.abs(b) > 1e-6 || Math.abs(c) > 1e-6;
+  if (turned && /^\P{L}*\d/u.test(text)) return { text, at: null, turned };
+  const along = turned ? (b < 0 ? width : 0) : width / 2;
+  return { text, at: d === 0 && !turned ? null : { x: a * along + e, y: b * along + f }, turned };
+}
+
+/** A rectangle that stands straight, drawn as one or as a path along its four sides. */
+function barOf(el: Element, frame: Frame | null): Bar | null {
+  if (!frame || isTurned(frame)) return null;
+  const { x = "0", y = "0", width = "", height = "", d = "" } = el.attribs;
+  let corners: number[][];
+  if (el.name === "rect") {
+    const [left, top, wide, tall] = [x, y, width, height].map((v) => (/^\s*-?[\d.]+(px)?\s*$/.test(v) ? Number.parseFloat(v) : NaN));
+    corners = [[left, top], [left + wide, top + tall]];
+  } else {
+    if (el.name !== "path" || d.length > 300 || /[^MLHVZhvlz\d\s.,e-]/.test(d)) return null;
+    const at = [0, 0];
+    corners = [];
+    for (const [, step, list] of d.matchAll(/([MLHVhvl])([^MLHVZhvlz]*)/g)) {
+      const n = (list.match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []).map(Number);
+      const two = /[MLl]/.test(step);
+      if (n.length !== (two ? 2 : 1)) return null;
+      const own = step === step.toLowerCase();
+      if (two || /h/i.test(step)) at[0] = (own ? at[0] : 0) + n[0];
+      if (two || /v/i.test(step)) at[1] = (own ? at[1] : 0) + n[two ? 1 : 0];
+      corners.push([...at]);
+    }
+    // Four corners, and each side runs along or across.
+    if (corners.length < 4 || corners.length > 5 || new Set(corners.map((c) => c[0].toFixed(2))).size !== 2 || new Set(corners.map((c) => c[1].toFixed(2))).size !== 2) return null;
+  }
+  const [xs, ys] = [0, 1].map((k) => corners.map((c) => frame[k * 3] * c[k] + frame[4 + k]));
+  const bar = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  return Object.values(bar).every(Number.isFinite) ? bar : null;
+}
+
+/** Words that come before a number which only counts them off: "Phase 2", "Version 1.5". */
+const COUNTED_OFF = /^(.* )?(v|version|release|phase|step|stage|level|chapter|section|figure|table|room|day|week|month|year|no|group|type|class|grade|sector|zone|ward|district|route|line|block|unit)\.?$/i;
+/** "Jan 5" is a day, and "Jan 536.3" a value for January. */
+const MONTH = /^(.* )?(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i;
+/**
+ * Labels that hold a name and its value together, such as "Product D 72.5%" or "Q2 ($31.3M)". Plain whole numbers count
+ * only when no other number is printed, because "Noida 62" may also be the name of a place.
+ */
+function namedValues(labels: string[]): string[] {
+  const parts = labels.map((l) => l.match(/^(\p{L}.{0,40}?)[:,]? (\(?)([-+−]?[$€£¥₹]?)\d[\d,]*(\.\d+)?( ?(%|[kKmMbB]n?))?\)?$/u));
+  const found = labels.filter((_, i) => parts[i]);
+  const names = parts.flatMap((m) => (m ? [m[1].toLowerCase()] : []));
+  if (found.length < 3 || new Set(names).size < names.length || names.some((n) => COUNTED_OFF.test(n)) || found.every((l) => /\b(19|20)\d\d\)?$/.test(l))) return [];
+  const plain = parts.some((m) => m && !m[2] && !m[3].match(/[$€£¥₹]/) && !m[4] && !m[6]);
+  if (plain && parts.every((m) => !m?.[4]) && names.some((n) => MONTH.test(n))) return [];
+  const loose = labels.filter((l, i) => !parts[i] && isNumber(l)).length;
+  return (plain && parts.every((m) => !m?.[4]) ? loose > 0 : loose >= found.length) || found.some((l) => !isPoint(l)) ? [] : found;
 }
 
 /** A slice of a pie, a ring or a big circle. Rounded corners of a bar have small arcs. */
@@ -191,8 +274,11 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
   // Chart libraries write each point out for screen readers. That is the page's own statement, so it is kept as it is.
   const points = new Set<string>();
   let more = 0;
-  const labels: Array<{ text: string; at: Point | null; turned: boolean }> = [];
+  const labels: Array<{ text: string; at: Point | null; turned: boolean; drawn?: boolean }> = [];
   let headline = "";
+  const bars: Bar[] = [];
+  const fonts = new Map<string, number>();
+  let unsure = false;
   let nodes = 0;
   let round = false;
   const visit = (el: Element, from: Frame | null, outer: Look, heading = false) => {
@@ -216,6 +302,11 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
         else if (!points.has(said)) more++;
       }
     }
+    const drawn = el.attribs[OUTLINED] === undefined || !seen(look, true) ? null : outlined(el, at, fonts);
+    if (drawn === "unsure") unsure = true;
+    else if (drawn && safeText(drawn.text)) labels.push({ ...drawn, text: safeText(drawn.text), drawn: true });
+    const bar = bars.length <= 400 && seen(look, false) ? barOf(el, at) : null;
+    if (bar) bars.push(bar);
     if (el.name === "text") {
       const lines = $(el).children("tspan").toArray().filter((line) => {
         const own = lookOf(line, look);
@@ -237,6 +328,8 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
   if (!title && headline) intro.unshift((title = headline));
   // What is left when the labels read as an order once they are put together.
   const bare = title ? { title, text: title } : null;
+  // One text that does not fit its shapes makes all of them doubtful.
+  if (unsure) for (let i = labels.length - 1; i >= 0; i--) if (labels[i].drawn) labels.splice(i, 1);
   const cut = nodes > MAX_NODES;
   if (points.size >= 2) {
     if (splitOrder([...points])) return bare;
@@ -251,7 +344,8 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
   const lost = labels.filter((l) => !l.at);
   const placed = labels.flatMap((l): Label[] => (l.at ? [{ text: l.text, ...l.at }] : []));
   // In a pie, the entry of a legend can stand under the slice of another.
-  const matched = round || lost.length > 1 || lost.some((l) => /^\P{L}*\d/u.test(l.text)) ? null : (pairValues(placed) ?? pairValues(measures(placed)));
+  const read = round || unsure || lost.length > 1 || lost.some((l) => /^\P{L}*\d/u.test(l.text)) ? null : (pairValues(placed) ?? pairValues(measures(placed)) ?? pairByBars(measures(placed), bars));
+  const matched = read && barsDisagree(read, measures(placed), bars) ? null : read;
   // Several turned names are the names of the bars. A level row beside them is then something else, such as a legend.
   const turned = labels.filter((l) => l.turned).map((l) => l.text);
   const pairs = matched && turned.length > 1 && !matched.every(([name]) => turned.includes(name)) ? null : matched;
@@ -263,6 +357,11 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
     const rest = labels.map((l) => l.text).filter((t) => /\p{L}/u.test(t) && !isNumber(t) && !used.has(t));
     const about = rest.length ? [`Chart labels: ${rest.slice(0, 20).join("; ")}`] : [];
     return { title: title || rest[0] || "", text: [...intro, ...about, markdown([MATCHED, ...pairs])].join("\n") };
+  }
+  const stated = namedValues(labels.map((l) => l.text));
+  if (stated.length) {
+    const rest = labels.map((l) => l.text).filter((t) => /\p{L}/u.test(t) && !isNumber(t) && !stated.includes(t) && !intro.includes(t));
+    return { title: title || rest[0] || "", text: [...intro, ...(rest.length ? [`Chart labels: ${rest.slice(0, 20).join("; ")}`] : []), ...stated.slice(0, MAX_LABELS)].join("\n") };
   }
   if (!labels.length || (!figure && (labels.length < 3 || !labels.some((l) => /\d/.test(l.text))))) return null;
   return { title, text: [...intro, `Chart labels: ${listed(labels.map((l) => l.text)).join("; ")}`].join("\n") };

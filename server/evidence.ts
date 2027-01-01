@@ -615,20 +615,49 @@ function looseLabels(unit: Unit, terms: string[], asks: Asks[], question: string
     return terms.every((t) => held.has(t) || !unit.terms.has(t)) && (!head || held.has(head)) && [...held].some((t) => !terms.includes(t)) && asks.every((a) => a.stated(label, question));
   });
 }
-/** The words of every point of a chart, worked out once. */
-const chartPoints = new WeakMap<DocSlice, Array<Set<string>>>();
-function pointsOf(slice: DocSlice): Array<Set<string>> {
-  const points = chartPoints.get(slice) ?? slice.text.split("\n").filter(isPoint).map(termsOf);
+interface ChartPoint {
+  line: string;
+  /** What the point is about. In "city: Noida; orders: 72" the words before the colons are the same on every point. */
+  said: Set<string>;
+  letters: Set<string>;
+}
+/** The points and matched rows of every chart, worked out once. */
+const chartPoints = new WeakMap<DocSlice, ChartPoint[]>();
+function pointsOf(slice: DocSlice): ChartPoint[] {
+  const known = chartPoints.get(slice);
+  if (known) return known;
+  const rows = slice.text.includes(MATCHED[1]);
+  const points = slice.text.split("\n").filter((line) => (rows ? line.startsWith("|") && !line.includes(MATCHED[1]) && !/^\|[\s|-]+$/.test(line) : isPoint(line))).map((line) => {
+    const fields = line.split("; ");
+    const said = rows ? cellsOf(line)[0] : fields.length > 1 ? fields.map((f) => f.slice(f.indexOf(": ") + 2)).join(" ; ") : line;
+    return { line, said: termsOf(said), letters: new Set(said.match(/(?<![\p{L}\p{N}])\p{Lu}(?![\p{L}\p{N}])/gu) ?? []) };
+  });
   chartPoints.set(slice, points);
   return points;
 }
-/** A point that states one number for what the question names, when no other point of the chart is about the same. */
-function onlyPoint(unit: Unit, terms: string[]): boolean {
-  if (unit.slice.kind !== "figure" || unit.columns) return false;
-  const named = terms.filter((t) => unit.terms.has(t));
-  if (!named.length || !isPoint(unit.text)) return false;
-  const fresh = unit.text.split("; ").filter((p) => [...termsOf(p)].some((t) => /\d/.test(t) && !terms.includes(t)));
-  return fresh.length === 1 && pointsOf(unit.slice).filter((held) => named.every((t) => held.has(t))).length === 1;
+/** Whether this is the one point of its chart that the question names. Null when it names none of them. */
+function isAskedPoint(unit: Unit, terms: string[], question: string): boolean | null {
+  if (unit.slice.kind !== "figure") return null;
+  const points = pointsOf(unit.slice);
+  const own = points.find((p) => p.line === (unit.full ?? unit.text));
+  if (!own) return null;
+  const held = terms.filter((t) => points.some((p) => p.said.has(t)));
+  // A point may itself be called "Value".
+  const plain = held.filter((t) => !POINTING.has(t) && !CHART.has(t));
+  const named = plain.length ? plain : held;
+  // "Product A" and "Product B" differ in a letter that the other rules pass over.
+  const letters = (question.match(/(?<=[^\s.?!:]\s+)(?<![\p{L}\p{N}])\p{Lu}(?![\p{L}\p{N}'’])/gu) ?? []).filter((l) => points.some((p) => p.letters.has(l)));
+  if (!named.length && !letters.length) return null;
+  const fits = points.filter((p) => named.every((t) => p.said.has(t)) && letters.every((l) => p.letters.has(l)));
+  if (!fits.length) return null;
+  const exact = fits.filter((p) => [...p.said].every((t) => terms.includes(t) || /\d/.test(t) || letters.includes(t.toUpperCase())));
+  const meant = exact.length === 1 ? exact : fits;
+  return meant.length === 1 && meant[0] === own;
+}
+/** A point that states one number for what the question names. */
+function onlyPoint(unit: Unit, terms: string[], question: string): boolean {
+  if (unit.columns || !isAskedPoint(unit, terms, question)) return false;
+  return unit.text.split("; ").filter((p) => [...termsOf(p)].some((t) => /\d/.test(t) && !terms.includes(t))).length === 1;
 }
 const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
 /** A value in a row belongs to its column: unlimited seats say nothing about exports. */
@@ -810,9 +839,11 @@ export class Pool {
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         const about = termsOf(`${doc.title} ${doc.url} ${said}`);
         // A row of a chart need not repeat the words that only point at the chart.
-        const point = isMatched(unit) || (terms.some((t) => CHART.has(t)) && onlyPoint(unit, terms));
+        const point = isMatched(unit) || (terms.some((t) => CHART.has(t)) && onlyPoint(unit, terms, question.text));
         const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (point && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
         const asked = terms.length - (point ? pointing.length : 0);
+        // In "What does the chart show for A?" only the letter names the point.
+        const byLetter = !asked && isAskedPoint(unit, terms, question.text) === true;
         // The page speaks of "contractors" in another line, so a line without them is about someone else.
         const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && !pointing.includes(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
@@ -823,14 +854,14 @@ export class Pool {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const same = !otherVersion && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) &&
+        const same = !otherVersion && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) && isAskedPoint(unit, terms, question.text) !== false &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =
           answered && !splitMatch && same &&
           (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || isHeard(unit, doc)) && (!inRecording || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
-        const covers =
+        const covers = byLetter ||
           own.length > 0 &&
           near / asked >= 0.5 &&
           (near + titled.filter((t) => asked === terms.length || !pointing.includes(t)).length) / asked >= 0.6 &&
