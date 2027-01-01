@@ -654,7 +654,9 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
     const fresh = reachable.filter(
       (r) => !state.read.includes(pageId(r.url)) && !state.leads.some((l) => pageId(l.url) === pageId(r.url)),
     );
-    state.leads.push(...fresh.map((r) => ({ url: r.url, title: r.title })));
+    // The search service lists pages of its own that only answer "too many requests". They are read if there is nothing else.
+    const others = fresh.filter((r) => !/^https?:\/\/(www\.)?exa\.ai\/library\//i.test(r.url));
+    state.leads.push(...(others.length ? others : fresh).map((r) => ({ url: r.url, title: r.title })));
     state.leadsRead = 0;
   } catch (err) {
     const reason = meter.note((err as Error).cause ?? err);
@@ -714,7 +716,11 @@ async function recallFacts(ns: string, state: State, meter: Meter, open: Questio
 /** A question as the caller put it, and the earlier one that stood for it. */
 const inTheirWords = ({ asked, ...q }: State["questions"][number]) => (asked ? { ...q, text: asked, savedAs: q.text } : q);
 
-async function readLeads(ns: string, state: State, meter: Meter): Promise<true> {
+async function readLeads(ns: string, state: State, meter: Meter): Promise<boolean> {
+  // A site that asked us to slow down is not asked for its other pages.
+  const host = (url?: string) => URL.parse(url ?? "")?.hostname;
+  const limiting = new Set(state.failures.flatMap((f) => (f.reason === "site_rate_limited" ? [host(f.url)] : [])));
+  state.leads = state.leads.filter((l) => !limiting.has(host(l.url)));
   const batch = state.leads.splice(0, 2);
   state.leadsRead += batch.length;
   await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
@@ -898,6 +904,15 @@ function statedValue({ slice, text, columns }: Unit): boolean {
   return slice.kind === "figure" && text.slice(0, 120) !== slice.title && isPoint(text) && slice.text.split("\n").some((line) => line !== text && line.slice(0, 120) !== slice.title && isPoint(line));
 }
 
+/** Rows of one live reply fit the question alike, so they keep the app's own order: position 1 or the newest price first. */
+function inOrder<T extends { candidates: Unit[] }>(result: T, docs: State["docs"]): T {
+  const [first] = result.candidates;
+  const live = first && docs[first.doc]?.live && result.candidates.every((u) => u.doc === first.doc && u.columns) ? docs[first.doc] : null;
+  if (!live) return result;
+  const at = (u: Unit) => live.slices.findIndex((s) => s.id === u.slice.id) * 1e6 + u.slice.text.indexOf(u.text);
+  return { ...result, candidates: [...result.candidates].sort((a, b) => at(a) - at(b)) };
+}
+
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
 const CONDITIONS = 6;
 
@@ -912,7 +927,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   };
 
   // The best new evidence for every question comes before a second quote for any of them.
-  const results = state.questions.map((q) => ranking.questions.get(q.id)!);
+  const results = state.questions.map((q) => inOrder(ranking.questions.get(q.id)!, docs));
   const order: Unit[] = [];
   // A line already quoted as part of its list is not quoted again.
   const queue = (unit?: Unit) => unit && !order.some((o) => o === unit || (o.slice === unit.slice && o.text.includes(`\n`) && o.text.includes(unit.text))) && order.push(unit);

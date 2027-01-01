@@ -173,15 +173,18 @@ test("call and credit limits hold, and a failure is a gap", async () => {
   assert(!JSON.stringify(failed).includes("secret words"));
 });
 
-test("a lookup that comes back empty is tried once more, and is not remembered", async () => {
+test("a lookup that comes back empty is tried once more in other words, and is not remembered", async () => {
   let looks = 0;
-  setTransport(async (route) => {
+  const asked: unknown[] = [];
+  setTransport(async (route, payload) => {
     if (route !== "produck:apps") return DELHI;
+    asked.push(payload.body);
     if (!looks++) throw new CallError("provider", "failed", "The catalogue offered nothing", 404);
     return { tools: [WEATHER] };
   });
   const map: any = await research({ query: "What is the weather in Delhi right now?" });
   assert.equal(looks, 2);
+  assert.notDeepEqual(asked[0], asked[1]); // the same words again came back empty again
   assert.equal(map.status, "found");
 });
 
@@ -252,4 +255,47 @@ test("what an app returned never enters the research memory, even for a question
   const map: any = await research({ query: "In which industry is the company Zerodha? What industry is Zerodha in?" });
   assert(map.sources.some((s: any) => s.live));
   assert.deepEqual(await allFacts(namespaceOf(undefined)), []);
+});
+
+test("a price that stopped months ago is not offered as the current one, and the question's own name for a symbol counts", async () => {
+  const PRICES = tool("MARKET_GET_STOCK_PRICE", "market", { ticker: text }, ["ticker"]);
+  const at = (country: string, currency: string, price: string, trade_last: string) => ({ country, currency, price, ticker: "NVDA", trade_last });
+  apps([PRICES], { market: { data: [at("Argentina", "ARS", "13330", "2026-05-08 17:13:37"), at("United States", "USD", "134.85", "2026-12-31 16:00:00"), at("Poland", "PLN", "595", "2026-12-30 17:00:00")] } });
+  const map: any = await research({ query: "What is the stock price of NVIDIA (NVDA)?" });
+  assert.equal(map.status, "found");
+  assert.match(answers(map)[0].quote, /USD/);
+  assert(answers(map).some((e: any) => /ticker=NVDA \(NVIDIA\).*USD \| 134\.85/.test(e.quote)));
+  assert(!JSON.stringify(map).includes("13330"));
+  // A name the question does not tie to the symbol is not written into the row.
+  apps([PRICES], { market: { data: [at("United States", "USD", "134.85", "2026-12-31 16:00:00")] } });
+  const other: any = await research({ query: "Is NVIDIA above Intel, and what is the stock price of (NVDA)?", budget: { maxCalls: 2 }, project: "other" });
+  assert(!JSON.stringify(other.evidence).includes("(NVIDIA)"));
+});
+
+test("search positions come back in their own order, also when a title holds a pipe", async () => {
+  const SERP = tool("SERPER_SEARCH_WEB", "serper", { query: text }, ["query"]);
+  const hit = (position: number, title: string) => ({ position, title, link: `https://example.org/${position}` });
+  apps([SERP], { serper: { organic_results: [hit(1, "Overview | the long and detailed documentation page of this database"), hit(2, "Query plans"), hit(3, "sqlite query planner"), hit(4, "the sqlite query planner, explained")] } });
+  const map: any = await research({ query: 'What are the Google rankings for "sqlite query planner"?' });
+  const order = answers(map).filter(Boolean).map((e: any) => Number(e.quote.match(/example\.org\/(\d)/)[1]));
+  assert.deepEqual(order, [...order].sort());
+  assert.equal(order[0], 1);
+});
+
+test("a site that limits requests is not asked again, and the search service's own pages are left out", async () => {
+  const page = { html: "<main><h1>Museums</h1><p>The Lantern Museum in Delhi opens at 9:00.</p></main>" };
+  setTransport(async (route, payload) => {
+    calls.push([route, payload]);
+    if (route === "exa:post:/search") return { results: ["https://exa.ai/library/place/1", "https://slow.example.com/a", "https://slow.example.com/b", "https://slow.example.com/c", "https://good.example.org/"].map((url) => ({ url, title: "Lantern Museum" })) };
+    const url = String(payload.query?.url ?? "");
+    if (route === DIRECT && url.includes("good.example.org")) return { status: 200, body: page };
+    throw new CallError(route === DIRECT ? "site" : "provider", "quota", "slow down", 429);
+  });
+  calls = [];
+  process.env.QUACK_PRODUCK_APPS = "off";
+  const map: any = await research({ query: "When does the Lantern Museum in Delhi open?", budget: { maxCalls: 8 } });
+  const urls = calls.filter(([route]) => route === DIRECT).map(([, p]) => String(p.query?.url));
+  assert.equal(map.status, "found");
+  assert(!urls.some((u) => u.includes("exa.ai")));
+  assert(!urls.some((u) => u.endsWith("/c")), urls.join());
 });

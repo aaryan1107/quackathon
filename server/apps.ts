@@ -14,6 +14,8 @@ export interface AppNeed {
   id: string;
   /** Asked before the web, because a page's copy of a live number is already old. */
   first: boolean;
+  /** Its readings keep changing, so an old one in the same reply is not the current value. */
+  moves?: true;
   /** What to ask the catalogue for. Fixed words, so nothing from a question or page steers the lookup. */
   find: string;
   label: string;
@@ -41,12 +43,12 @@ interface Kind extends Omit<AppNeed, "known" | "question"> {
 }
 const KINDS: Kind[] = [
   {
-    id: "weather", first: true, find: "current weather for a city", label: "weather",
+    id: "weather", first: true, moves: true, find: "get current weather by city", label: "weather",
     asked: /\b(weather|temperature|humidity)( (like|right now|now|today|currently))? (in|at|for) \p{Lu}/u,
     known: (q) => ({ place: placeIn(q) }),
   },
   {
-    id: "exchange", first: true, find: "currency exchange rate", label: "exchange rate",
+    id: "exchange", first: true, moves: true, find: "currency exchange rate", label: "exchange rate",
     asked: /\bexchange rate\b|\b(price|worth|value) of (one |1 |a )?(bitcoin|ethereum|BTC|ETH)\b|\b(bitcoin|ethereum|BTC|ETH) (price|worth)\b/i,
     known: (q) => {
       const [from, to = /^(BTC|ETH)$/.test(from ?? "") ? "USD" : undefined] = currencies(q);
@@ -54,7 +56,7 @@ const KINDS: Kind[] = [
     },
   },
   {
-    id: "stock", first: true, find: "stock quote market data", label: "stock quote",
+    id: "stock", first: true, moves: true, find: "stock quote market data", label: "stock quote",
     asked: /\b(stock|share) (price|quote)\b|\b(stock|shares) (is |are )?trading at\b/i,
     known: (q) => ({ symbol: q.match(/(?:\$|\()([A-Z]{1,5})\b\)?/)?.[1], name: nameIn(q) }),
   },
@@ -237,11 +239,25 @@ function nowWords(question: string, label: string, rows: object[]): string {
   return [...new Set((question.match(NOW) ?? []).map((w) => ` ${w.toLowerCase()}`))].join("");
 }
 
-function toDoc(t: Tool, need: Pick<AppNeed, "label" | "question">, args: AppInputs, response: unknown, fetchedAt: string, foundBy?: AppInputs): Doc {
+/** The same share on five exchanges can hold prices that are months apart. Only those close to the newest are kept, the newest first. */
+const STAMP = /\b(date|time|timestamp|last|updated|refreshed)\b/i;
+const CLOSE_MS = 4 * 24 * 60 * 60_000; // a long weekend
+function recent(rows: Record<string, Value>[]): Record<string, Value>[] {
+  const at = (row: Record<string, Value>) => Math.max(...Object.entries(row).map(([k, v]) => (STAMP.test(k) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? Date.parse(String(v).replace(" ", "T")) : NaN)).filter(Number.isFinite));
+  const newest = Math.max(...rows.map(at));
+  return Number.isFinite(newest) ? rows.filter((r) => at(r) >= newest - CLOSE_MS).sort((a, b) => at(b) - at(a)) : rows;
+}
+
+/** "NVIDIA (NVDA)": the question itself says which name the symbol stands for, so the row may carry it. */
+const calledIn = (question: string, known: Known, args: AppInputs) =>
+  known.name && known.symbol && !Object.values(args).includes(known.name) && question.replace(/[($)]/g, " ").replace(/\s+/g, " ").includes(`${known.name} ${known.symbol}`) ? ` (${known.name})` : "";
+
+function toDoc(t: Tool, need: Pick<AppNeed, "label" | "question" | "moves"> & { known?: Known }, args: AppInputs, response: unknown, fetchedAt: string, foundBy?: AppInputs): Doc {
   const list = (inputs: AppInputs) => Object.entries(inputs).filter(([k]) => !SIZE_FIELD.test(k)).map(([k, v]) => `${k}=${v}`).join(", ");
-  const asked = list(args) + (foundBy ? ` (found for ${list(foundBy)})` : "");
+  const asked = list(args) + calledIn(need.question, need.known ?? {}, args) + (foundBy ? ` (found for ${list(foundBy)})` : "");
   const wanted = termsOf(need.question);
-  const rows = recordsIn(response).map((r) => Object.fromEntries(fewer(flat(r), wanted))).filter((r) => Object.keys(r).length).map((r) => ({ "asked for": asked, ...r }));
+  const read = recordsIn(response).map((r) => Object.fromEntries(fewer(flat(r), wanted))).filter((r) => Object.keys(r).length);
+  const rows = (need.moves ? recent(read) : read).map((r) => ({ "asked for": asked, ...r }));
   if (!rows.length) throw new ReadError("empty_page");
   // There is no page behind an app's reply, so the source names the call itself.
   const url = `produck-app:${t.tool}?${new URLSearchParams(Object.entries(args).map(([k, v]) => [k, String(v)]))}`;
@@ -262,10 +278,10 @@ export interface AppAnswer {
 
 /** One lookup, then at most two calls: the app, and first a symbol or id it needs from the same app. */
 export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => number, answer: AppAnswer): Promise<void> {
-  const look = () => cachedCall(FIND_APPS, { body: { query: need.find } });
-  // The catalogue sometimes offers nothing and then, a moment later, the right tools. An empty lookup is not recorded as good.
+  const look = (query = need.find) => cachedCall(FIND_APPS, { body: { query } });
+  // The catalogue can offer nothing for one wording and the right tools for another. An empty lookup is not recorded as good.
   const found = await look().catch((err) => {
-    if (err instanceof CallError && err.status === NOTHING_OFFERED && callsLeft() >= 2) return look();
+    if (err instanceof CallError && err.status === NOTHING_OFFERED && callsLeft() >= 2) return look(need.label);
     throw err;
   });
   const tools = readTools(found.response).map((tool) => {
