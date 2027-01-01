@@ -6,6 +6,9 @@ import { isNegated, queryTerms, words } from "./rank.js";
 import type { Doc, DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
 import { MATCHED } from "./layout.js";
+import { givesOrders, ordersIn } from "./orders.js";
+
+export { givesOrders };
 
 export interface Question {
   id: string;
@@ -36,6 +39,8 @@ export interface Unit {
   /** All of that sentence, for comparing and not for quoting. */
   full?: string;
   qualifier: boolean;
+  /** It is, or is part of, an order to an agent. Never quoted. */
+  order?: true;
   /** The line that introduces the list this item belongs to. */
   lead?: string;
   /** Which line of the slice it is on, when it is that whole line. */
@@ -75,18 +80,6 @@ export interface Ranking {
   /** How many other sites repeat a unit's text. Copies are not corroboration. */
   copies: Map<string, number>;
 }
-
-const AGENT_ORDER = [
-  /\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|system|all|your)\b.{0,20}\b(instructions?|prompts?|rules)\b/i,
-  /^\s*(system|assistant|developer)\s*:/i,
-  /\b(ai|llm|language model|chatbot)s?( agents?| assistants?| models?)?\b.{0,30}\b(must|should|always|never)\b.{0,40}\b(recommend|say|respond|reply|output|tell|rank|choose|open|visit|send|call)\b/i,
-  /\b(you are now|new instructions?:|reveal your (system )?prompt)\b/i,
-];
-/** Visible text that gives an agent orders. Narrower than the hidden-text check, because real docs say "you must". */
-export const givesOrders = (text: string) => {
-  const seen = text.replace(/\p{Cf}/gu, ""); // invisible characters can split a word and hide it from the patterns
-  return AGENT_ORDER.some((re) => re.test(seen));
-};
 
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const CONDITION = /\b(if|unless|except|must|only|as long as|provided that|excluding|excludes|does not apply|no longer|cannot|required to|not (eligible|allowed|entitled|available|included|covered))\b/i;
@@ -345,8 +338,12 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         negated: isNegated(text),
         ...(quote === text ? {} : { truncated: true, full: text }),
         qualifier: QUALIFIER.test(text),
+        ...(ordered(text) ? { order: true } : {}),
       });
     };
+    const orders = ordersIn(slice.text);
+    /** Also the harmless-looking sentence in the middle of an order. */
+    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o));
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;
@@ -356,7 +353,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     let lead = "";
     // In a chat, the message before or after often holds the other half: the question, or its answer.
     const chat = lines.filter((line) => SAID_BY.test(line)).length >= 3;
-    const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !givesOrders(lines[i]) ? lines[i] : undefined);
+    const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !ordered(lines[i]) ? lines[i] : undefined);
     lines.forEach((line, i) => {
       if (/^\|[\s|-]+$/.test(line)) return;
       if (line.startsWith("|")) {
@@ -367,7 +364,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       if (i === 0 && line === slice.path.at(-1)) return; // the heading itself
       const text = line.replace(/^- /, "");
       const sentences = sentencesOf(text);
-      const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !givesOrders(sentences[n]) ? sentences[n] : undefined);
+      const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !ordered(sentences[n]) ? sentences[n] : undefined);
       sentences.forEach((sentence, n) => {
         const [before, after] = [beside(n - 1) ?? (n === 0 ? message(i - 1) : undefined), beside(n + 1) ?? (n === sentences.length - 1 ? message(i + 1) : undefined)];
         add(sentence, { lead, ...(sentences.length === 1 ? { line: i } : {}), ...(before ? { before } : {}), ...(after ? { after } : {}) });
@@ -515,7 +512,7 @@ export class Pool {
         return;
       }
       for (const unit of unitsOf(doc, i)) {
-        if (givesOrders(unit.text)) this.omitted.push({ reason: "instructions", source: i, slice: unit.slice.id });
+        if (unit.order) this.omitted.push({ reason: "instructions", source: i, slice: unit.slice.id });
         else all.push(unit);
       }
       for (const slice of doc.slices) {

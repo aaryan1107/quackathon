@@ -2,6 +2,7 @@
 // Removed text is never echoed back: a warning that quotes the injection is the injection.
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
+import { ordersIn } from "./orders.js";
 
 export type HiddenTechnique =
   | "display-none"
@@ -37,7 +38,7 @@ const INSTRUCTION = [
   /^\s*(system|assistant|developer)\s*:/i,
   /\b(system prompt|new instructions?)\b/i,
 ];
-export const looksLikeInstruction = (text: string) => INSTRUCTION.some((re) => re.test(text));
+export const looksLikeInstruction = (text: string) => INSTRUCTION.some((re) => re.test(text)) || ordersIn(text).length > 0;
 
 const INVISIBLE = /[\u200B\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/u;
