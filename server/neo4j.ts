@@ -42,7 +42,7 @@ WITH DISTINCT q
 FOREACH (name IN $topics | MERGE (t:QLTopic {ns: $ns, name: name}) MERGE (q)-[:ABOUT]->(t))
 FOREACH (item IN $quotes |
   MERGE (e:QLQuote {ns: $ns, id: item.id})
-  SET e.text = item.text, e.readAt = item.readAt
+  SET e.text = item.text, e.readAt = item.readAt, e.startSeconds = item.start
   MERGE (p:QLPage {ns: $ns, url: item.url})
   SET p.title = item.title
   MERGE (s:QLSite {ns: $ns, host: item.host})
@@ -67,7 +67,7 @@ export const neo4j = {
   all: async (ns: string) => parsed(await run("MATCH (q:QLQuestion {ns: $ns}) RETURN q.record LIMIT 5000", { ns })),
   put: async (ns: string, fact: Fact) => {
     const quotes = fact.quotes.map((q) => ({
-      id: hash(`${q.url}\n${q.text}`), text: q.text, readAt: q.readAt, url: q.url, title: q.title, host: new URL(q.url).hostname,
+      id: hash(`${q.url}\n${q.text}`), text: q.text, readAt: q.readAt, start: q.start ?? null, url: q.url, title: q.title, host: new URL(q.url).hostname,
     }));
     await run(PUT, { ns, key: fact.key, question: fact.question, stability: fact.stability, task: fact.task, record: JSON.stringify(fact), topics: fact.topics, quotes });
     await prune(ns);
