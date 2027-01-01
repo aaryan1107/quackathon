@@ -35,7 +35,7 @@ Run it again with `node --env-file=.env --import tsx bench/produck/rounds.mjs <n
 
 ## The larger sample, on public data
 
-Three or four runs are too few, so on 1 January 2027 the same engine was asked questions built from public data. Each answer was scored against something QuackLens did not use. Optional local models were off.
+Three or four runs are too few, so on 1 January 2027 the same engine was asked questions built from public data. Rates and weather were scored against services QuackLens does not use. Releases were scored against GitHub's own API, and QuackLens reads the release from GitHub too, so that set checks the reading and not the source. Google positions have no second source: only their order and links were checked. Optional local models were off.
 
 | Set | Asked | Right | Left open | Not right | How it was scored |
 | --- | ---: | ---: | ---: | ---: | --- |

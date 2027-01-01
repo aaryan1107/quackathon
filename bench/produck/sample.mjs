@@ -1,4 +1,4 @@
-// A larger live sample. Every reply is scored against a source that QuackLens did not use. Spends Produck credits.
+// A larger live sample, scored against an outside source where there is one. Spends Produck credits.
 // Usage: node --env-file=.env --import tsx bench/produck/sample.mjs <new-name> [rates weather rankings github questions]
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
