@@ -114,4 +114,6 @@ Comparison on 1 January 2027 used 49bcb1f, Tirth's fe2ce26, main ac17020 and the
 | [Highcharts line demo](https://www.highcharts.com/samples/highcharts/demo/line-chart) | Only a description came back. The static reader did not execute the chart's JavaScript. |
 | Unlabelled SVG bars, canvas fallback, embedded PNG | Main and PR 47 left the value open. A bare page image does not run the local OCR converter. |
 
+After this comparison, Research was changed to leave the Charts.css question open with the gap `blank_cell`, and to answer the generic value question from SVG accessibility text when one point names the city and one number.
+
 The 13 original chart tests at fe2ce26 passed. PR 47 changes passage search and reading. Its chart, layout, slicing and conversion files match main. Test the source format and the question separately. A chart point can be extracted successfully and still fail selection.

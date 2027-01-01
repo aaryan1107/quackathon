@@ -141,7 +141,7 @@ test("a credit ceiling prevents app discovery even when the project has a warm l
   assert.equal(result.usage.providerCredits, 0);
 });
 
-test("the workbench can flag a CSS-only chart value even if Research returns the year as evidence", async () => {
+test("a CSS-only chart value stays open, and the workbench can still flag the row", async () => {
   const { labelOnly } = await import("../../src/liveTables.ts");
   const map = await call("research", {
     query: "What progress value does the chart show for 2019?", detail: "full", budget,
@@ -149,9 +149,10 @@ test("the workbench can flag a CSS-only chart value even if Research returns the
       '<main><h1>Progress</h1><table><tr><th>Year</th><th>Progress</th></tr><tr><td>2019</td><td style="--size:0.8"></td></tr></table></main>' }],
   });
   assert.equal(map.usage.outboundAttempts, 0);
-  if (map.questions[0].candidates.length) {
-    const row = map.evidence.find(e => e.id === map.questions[0].candidates[0]);
-    assert(labelOnly(row));
-    assert(!row.quote.includes("0.8"));
-  } else assert.notEqual(map.status, "found");
+  assert.deepEqual(map.questions[0].candidates, []);
+  assert.notEqual(map.status, "found");
+  assert(map.gaps.some(g => g.question === "q1" && g.reason === "blank_cell"), JSON.stringify(map.gaps));
+  const row = map.evidence.find(e => e.columns);
+  assert(labelOnly(row) && row.unconfirmed);
+  assert(!JSON.stringify(map).includes("0.8"));
 });

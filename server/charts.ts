@@ -1,7 +1,7 @@
 // Values a chart states in its own markup. Drawing alone is never measured: a bar with no printed value stays unread.
 import type * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
-import { isNumber, markdown, MATCHED, pairValues, type Label } from "./layout.js";
+import { isNumber, markdown, measures, MATCHED, pairValues, type Label } from "./layout.js";
 import { looksLikeInstruction, stripInvisible } from "./sanitize.js";
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -70,6 +70,9 @@ const shown = (el: Element, look: Look): string =>
   }).join(" ");
 
 type Point = { x: number; y: number };
+/** a, b, c, d, e, f of an SVG matrix: where a group puts what is drawn inside it. */
+type Frame = [number, number, number, number, number, number];
+const isTurned = ([a, b, c, d]: Frame) => Math.abs(b) > 1e-6 || Math.abs(c) > 1e-6 || a <= 0 || d <= 0;
 
 /** Page text that may be quoted: no invisible characters, and nothing that addresses the agent. */
 export function safeText(text?: string): string {
@@ -77,18 +80,39 @@ export function safeText(text?: string): string {
   return clean.length <= 500 && !looksLikeInstruction(clean) ? clean : "";
 }
 
-/** The move a group makes. Null for anything else, such as a scale or a turn, because positions inside are then unknown. */
-function moved(el: Element, from: Point | null): Point | null {
+/** Where a group moves, scales or turns what is inside it. Null for anything that cannot be worked out exactly. */
+function moved(el: Element, from: Frame | null): Frame | null {
   if (!from || /transform|translate|rotate|scale/i.test(el.attribs.style ?? "")) return null;
-  const transform = el.attribs.transform?.trim();
-  if (!transform) return from;
-  const move = transform.match(/^translate\(\s*(-?[\d.]+)(?:px)?(?:[\s,]+(-?[\d.]+)(?:px)?)?\s*\)$/);
-  return move ? { x: from.x + Number(move[1]), y: from.y + Number(move[2] ?? 0) } : null;
+  const transform = (el.attribs.transform ?? "").trim();
+  if (transform.length > 300) return null;
+  let frame = from;
+  const rest = transform.replace(/([a-z]+)\s*\(([^()]*)\)[\s,]*/gi, (_, name: string, list: string) => {
+    const n = list.trim().split(/[\s,]+/).map((v) => (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?(px|deg)?$/i.test(v) ? Number.parseFloat(v) : NaN));
+    const [sin, cos] = [Math.sin((n[0] * Math.PI) / 180), Math.cos((n[0] * Math.PI) / 180)];
+    const [x = 0, y = 0] = n.slice(1);
+    const steps: Record<string, [number[], Frame]> = {
+      translate: [[1, 2], [1, 0, 0, 1, n[0], n[1] ?? 0]],
+      scale: [[1, 2], [n[0], 0, 0, n[1] ?? n[0], 0, 0]],
+      rotate: [[1, 3], [cos, sin, -sin, cos, x - x * cos + y * sin, y - x * sin - y * cos]],
+      matrix: [[6], n as Frame],
+    };
+    const [sizes, [a, b, c, d, e, f]] = steps[name.toLowerCase()] ?? [[], from];
+    if (!sizes.includes(n.length)) return "?";
+    const [A, B, C, D, E, F] = frame;
+    frame = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F];
+    return "";
+  });
+  return !rest && frame.every(Number.isFinite) ? frame : null;
 }
 
-/** Where a label is drawn. A line of its own (tspan) overrides the label, and lines that disagree place nothing. */
-function place(el: Element, lines: Element[], from: Point | null): Point | null {
+/**
+ * Where a label is drawn. A line of its own (tspan) overrides the label, and lines that disagree place nothing.
+ * A turned name still starts or ends at its bar. A turned number may belong to an axis, so it is not placed.
+ */
+function place(el: Element, lines: Element[], from: Frame | null, text: string): Point | null {
   if (!from) return null;
+  const turned = isTurned(from);
+  if (turned && /^\P{L}*\d/u.test(text)) return null;
   const read = (name: "x" | "y"): number => {
     const own = lines.map((l) => l.attribs[name]).filter((v) => v !== undefined);
     if (name === "x" && new Set(own).size > 1) return NaN;
@@ -96,13 +120,26 @@ function place(el: Element, lines: Element[], from: Point | null): Point | null 
     // A small shift in em centres a label on its line. Any other shift has to be known exactly.
     const shift = [el, ...lines.slice(0, 1)].map((e) => e.attribs[`d${name}`] ?? "0").map((v) => {
       if (/^\s*-?[\d.]+(px)?\s*$/.test(v)) return Number.parseFloat(v);
-      return /^\s*-?[\d.]+em\s*$/.test(v) && Math.abs(Number.parseFloat(v)) <= (name === "y" ? 1.2 : 0.4) ? 0 : NaN;
+      if (!/^\s*-?[\d.]+em\s*$/.test(v) || Math.abs(Number.parseFloat(v)) > (name === "y" || turned ? 1.2 : 0.4)) return NaN;
+      return turned && Math.abs(Number.parseFloat(v)) > 0.4 ? Number.parseFloat(v) * 12 : 0;
     });
     return /^\s*-?[\d.]+(px)?\s*$/.test(at) ? Number.parseFloat(at) + shift.reduce((a, b) => a + b, 0) : NaN;
   };
   const [x, y] = [read("x"), read("y")];
-  return Number.isFinite(x) && Number.isFinite(y) ? { x: x + from.x, y: y + from.y } : null;
+  const [a, b, c, d, e, f] = from;
+  return Number.isFinite(x) && Number.isFinite(y) ? { x: a * x + c * y + e, y: b * x + d * y + f } : null;
 }
+
+/**
+ * One point as a chart states it: "plan: Team; sales: 55", "Noida, 72 orders", "Noida: 72" or "Noida, 72. Orders."
+ * A sentence, a picture's alt text and a list of loose labels are none.
+ */
+export const isPoint = (line: string): boolean => {
+  if (/^(Image|Chart labels):/.test(line)) return false;
+  const parts = line.split("; ");
+  const fields = parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
+  return fields || /^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}[:,]? [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?( \p{L}[\p{L} ]{0,40}\.)?$/u.test(line);
+};
 
 export interface Chart {
   title: string;
@@ -137,33 +174,42 @@ export function splitOrder(labels: string[]): boolean {
   );
 }
 
+/** What a chart library writes about itself, or about every chart. It names nothing. */
+const BOILERPLATE = /^(created (with|using) .{1,60}|(interactive )?(chart|graph)\.?)$/i;
+/** Chart libraries mark the title of the whole chart by its class: highcharts-title, gtitle, role-title. */
+const isHeadline = (el: Element) => /(^|[\s-])g?title(\s|$)/i.test(el.attribs.class ?? "") && !/axis|legend|sub/i.test(el.attribs.class);
+
 const listed = (items: string[]) => [...items.slice(0, MAX_LABELS), ...(items.length > MAX_LABELS ? [`${items.length - MAX_LABELS} more are not listed`] : [])];
 
 /** What one SVG says in words. Outside a figure, icons, logos and drawings without data give null. */
 export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption: string }): Chart | null {
-  const own = (name: string) => safeText($(svg).children(name).first().text());
-  const title = figure?.caption || own("title") || safeText($(svg).attr("aria-label")) || own("desc");
+  const names = (text?: string) => (BOILERPLATE.test(safeText(text)) ? "" : safeText(text));
+  const own = (name: string) => names($(svg).children(name).first().text());
+  let title = figure?.caption || own("title") || names($(svg).attr("aria-label")) || own("desc");
   const intro = [...new Set([title, own("desc")])].filter(Boolean);
-
-  // What is left when the labels read as an order once they are put together.
-  const bare = title ? { title, text: title } : null;
 
   // Chart libraries write each point out for screen readers. That is the page's own statement, so it is kept as it is.
   const points = new Set<string>();
   let more = 0;
-  const labels: Array<{ text: string; at: Point | null }> = [];
+  const labels: Array<{ text: string; at: Point | null; turned: boolean }> = [];
+  let headline = "";
   let nodes = 0;
   let round = false;
-  const visit = (el: Element, from: Point | null, outer: Look) => {
+  const visit = (el: Element, from: Frame | null, outer: Look, heading = false) => {
     if (++nodes > MAX_NODES || unseen(el)) return;
     const look = lookOf(el, outer);
     if (!look) return;
     round ||= isRound(el);
     const at = moved(el, el.name === "svg" && el !== svg ? null : from);
+    heading ||= isHeadline(el);
     const { role = "", "aria-roledescription": kind = "", "aria-label": label, "data-value": value } = el.attribs;
     if (el !== svg && seen(look, el.name === "text") && !/axis|legend|container|title/i.test(`${role} ${kind}`)) {
       const name = el.attribs["data-name"] ?? el.attribs["data-label"] ?? el.attribs["data-category"];
-      const stated = value === undefined ? (label ?? (el.name === "title" && el.parent !== svg ? $(el).text() : undefined)) : name ? `${name}: ${value}` : value;
+      const inside = (tag: string) => safeText($(el).children(tag).first().text());
+      // A name in the title and its value in the description, both on one shape.
+      const [called, told] = label === undefined && el.name !== "text" ? [inside("title"), inside("desc")] : ["", ""];
+      const parts = /\d/.test(told) && !/\d/.test(called) ? [called, told].filter(Boolean).join(": ") : undefined;
+      const stated = value === undefined ? (label ?? parts ?? (el.name === "title" && el.parent !== svg ? $(el).text() : undefined)) : name ? `${name}: ${value}` : value;
       const said = stated === undefined ? "" : safeText(stated);
       if (/\d/.test(said) && /\p{L}/u.test(said)) {
         if (points.size < MAX_LABELS) points.add(said);
@@ -177,13 +223,20 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
       });
       // A stored value stands in only for a label with nothing written in it. Words removed as hidden leave an empty node behind.
       const blank = el.children.every((n: AnyNode) => n.type === "text" && /^\s+$/.test(n.data));
-      const text = safeText(shown(el, look)) || (blank && seen(look, true) ? safeText(value) : "");
-      if (text) labels.push({ text, at: place(el, lines, at) });
+      const written = safeText(shown(el, look)) || (blank && seen(look, true) ? safeText(value) : "");
+      // Some libraries write a value twice, the first time as its own outline.
+      const half = written.slice(0, (written.length - 1) / 2);
+      const text = half && written === `${half} ${half}` && lines.some((l) => l.attribs.stroke && squash($(l).text()) === half) ? half : written;
+      if (heading) headline ||= text;
+      if (text) labels.push({ text, at: place(el, lines, at, text), turned: !!at && isTurned(at) });
       return;
     }
-    for (const child of el.children as AnyNode[]) if (child.type === "tag") visit(child as Element, at, look);
+    for (const child of el.children as AnyNode[]) if (child.type === "tag") visit(child as Element, at, look, heading);
   };
-  visit(svg, { x: 0, y: 0 }, {});
+  visit(svg, [1, 0, 0, 1, 0, 0], {});
+  if (!title && headline) intro.unshift((title = headline));
+  // What is left when the labels read as an order once they are put together.
+  const bare = title ? { title, text: title } : null;
   const cut = nodes > MAX_NODES;
   if (points.size >= 2) {
     if (splitOrder([...points])) return bare;
@@ -198,7 +251,10 @@ export function readSvg($: cheerio.CheerioAPI, svg: Element, figure?: { caption:
   const lost = labels.filter((l) => !l.at);
   const placed = labels.flatMap((l): Label[] => (l.at ? [{ text: l.text, ...l.at }] : []));
   // In a pie, the entry of a legend can stand under the slice of another.
-  const pairs = round || lost.length > 1 || lost.some((l) => isNumber(l.text)) ? null : pairValues(placed);
+  const matched = round || lost.length > 1 || lost.some((l) => /^\P{L}*\d/u.test(l.text)) ? null : (pairValues(placed) ?? pairValues(measures(placed)));
+  // Several turned names are the names of the bars. A level row beside them is then something else, such as a legend.
+  const turned = labels.filter((l) => l.turned).map((l) => l.text);
+  const pairs = matched && turned.length > 1 && !matched.every(([name]) => turned.includes(name)) ? null : matched;
   // Only the first few hundred labels can ever be shown. A table reads by position, so its names are checked in that order too.
   if (splitOrder(labels.slice(0, MAX_LABELS * 2 + 1).map((l) => l.text)) || (pairs && splitOrder(pairs.map(([name]) => name)))) return bare;
   if (pairs) {

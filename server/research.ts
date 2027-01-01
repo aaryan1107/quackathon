@@ -11,12 +11,13 @@ import { isPublicHost } from "./direct.js";
 import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, leavesBlank, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
 import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, reworded, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
+import { isPoint } from "./charts.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
 import { fromSpecialist, fromUpload, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
@@ -892,11 +893,6 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
 
 /** Words about colour, looks or what is on a screen. Only looking answers these, whatever the text says. */
 const LOOKS = /\bcolou?r|\b(red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y)\b|\blook(s|ed|ing)?\b|\b(on[- ]?screen|screen|screenshot|slide|frame|image|picture|video|webinar|recording|demo|tour|clip|episode|talk|podcast|shape|arrow|icon|logo)s?\b|\b(dashed|dotted|shaded|highlighted)\b/i;
-/** A chart library's description of one point, such as "plan: Team; sales: 55". */
-const isPoint = (line: string) => {
-  const parts = line.split("; ");
-  return !/^(Image|Chart labels):/.test(line) && parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-};
 /** A value read from the chart itself: a matched row or a stated point. A table beside a chart may be about something else. */
 function statedValue({ slice, text, columns }: Unit): boolean {
   if (columns) return slice.kind === "figure" && text.startsWith("|");
@@ -964,7 +960,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       const missing = missingValue(q.text, results[i].near.map((u) => u.text));
       gaps.push({
         question: q.id,
-        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.length ? "weak_match" : "missing_evidence",
+        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.some((u) => leavesBlank(u, q.text) && questionTerms(q.text, "").some((t) => u.terms.has(t))) ? "blank_cell" : results[i].near.length ? "weak_match" : "missing_evidence",
         ...(missing ? { missing } : {}),
         reading: unread ? "incomplete" : "complete",
       });
