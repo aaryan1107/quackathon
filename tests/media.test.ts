@@ -216,6 +216,40 @@ test("a video whose sound could not be heard says so beside what it showed", asy
   assert.ok(gap(body, "speech_not_installed").needs);
 });
 
+test("words about the recording are not looked for in what was said", async () => {
+  const lines = ["So, um, yeah, the thing is, you know, the export limit is, uh, seventy files.", "Right, and then we we moved to the new office in Oslo back in May.", "Okay so so basically a seat costs twelve dollars a month."];
+  network(() => reading([spoken("talk.mp3", ...lines)]));
+  const about = async (question: string, inputs: unknown[] = [{ url: "https://a.example/talk.mp3" }]) => (await ask({ query: question, questions: [question], inputs })).body;
+  for (const [question, line] of [
+    ["According to the recording, what is the export limit?", 0], ["What does the audio clip say the export limit is?", 0], ["How many files can you export, according to this podcast?", 0],
+    ["What does the interviewee say a seat costs in the episode?", 2], ["When did they move to the new office?", 1],
+  ] as const) assert.equal(quoted(await about(question))[0]?.quote, lines[line], question);
+  for (const question of ["What does the recording say about refunds?", "According to the recording, what is the storage limit?", "What is the recording limit?"]) assert.deepEqual(quoted(await about(question)), [], question);
+  // What the recording says is not answered by a page.
+  const page = { kind: "markdown", url: "https://example.org/a", content: "Refunds take 30 days." };
+  assert.deepEqual(quoted(await about("How long do refunds take, according to the recording?", [{ url: "https://a.example/talk.mp3" }, page])), []);
+});
+
+test("asked only what is said, a short recording is quoted whole and a long one is opened at its start", async () => {
+  const short = "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.";
+  const about = async (...lines: string[]) => {
+    network(() => reading([spoken("clip.mp3", ...lines)]));
+    return (await ask({ query: "What does the speaker say in the audio clip?", inputs: [{ url: `https://a.example/${lines.length}/clip.mp3` }] })).body;
+  };
+  assert.deepEqual(quoted(await about(short)).map((e: any) => e.quote), [short]);
+  const long = await about("Welcome back.", "First the news.", "Then the weather.", "Then a song.");
+  assert.deepEqual(quoted(long), []);
+  assert.deepEqual(long.evidence.map((e: any) => e.quote), ["Welcome back.", "First the news.", "Then the weather."]);
+  assert.ok(gap(long, "weak_match"));
+});
+
+test("what a speaker said is not answered by words that were only on screen", async () => {
+  network(() => reading([spoken("tour.mp4", "Welcome to the tour."), { kind: "transcript", title: "On screen · tour.mp4", tool: "local frame OCR", truncated: true, segments: [{ text: "The export limit is 50 files.", startSeconds: 4 }] }]));
+  const asked = async (question: string) => quoted((await ask({ query: question, inputs: [{ url: "https://a.example/tour.mp4" }] })).body);
+  assert.deepEqual(await asked("What does the speaker say the export limit is?"), []);
+  assert.match((await asked("What is the export limit in the video?"))[0].quote, /50 files/);
+});
+
 test("a page with a picture's name is still read as a page", async () => {
   network((_url, as) => (as ? { status: 200, body: {} } : html("<p>The export limit is 50 files.</p>")));
   const { body } = await ask({ query: "What is the export limit?", inputs: [{ url: "https://wiki.example/File:Map.jpg" }] });

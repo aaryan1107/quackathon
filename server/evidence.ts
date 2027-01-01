@@ -94,7 +94,7 @@ const RULES_TOKENS = 250;
 const PASSAGE_TOKENS = 200;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
-const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
+const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
 const PERIODS = "(second|minute|hour|day|night|week|month|quarter|year|decade)s?";
 const has = (...parts: string[]) => new RegExp(parts.join("|"), "iu");
 const number = has(NUMBER);
@@ -106,6 +106,8 @@ const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
 /** "One can see" supplies no measurement. Keep "one can of paint". */
 const PRONOUN = /\bone\s+(can(?!\s+of\b)|could|may|might|must|should|would|will)\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
+/** "Twelve dollars a month" gives no length of time. */
+const PAID_PER = new RegExp(String.raw`(?:[$€£₹¥]\s?\d[\d,.]*|\b(?:dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr))(?:\s+\p{L}+){0,3}?\s*(?:/|\ba\b|\ban\b|\bper\b|\beach\b|\bevery\b)\s*${PERIODS}\b`, "giu");
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
 const SPAN = new RegExp(String.raw`(\d[\d,.]*|${NUMBER})[\s-]+${PERIODS}\b`, "giu");
@@ -185,13 +187,13 @@ const ASKS: Asks[] = [
   { asked: /\bhow many\b/i, stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || (/\bhow many times\b/i.test(q) && /\b(once|twice|thrice)\b/i.test(t)) || (counts(t, q) && countsThese(t, q)), column: /^$/, words: new Set() },
   {
     asked: /\bhow long\b/i,
-    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
+    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(without(t, PAID_PER)),
     column: has(`\\b(duration|length|period|time|${PERIODS})\\b`), words: new Set(),
   },
   { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), column: /\b(frequency|interval|schedule)\b/i, words: new Set() },
   {
     asked: /\bwhen (did|was|were|will)\b|\b(what|which) (date|day|month|year)\b/i,
-    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
+    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`, String.raw`\b(in|since|of|by|until|last|early|late) may\b`).test(t),
     column: /\b(date|day|month|year|released?|launched)\b/i, words: new Set(),
   },
   {
@@ -259,10 +261,16 @@ function namesIn(question: string): string[] {
 }
 /** Asks what a person on a recording said or did, which only the recording can show. */
 export const SPEAKER = /\b(presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster)\b|\b(said|says|say|mentioned?|mentions)\b.*\bin the (video|webinar|recording|episode|podcast|clip|talk)\b/i;
+const MEDIUM = String.raw`(?:(?:short|attached|linked|whole|full|audio|video|sound|voice) )*(?:audio|recording|clip|podcast|episode|video|webinar|interview|talk|speech|memo|note|file|track)`;
+const SAYS = "(?:say|says|said|mention|mentions|mentioned|tell|tells|told|state|states|stated|explain|explains|explained)";
+/** "According to the recording", "does the audio clip say", "the host said": where the words are, not what they are about. */
+const IN_RECORDING = new RegExp(String.raw`\b(?:in|on|from|during|according to) (?:the|this|that|my) ${MEDIUM}\b|\b(?:the|this|that|my) ${MEDIUM} (?=${SAYS}\b)|\b(?:the|this|that) (?:host|guest|caller|presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster) (?=${SAYS}\b)`, "gi");
 const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcast)\b/i;
 const WHERE = /\b(where|when|what (point|time|moment|minute|timestamp))\b/i;
 /** Words about the recording or the control, not about what is said in it. */
 const STAGING = new Set(words("webinar recording demo tour clip episode podcast shown appear appears point moment time timestamp minute button control option setting"));
+/** Spoken, not only shown. */
+const isHeard = (unit: Unit, doc: Doc) => doc.kind.includes("transcript") && !/^On screen\b/.test(unit.slice.path[0] ?? doc.title);
 const NO_CELL = /^(no|none|not .*|n\/a|never|false|[-–—✗✘×❌]|)$/i;
 export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot)s?\b|\bwhat colou?r\b|\blooks? like\b|\bshown? (in|on) the (video|screen|frame|image|picture)\b/i;
 
@@ -582,8 +590,11 @@ export class Pool {
     const distinct = [...new Map(this.units.map((u) => [u.text, u])).values()];
 
     for (const question of this.options.questions) {
-      const located = WHERE.test(question.text) && RECORDING.test(question.text) && this.docs.some((d) => d?.kind.includes("transcript"));
-      const all = questionTerms(question.text, this.options.query);
+      const recorded = this.docs.some((d) => d?.kind.includes("transcript"));
+      const asking = recorded ? question.text.replace(IN_RECORDING, " ") : question.text;
+      const located = WHERE.test(question.text) && RECORDING.test(question.text) && recorded;
+      const inRecording = asking !== question.text;
+      const all = inRecording ? questionTerms(asking, "") : questionTerms(question.text, this.options.query);
       const spoken = all.filter((t) => !STAGING.has(t));
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
@@ -611,7 +622,7 @@ export class Pool {
       const total = [...idf.values()].reduce((a, b) => a + b, 0) || 1;
       const version = versionIn(question.text);
       // "What is the limit, and which keys are the exception?" asks two things. A passage may answer either.
-      const parts = question.text
+      const parts = asking
         .split(/,?\s+and\s+(?=(?:which|what|who|whose|how|when|where|why|is|are|does|do|can)\b)/i)
         .map((p) => new Set(questionTerms(p, "")))
         .filter((p) => p.size);
@@ -648,7 +659,7 @@ export class Pool {
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =
           answered && !splitMatch && same &&
-          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
+          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || isHeard(unit, doc)) && (!inRecording || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
@@ -802,6 +813,13 @@ export class Pool {
           conflicts.push({ question: question.id, units: [a, b], on });
           break pairs;
         }
+
+      // "What is said in the clip?" names nothing to look for. All of a short recording is the answer, and the start of a long one is shown.
+      if (inRecording && !terms.length) {
+        const heard = this.units.filter((u) => isHeard(u, this.docs[u.doc]!));
+        const whole = heard.length <= NEAR && !asks.length && /^\W*what\b/i.test(question.text) && heard.every((u) => !this.docs[u.doc]!.partial);
+        Object.assign(questions.get(question.id)!, { [whole ? "candidates" : "near"]: heard.slice(0, NEAR) });
+      }
     }
     return { questions, omitted, conflicts, copies };
   }
