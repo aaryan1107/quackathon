@@ -165,3 +165,9 @@ test("a structured plan handles wording outside the parser without supplying a g
   assert.equal(r.answer, "solar panels");
   assert.equal(r.path.length, 2);
 });
+
+test("walking back along the same relationship cannot establish a unique founder", async () => {
+  const r = await resolveGraph({ start: "Mira Chen", steps: ["founded", "founder"] }, [seed]);
+  assert.equal(r.answer, null);
+  assert.equal(r.status, "circular");
+});

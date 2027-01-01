@@ -157,7 +157,8 @@ export async function resolveGraph(question: string | Plan, initial: Page[], opt
   const path: Edge[] = [];
   let lookups = 0;
   const result = (
-    status: "derived" | "missing" | "ambiguous" | "conflicting" | "unsupported" | "limit" | "unavailable",
+    status:
+      "derived" | "circular" | "missing" | "ambiguous" | "conflicting" | "unsupported" | "limit" | "unavailable",
     gap?: Need,
     alternatives?: Edge[],
   ) => ({
@@ -197,6 +198,13 @@ export async function resolveGraph(question: string | Plan, initial: Page[], opt
       if (conflict) return result("ambiguous", { entity, relation }, [edges[0], conflict]);
       const denial = matches.find((e) => e.denied && key(e.value) === key(edges[0].value));
       if (denial) return result("conflicting", { entity, relation }, [edges[0], denial]);
+      // Traversing a link and its inverse does not prove uniqueness.
+      if (
+        path.some(
+          (e) => e.source === edges[0].source && e.digest === edges[0].digest && e.quote === edges[0].quote,
+        )
+      )
+        return result("circular", { entity, relation });
       path.push(edges[0]);
       entity = edges[0].value;
     }
