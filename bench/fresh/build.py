@@ -12,6 +12,8 @@ Needs pyarrow and the raw files in .cache/fresh1/raw.
   python3 bench/fresh/build.py fresh3 final      # for one last check: QASPER training papers, IBM support pages
                                                  # (TechQA, Apache 2.0) and new pairs, nothing from an earlier set
   python3 bench/fresh/build.py fresh4 final short # the same again, without questions over 300 characters, which the product refuses
+  python3 bench/fresh/build.py fresh5 claims      # claim pairs only, 300 true and 600 wrong, for a check that may change a verdict
+  python3 bench/fresh/build.py practice-claims claims rest  # not a test: other claim pairs, for work on the engine
   python3 bench/fresh/build.py practice rest      # not a test: the training papers that no locked set uses, for work on the engine
 """
 import hashlib, json, pathlib, re, secrets, sys
@@ -20,7 +22,7 @@ import pyarrow.parquet as pq
 
 CACHE = pathlib.Path(__file__).resolve().parents[2] / ".cache"
 RAW, FIRST = CACHE / "fresh1" / "raw", CACHE / "fresh1" / "set.json"
-NAME, PAPERS, FINAL, SHORT, REST = sys.argv[1], *(x in sys.argv for x in ("papers", "final", "short", "rest"))
+NAME, PAPERS, FINAL, SHORT, REST, CLAIMS = sys.argv[1], *(x in sys.argv for x in ("papers", "final", "short", "rest", "claims"))
 DIR = CACHE / NAME
 DIR.mkdir(exist_ok=True)
 OUT = DIR / "set.json"
@@ -115,12 +117,13 @@ def tidy(s):
     return re.sub(r"\s+", " ", re.sub(r"([(\[$£€])\s+", r"\1", re.sub(r"\s+('s|n't|'re|'ve|'ll|'d)\b", r"\1", s))).strip()
 
 
-def pairs(old=()):
+def pairs(old=(), most=(25, 25, 50, 25, 25)):
     paws, vita, seen = {1: [], 0: []}, {}, {norm(p["page"]) for p in old if "page" in p}
-    before = {p["id"] for p in old}
+    bag = lambda s: " ".join(sorted(norm(s).split()))  # PAWS pairs are often the same words in another order
+    before, known = {p["id"] for p in old}, {bag(p[k]) for p in old for k in ("claim", "evidence")} if CLAIMS else set()
     for r in sorted(pq.read_table(RAW / "paws-test.parquet").to_pylist(), key=lambda r: rank(f"paws{r['id']}")):
         a, b = tidy(r["sentence1"]), tidy(r["sentence2"])
-        if a != b and f"paws-{r['id']}" not in before:
+        if a != b and f"paws-{r['id']}" not in before and not {bag(a), bag(b)} & known:
             paws[r["label"]].append({"id": f"paws-{r['id']}", "source": "paws", "claim": b, "evidence": a, "label": "same" if r["label"] else "different"})
     rows = [json.loads(line) for line in (RAW / "vitaminc-test.jsonl").open()]
     for r in sorted(rows, key=lambda r: rank(r["unique_id"])):
@@ -129,13 +132,15 @@ def pairs(old=()):
         seen.add(norm(r["page"]))  # one per page, so pairs are independent
         label = {"SUPPORTS": "same", "REFUTES": "refuted", "NOT ENOUGH INFO": "not_enough"}[r["label"]]
         vita.setdefault(label, []).append({"id": f"vita-{r['unique_id']}", "source": "vitaminc", "claim": tidy(r["claim"]), "evidence": tidy(r["evidence"]), "page": r["page"].replace("_", " "), "label": label})
-    return paws[1][:25] + vita["same"][:25] + paws[0][:50] + vita["refuted"][:25] + vita["not_enough"][:25]
+    return [p for side, n in zip((paws[1], vita["same"], paws[0], vita["refuted"], vita["not_enough"]), most) for p in side[:n]]
 
 
 # Every set locked before this one. Nothing from them is used again.
-earlier = [json.loads(f.read_text()) for f in sorted(CACHE.glob("fresh*/set.json"))] if PAPERS or FINAL or REST else []
+earlier = [json.loads(f.read_text()) for f in sorted(CACHE.glob("fresh*/set.json"))] if PAPERS or FINAL or REST or CLAIMS else []
 titles = {d["title"] for s in earlier for d in s["docs"]}
-if REST:
+if CLAIMS:
+    docs = []
+elif REST:
     docs = papers((10**9, 10**9), ("train",), titles, 1, 64000)
 elif FINAL:
     docs = papers((120, 90) if SHORT else (100, 100), ("train",), titles, 1, 64000) + support(40, titles)  # what the answering model can read whole
@@ -143,7 +148,7 @@ elif PAPERS:
     docs = papers((60, 60), ("test", "dev"), titles)
 else:
     docs = wiki() + papers()
-out = {"docs": docs, "pairs": [] if PAPERS or REST else pairs([p for s in earlier for p in s["pairs"]])}
+out = {"docs": docs, "pairs": pairs([p for s in earlier for p in s["pairs"]], (150, 150, 300, 150, 150)) if CLAIMS else [] if PAPERS or REST else pairs([p for s in earlier for p in s["pairs"]])}
 data = json.dumps(out, ensure_ascii=False, sort_keys=True)
 OUT.write_text(data)
 (DIR / "SALT").write_text(SALT)

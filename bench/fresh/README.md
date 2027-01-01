@@ -8,6 +8,7 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | `fresh2` | 60 answerable and 50 unanswerable questions, research papers only, for models trained on SQuAD | `6d417130cb00cb37639b226d63d52775f4f645f3be1ed91c74932347002d133e` |
 | `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
 | `fresh4` | **locked, not scored:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
+| `fresh5` | **locked, not scored:** 300 true and 600 wrong claim pairs (450 PAWS, 450 VitaminC) | `afab4144aa7b5e6da92a2a7c6d1beb9ce8d5db70edede33b713ef20b1a7a2800` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
@@ -60,3 +61,11 @@ node bench/fresh/audit.mjs LABEL--gpt-oss-20b                      # where wrong
 ### Plan for final answers on `fresh3`, written before the first one
 
 The saved replies of `189c0ee` and `35f4eaa` (readers on, then words only) from the one score above are given to the same local answering model with the same `strict-medium` setup. Counted apart: right answers, questions answered although the source does not say, and failed requests. The main comparison is `189c0ee` against `35f4eaa` with its readers, question by question. The engine was frozen before the set was first scored, and no answer on this set has been made before.
+
+### Plan for `fresh5`, written before any score
+
+`fresh5` tests one thing: may a wording check change a Verify verdict? It shares no pair, sentence or Wikipedia page with the earlier sets or with `practice-claims`, which engine work may read and tune on and which is drawn the same way.
+
+- It is scored once, on one named version, with main `35f4eaa` beside it. Counted: true pairs recognised, wrong pairs passed, and how many pairs the check could not read.
+- The check may change a verdict only if no wrong pair of the 600 passes, by the public labels as they are. If some pass, the check stays separate from the verdict. A label that looks wrong on reading is reported, but does not change this rule.
+- 0 of 600 still allows a true rate of up to about 0.5%, and only for short pairs of this kind.
