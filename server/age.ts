@@ -79,7 +79,7 @@ const UNMAINTAINED = new RegExp(
   "i",
 );
 /** A label that stands alone: "discontinued", "# Deprecated", "[ABANDONED]". */
-const LABEL = /^\W*(?:discontinued|abandoned|deprecated|unmaintained|no longer maintained)\W*$/i;
+const LABEL = /^\W*(?:discontinued|abandoned|deprecated|no longer maintained)\W*$/i;
 
 /** Pages say this at the top. Further down, the same words are about something else, such as one old option. */
 const TOP = 2500;

@@ -345,6 +345,12 @@ export async function readUrl(url: string, options: { sameOriginOnly?: boolean; 
   }
 }
 
+/** A link that opens a recording at one moment. */
+export function momentLink(url: string, seconds: number): string {
+  const t = Math.floor(seconds);
+  return /youtu\.?be/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}t=${t}s` : `${url}#t=${t}`;
+}
+
 export async function readMedia(url: string, title: string): Promise<Doc> {
   const got = await transcript({ mediaUrl: url, mediaKind: classifyMediaKind(url) }).catch((err) => {
     if (err?.status === 503) throw new ReadError("transcript_pending");

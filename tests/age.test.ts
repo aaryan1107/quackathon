@@ -59,6 +59,7 @@ describe("a page that says it is out of date", () => {
   for (const text of [
     "You are using an unsupported browser, upgrade to a newer version.",
     "The legacy option is deprecated. Use the new option.",
+    "Releases\n24.04 LTS\nUnmaintained\n18.04 LTS",
     "Deprecated since version 3.2: this backend has some problems.",
     "This guide describes how to upgrade from an older version.",
     "Install the latest version of the tool first.",

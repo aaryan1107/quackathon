@@ -248,6 +248,7 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
                   <CircleHelp className="mt-0.5 size-4.5 shrink-0" aria-hidden /> <span>{GAP_TEXT[g.reason] ?? g.reason}{g.reading && ` ${READING_TEXT[g.reading]}`}</span>
                 </p>
               ))}
+              {q.savedAs && <p className="mt-2 text-soft">Answered from earlier research on “{q.savedAs}”</p>}
               {conflict.length > 0 && <p className="mt-2 text-gap">Sources disagree on this. Compare the quotes before using one.</p>}
               <ul className="mt-3 space-y-5">
                 {main.slice(0, 2).map((e) => show(e))}
