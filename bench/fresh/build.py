@@ -10,7 +10,9 @@ Needs pyarrow and the raw files in .cache/fresh1/raw.
   python3 bench/fresh/build.py fresh1            # wiki, papers and pairs
   python3 bench/fresh/build.py fresh2 papers     # papers only, none from fresh1, for models trained on SQuAD
   python3 bench/fresh/build.py fresh3 final      # for one last check: QASPER training papers, IBM support pages
-                                                 # (TechQA, Apache 2.0) and new pairs, nothing from fresh1 or fresh2
+                                                 # (TechQA, Apache 2.0) and new pairs, nothing from an earlier set
+  python3 bench/fresh/build.py fresh4 final short # the same again, without questions over 300 characters, which the product refuses
+  python3 bench/fresh/build.py practice rest      # not a test: the training papers that no locked set uses, for work on the engine
 """
 import hashlib, json, pathlib, re, secrets, sys
 
@@ -18,7 +20,7 @@ import pyarrow.parquet as pq
 
 CACHE = pathlib.Path(__file__).resolve().parents[2] / ".cache"
 RAW, FIRST = CACHE / "fresh1" / "raw", CACHE / "fresh1" / "set.json"
-NAME, PAPERS, FINAL = sys.argv[1], "papers" in sys.argv, "final" in sys.argv
+NAME, PAPERS, FINAL, SHORT, REST = sys.argv[1], *(x in sys.argv for x in ("papers", "final", "short", "rest"))
 DIR = CACHE / NAME
 DIR.mkdir(exist_ok=True)
 OUT = DIR / "set.json"
@@ -57,7 +59,7 @@ def wiki(articles=15):
             return docs
 
 
-def papers(each=40, files=("test",), skip=(), annotators=2, longest=10**9):
+def papers(most=(40, 40), files=("test",), skip=(), annotators=2, longest=10**9):
     yes, no = [], []
     for pid, p in [x for f in files for x in json.loads((RAW / f"qasper-{f}-v0.3.json").read_text()).items()]:
         if p["title"] in skip:
@@ -76,6 +78,8 @@ def papers(each=40, files=("test",), skip=(), annotators=2, longest=10**9):
         for qa in p["qas"]:
             got = [a["answer"] for a in qa["answers"]]
             q = {"id": qa["question_id"], "q": qa["question"].strip()}
+            if SHORT and len(q["q"]) > 300:
+                continue
             if len(got) >= annotators and all(a["unanswerable"] for a in got):
                 no.append((doc, {**q, "gold": [], "answers": []}))
             elif not any(a["unanswerable"] for a in got):
@@ -85,22 +89,22 @@ def papers(each=40, files=("test",), skip=(), annotators=2, longest=10**9):
                 if len(short) == len(got) and gold and all(any(s in paras[i] for i in gold) for s in answers):
                     yes.append((doc, {**q, "gold": gold, "answers": answers}))
     picked = {}
-    for side in (yes, no):
+    for side, each in zip((yes, no), most):
         for doc, q in sorted(side, key=lambda x: rank(x[1]["id"]))[:each]:
             picked.setdefault(doc["title"], {**doc, "qs": []})["qs"].append(q)
     return list(picked.values())
 
 
-def support(want=40):
+def support(want=40, skip=()):
     """Support pages with a short answer copied from the page. TechQA names no page for its unanswerable questions, so none are used."""
     docs = {}
     for r in sorted(json.loads((RAW / "techqa.json").read_text()), key=lambda r: rank(r["id"])):
-        if r["is_impossible"] or len(r["contexts"]) != 1 or len(r["question"]) > 400 or len(r["answer"].split()) > 25:
+        if r["is_impossible"] or len(r["contexts"]) != 1 or len(r["question"]) > (300 if SHORT else 400) or len(r["answer"].split()) > 25:
             continue
         name, page = r["contexts"][0]["filename"], r["contexts"][0]["text"]
         paras = [x.strip() for x in page.split("\n") if x.strip()]
         gold = [i for i, x in enumerate(paras) if r["answer"].strip() in x]
-        if gold and len(page) < 60000 and name not in docs:
+        if gold and len(page) < 60000 and name not in docs and paras[0][:120] not in skip:
             title = paras[0][:120]
             docs[name] = {"kind": "support", "title": title, "paras": paras, "content": "\n\n".join(paras), "qs": [{"id": r["id"], "q": re.sub(r"\s+", " ", r["question"]).strip(), "gold": gold, "answers": [r["answer"].strip()]}]}
     return list(docs.values())[:want]
@@ -128,15 +132,18 @@ def pairs(old=()):
     return paws[1][:25] + vita["same"][:25] + paws[0][:50] + vita["refuted"][:25] + vita["not_enough"][:25]
 
 
-first = json.loads(FIRST.read_text()) if PAPERS or FINAL else {}
-if FINAL:
-    second = json.loads((CACHE / "fresh2" / "set.json").read_text())
-    docs = papers(100, ("train",), {d["title"] for s in (first, second) for d in s["docs"]}, 1, 64000) + support()  # what the answering model can read whole
+# Every set locked before this one. Nothing from them is used again.
+earlier = [json.loads(f.read_text()) for f in sorted(CACHE.glob("fresh*/set.json"))] if PAPERS or FINAL or REST else []
+titles = {d["title"] for s in earlier for d in s["docs"]}
+if REST:
+    docs = papers((10**9, 10**9), ("train",), titles, 1, 64000)
+elif FINAL:
+    docs = papers((120, 90) if SHORT else (100, 100), ("train",), titles, 1, 64000) + support(40, titles)  # what the answering model can read whole
 elif PAPERS:
-    docs = papers(60, ("test", "dev"), {d["title"] for d in first["docs"]})
+    docs = papers((60, 60), ("test", "dev"), titles)
 else:
     docs = wiki() + papers()
-out = {"docs": docs, "pairs": [] if PAPERS else pairs(first.get("pairs", []))}
+out = {"docs": docs, "pairs": [] if PAPERS or REST else pairs([p for s in earlier for p in s["pairs"]])}
 data = json.dumps(out, ensure_ascii=False, sort_keys=True)
 OUT.write_text(data)
 (DIR / "SALT").write_text(SALT)

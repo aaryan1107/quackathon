@@ -7,6 +7,7 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | `fresh1` | 100 answerable and 100 unanswerable questions over 87 documents, 50 true and 100 wrong claim pairs | `80de4b44987827c4eb69dea6c7e56430abed79268ad81bcf08bf9690a12893df` |
 | `fresh2` | 60 answerable and 50 unanswerable questions, research papers only, for models trained on SQuAD | `6d417130cb00cb37639b226d63d52775f4f645f3be1ed91c74932347002d133e` |
 | `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
+| `fresh4` | **locked, not scored:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
@@ -46,3 +47,12 @@ node bench/fresh/audit.mjs LABEL--gpt-oss-20b                      # where wrong
 - An answer given to a question the document does not answer is reported on its own. It is not the same number as a false candidate, which is only what the map labels.
 - `audit.mjs` never changes a grade. Verdicts from reading the answers are printed beside the automatic ones, with who read them.
 - Answers are graded by word overlap, not by a person. The harness makes one `research` call per question, so tool choice by an agent is not tested.
+
+### Plan for `fresh4`, written before any score
+
+`fresh4` is drawn like `fresh3` from papers and support pages that no earlier set uses. One claim sentence also appears in `fresh3`, with other evidence. Questions over 300 characters are left out, because the product refuses them, so its failures cannot be compared with those of `fresh3`.
+
+- One session on a quiet GPU scores `35f4eaa` with words only and with its readers, `189c0ee`, and the next engine version that is named. Nobody sees a score of an older version first.
+- The main comparison is the new version against `189c0ee`, question by question: right candidates, then unanswerable questions given a candidate. Papers and support pages are also shown apart.
+- A run is repeated only if the machine failed, and then both are reported. No later version is scored on it.
+- `practice` is not a test. It holds 125 answerable and 21 unanswerable questions from 122 papers of the same collection that no locked set uses, and engine work may read and tune on it. So on papers `fresh4` shows how the engine does on new papers of a kind it has practised on. The support pages are a kind it has not.
