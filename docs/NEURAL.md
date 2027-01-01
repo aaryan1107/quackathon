@@ -115,7 +115,10 @@ Measured with the real engine on 161 answerable and 60 unanswerable questions ab
 | Unanswerable question given a candidate | 20/90 | 28/90 |
 | Candidates that are right | 21/103 | 39/181 |
 
-Most candidates are still wrong, so every quote has to be read. Later commits keep the quote part as scored. Their stricter word order in Verify was only replayed on pairs already used.
+Most candidates are still wrong, so every quote has to be read. Later commits differ from that score in three ways. Verify is stricter about word order, which was only replayed on pairs already used. The last two were chosen on held-back practice papers:
+
+- A passage is a candidate only when it is at least as likely to answer as not. Before, a lower bar was used to find more. In the stored practice scores this lowers right candidates from 73 to 56 of 325 and wrong ones from 47 to about 25.
+- A reply that has only related lines for a question now says so in its notice. A local model (gpt-oss 20B) answered 80 practice questions from replies to papers whose answering paragraphs were cut out. It still answered 50 without the notice and 35 with it. On the 80 uncut papers it answered 57 and 52. Three of the six answers it gave up had the evidence in front of it. Some of the 35 may be fair, because a paper can state a fact twice.
 
 A page is read once and kept for its next questions. On new pages with one question each, a blind run measured a median of 3.9 s, against 1.9 s before: 4.0 s for the first question on a page, 2.5 s after that, and 6.5 s on pages over 45,000 characters.
 

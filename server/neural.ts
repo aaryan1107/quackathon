@@ -212,12 +212,13 @@ const reading = z.object({ scores: z.array(z.tuple([z.number(), z.number()])), t
 let turn: Promise<unknown> = Promise.resolve();
 
 /** How sure the two readers are together, given what the search step made of a passage. Above 5 it may be a candidate.
- * Logistic weights, fitted on the practice pages listed in docs/NEURAL.md and checked on pages left out of the fit. */
+ * Logistic weights, fitted on the practice pages listed in docs/NEURAL.md and checked on pages left out of the fit.
+ * With the search step, 5 is where a passage is as likely to answer as not. */
 export function together(first: number, second: number, closer: number | undefined): number {
   const part = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x)) / 5;
   const [a, b] = [part(first, -12, 14), part(second, -12, 14)];
   // The closer look was tuned with its neighbours shown, so its score says more than the place it led to.
-  if (closer !== undefined) return atMost(second < 1, 5 + 5 * (0.5723 * a + 0.5753 * b + 2.9643 * part(closer, -8, 6) - 1.1578 + 0.45));
+  if (closer !== undefined) return atMost(second < 1, 5 + 5 * (0.5723 * a + 0.5753 * b + 2.9643 * part(closer, -8, 6) - 1.1578));
   // Without the search step neither reader can be outvoted. The larger one may make up for some doubt in the smaller.
   return atMost(second < 3 || first < (second >= 9 ? -6 : -2), 5 + 5 * (0.7553 * a + 0.6562 * b - 2.3902 + 0.5));
 }

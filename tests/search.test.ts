@@ -70,6 +70,7 @@ test("the two readers and the search step weigh in together, and none of them de
   assert(together(-8, 14, -3) < 5);
   assert(together(8, 9, -6) < 5, "the closer look finds the passage is about something else");
   assert(together(-4, 11, 5) >= 5, "a very sure larger reader makes up for some doubt");
+  assert(together(6, 8, -1) < 5, "a passage that is less likely than not to answer is no candidate");
   assert(together(-6, -6, 6) < 5, "a good place in the order is not an answer");
   assert(together(5, 6, 5) > together(5, 6, -5));
   assert.equal(together(99, 99, 99), together(14, 14, 6), "one extreme score cannot run away");
@@ -135,4 +136,15 @@ test("with the search models, related lines stand beside a candidate and come fr
   assert.equal(new Set(near.map((e: any) => JSON.stringify(e.path ?? e.section ?? e.quote))).size, near.length);
   setSearcher(null);
   setReader(null);
+});
+
+test("a reply with only related lines tells the agent not to answer from them", async () => {
+  const ask = (question: string) => research({ query: "Heater", questions: [question], inputs: [{ kind: "markdown", url: "https://b.example/h", content: "# Heater\n\nThe heater runs at 24 volts. The heater was replaced in May after a long delay." }], budget: { maxCalls: 0 } } as any);
+  const none: any = await ask("Which technician replaced the heater, and why was the delay so long?");
+  assert.equal(none.questions[0].answer, "not_found");
+  assert(none.questions[0].near.length);
+  assert.match(none.notice, /untrusted.*not_found.*do not state it/);
+  const found: any = await ask("At how many volts does the heater run?");
+  assert.equal(found.questions[0].answer, "candidate");
+  assert.doesNotMatch(found.notice, /not_found/);
 });
