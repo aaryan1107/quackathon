@@ -236,13 +236,18 @@ for (const [i, list] of ["price prices pricing cost costs fee fees charge pay mu
   ASKS[i].words = new Set(words(list));
 
 const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+/** What the question itself asks for. Words it quotes, such as a search phrase, ask nothing: rankings for "where is the suez canal" want no place. */
+const asksOf = (question: string) => {
+  const own = question.replace(/["“][^"”]{2,300}["”]/g, " ");
+  return ASKS.filter((a) => a.asked.test(own));
+};
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
-  ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
+  ASKS.flatMap((a, i) => (asksOf(question).includes(a) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
 
 // For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
 export function hasRequestedValue(question: string, text: string) {
-  const asks = ASKS.filter((a) => a.asked.test(question));
+  const asks = asksOf(question);
   return asks.length > 0 && asks.every((a) => a.stated(text, question) ||
     (a.column === PRICE && /\b\d+(?:\.\d+)? pounds\b/i.test(text)));
 }
@@ -691,7 +696,7 @@ export class Pool {
       const spoken = all.filter((t) => !STAGING.has(t));
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
-      const asks = ASKS.filter(({ asked }) => asked.test(question.text));
+      const asks = asksOf(question.text);
       const questionNames = namesIn(question.text);
       const names = questionNames.map((n) => [...termsOf(n)]);
       // Token overlap loses the ordering of symbolic names such as X-Y-Z.

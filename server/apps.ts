@@ -16,6 +16,8 @@ export interface AppNeed {
   first: boolean;
   /** Its readings keep changing, so an old one in the same reply is not the current value. */
   moves?: true;
+  /** What a tool must name in its own title or description. Another search engine's list is not a Google ranking. */
+  only?: RegExp;
   /** What to ask the catalogue for. Fixed words, so nothing from a question or page steers the lookup. */
   find: string;
   label: string;
@@ -61,7 +63,7 @@ const KINDS: Kind[] = [
     known: (q) => ({ symbol: q.match(/(?:\$|\()([A-Z]{1,5})\b\)?/)?.[1], name: nameIn(q) }),
   },
   {
-    id: "rankings", first: true, find: "google search results", label: "Google search results",
+    id: "rankings", first: true, only: /\b(google|serp(er|api)?)\b/i, find: "google search results", label: "Google search results",
     asked: /\bgoogle (search )?(rankings?|results|positions?)\b|\brank(s|ed|ing|ings)? (first |highest |top )?(on|in) google\b/i,
     known: (q) => ({ text: quoted(q) ?? clean(q.match(/\bfor (.{2,80})$/i)?.[1]) }),
   },
@@ -92,10 +94,13 @@ const KINDS: Kind[] = [
   },
 ];
 
+/** Search words in quotes say nothing about when: rankings for "who won the last world cup" are still today's. */
+const unquoted = (q: string) => q.replace(/["“][^"”]*["”]/g, " ");
+
 /** What a task's own words call for, if anything, leaving out kinds already tried. No kind asks about a person. */
 export function appNeed(query: string, questions: string[], tried: string[] = []): AppNeed | null {
   for (const { asked, known, ...need } of KINDS)
-    if (!tried.includes(need.id)) for (const q of [...questions, query]) if (asked.test(q) && !(need.first && DATED.test(q))) return { ...need, question: q, known: known(q) };
+    if (!tried.includes(need.id)) for (const q of [...questions, query]) if (asked.test(q) && !(need.first && DATED.test(unquoted(q)))) return { ...need, question: q, known: known(q) };
   return null;
 }
 
@@ -220,10 +225,12 @@ function flat(value: Record<string, unknown>, above = "", depth = 0): Array<[str
 
 /** The list a reply is about, or the reply itself when it is one record. */
 export function recordsIn(response: unknown): Record<string, unknown>[] {
+  // By what they hold, not by how many: ten related searches of one word say less than eight results.
+  const held = (list: Record<string, unknown>[]) => list.reduce((n, r) => n + Object.keys(r).length, 0);
   const listIn = (v: unknown, depth: number): Record<string, unknown>[] => {
     if (Array.isArray(v)) return v.filter(isRecord);
     if (!isRecord(v) || depth > 3) return [];
-    return Object.values(v).map((x) => listIn(x, depth + 1)).reduce((a, b) => (b.length > a.length ? b : a), []);
+    return Object.values(v).map((x) => listIn(x, depth + 1)).reduce((a, b) => (held(b) > held(a) ? b : a), []);
   };
   const own = isRecord(response) ? Object.values(response).filter((v) => v !== null && typeof v !== "object").length : 0;
   const list = own < 6 ? listIn(response, 0) : [];
@@ -281,11 +288,14 @@ export interface AppAnswer {
 export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => number, answer: AppAnswer): Promise<void> {
   const look = (query = need.find) => cachedCall(FIND_APPS, { body: { query } });
   // The catalogue can offer nothing for one wording and the right tools for another. An empty lookup is not recorded as good.
-  const found = await look().catch((err) => {
-    if (err instanceof CallError && err.status === NOTHING_OFFERED && callsLeft() >= 2) return look(need.label);
+  const fitting = (response: unknown) => readTools(response).filter((t) => !need.only || need.only.test(`${t.app} ${t.tool.replace(/_/g, " ")} ${t.description}`));
+  const again = () => callsLeft() >= 2 && look(need.label);
+  const found = await look().then(async (r) => (fitting(r.response).length ? r : ((await again()) || r)), (err) => {
+    const retry = err instanceof CallError && err.status === NOTHING_OFFERED && again();
+    if (retry) return retry;
     throw err;
   });
-  const tools = readTools(found.response).map((tool) => {
+  const tools = fitting(found.response).map((tool) => {
     const no = refused(tool);
     return { tool, no, ...(no ? { args: {}, missing: [] } : fill(tool, need.known, given)) };
   });

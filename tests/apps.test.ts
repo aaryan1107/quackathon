@@ -221,6 +221,7 @@ test("questions that only sound alike do not reach an app", () => {
   assert.deepEqual(appNeed("What is the exchange rate from USD to INR?", [])!.known, { from: "USD", to: "INR" });
   assert.deepEqual(appNeed("What is the price of bitcoin?", [])!.known, { from: "BTC", to: "USD" });
   assert.equal(appNeed('What are the top Google results for "open source vector database"?', [])!.known.text, "open source vector database");
+  assert.equal(appNeed('What are the Google rankings for "who won the last world cup in 2018"?', [])!.known.text, "who won the last world cup in 2018");
   assert.equal(appNeed("How many subscribers does @veritasium have on YouTube?", [])!.known.handle, "@veritasium");
   assert.equal(appNeed("Which restaurants in Connaught Place are open late?", [])!.known.place, "Connaught Place");
 });
@@ -328,4 +329,52 @@ test("the last day of a forecast is not the current weather", async (t) => {
   const map: any = await research({ query: "What is the weather in Delhi right now?", budget: { maxCalls: 2 } });
   assert(!JSON.stringify(map).includes("2026-06-07"));
   assert.match(answers(map)[0].quote, /2026-06-0[12] \| 2[01]/);
+});
+
+test("the latest release is the one the project names, also when GitHub's API limit is used up", async () => {
+  process.env.QUACK_PRODUCK_APPS = "off";
+  const release = (tag_name: string, prerelease = false) => ({ tag_name, name: tag_name, prerelease, published_at: "2026-12-25T00:00:00Z", html_url: `https://github.com/acme/widget/releases/tag/${tag_name}`, body: "The latest changes are on GitHub." });
+  for (const limited of [false, true]) {
+    setTransport(async (route, payload) => {
+      const url = String(payload.query?.url ?? "");
+      if (route === DIRECT && url === "https://github.com/acme/widget/releases/latest") return { status: 301, location: "https://github.com/newname/widget/releases/latest", body: {} };
+      if (route === DIRECT && url === "https://github.com/newname/widget/releases/latest") return { status: 302, location: "https://github.com/newname/widget/releases/tag/v3.5.0", body: {} };
+      if (route === DIRECT && url.startsWith("https://api.github.com/") && !limited) return { status: 200, body: { text: JSON.stringify([release("v3.6.0-rc.2", true), release("v3.4.9"), release("v3.5.0")]), type: "application/json" } };
+      throw new CallError(route === DIRECT ? "site" : "provider", "failed", "no", 403);
+    });
+    const map: any = await research({ query: "What is the latest release version of acme/widget on GitHub?", project: `limited-${limited}` });
+    assert.equal(map.status, "found");
+    assert.match(answers(map)[0].quote, /^Version v3\.5\.0 of acme\/widget, the latest release on GitHub/);
+  }
+  setTransport(async () => { throw new CallError("site", "failed", "no", 403); });
+  const none: any = await research({ query: "What is the latest release version of acme/widget on GitHub?", project: "none" });
+  assert(gap(none, "site_rate_limited"));
+});
+
+test("a quoted search phrase asks nothing itself, and related searches are not the results", async () => {
+  const SERP = tool("SERPER_SEARCH_WEB", "serper", { query: text }, ["query"]);
+  const organic_results = [1, 2, 3].map((position) => ({ position, title: `Suez Canal page ${position}`, link: `https://example.org/${position}`, snippet: "A canal in Egypt." }));
+  apps([SERP], { serper: { organic_results, related_searches: Array.from({ length: 9 }, (_, i) => ({ query: `suez canal map ${i}` })) } });
+  const map: any = await research({ query: 'What are the Google rankings for "where is the suez canal located on a map"?', budget: { maxCalls: 2 } });
+  assert.equal(map.status, "found");
+  assert.deepEqual(answers(map).slice(0, 3).map((e: any) => e?.quote.match(/example\.org\/(\d)/)?.[1]), ["1", "2", "3"]);
+});
+
+test("another engine's search is not called a Google ranking, and the catalogue is asked once more", async () => {
+  const OTHER = tool("TAVILY_SEARCH", "tavily", { query: text }, ["query"]);
+  const SERP = tool("SERPER_SEARCH_WEB", "serper", { query: text }, ["query"]);
+  for (const second of [[SERP], [OTHER]]) {
+    let looks = 0;
+    const used: string[] = [];
+    setTransport(async (route) => {
+      if (route === "produck:apps") return { tools: looks++ ? second : [OTHER] };
+      used.push(route);
+      if (route.startsWith("serper")) return { organic_results: [{ position: 1, title: "Query planning", link: "https://example.org/1" }] };
+      throw new CallError("provider", "failed", "no", 404);
+    });
+    const map: any = await research({ query: 'What are the Google rankings for "query planner"?', project: second[0].app });
+    assert.equal(looks, 2);
+    assert(!used.some((r) => r.startsWith("tavily:app")));
+    assert.equal(map.status, second[0] === SERP ? "found" : "partial");
+  }
 });
