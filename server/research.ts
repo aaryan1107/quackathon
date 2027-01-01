@@ -900,6 +900,20 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
   !docs.some((d) => d) || failures.length > 0 || pending.length > 0 || leads.length > 0 || notes.length > 0 ||
   chains.some((c) => c.next) || docs.some((d) => d?.partial);
 
+/** Words about colour, looks or what is on a screen. Only looking answers these, whatever the text says. */
+const LOOKS = /\bcolou?r|\b(red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y)\b|\blook(s|ed|ing)?\b|\b(on[- ]?screen|screen|screenshot|slide|frame|image|picture|video|webinar|recording|demo|tour|clip|episode|talk|podcast|shape|arrow|icon|logo)s?\b|\b(dashed|dotted|shaded|highlighted)\b/i;
+/** A chart library's description of one point, such as "plan: Team; sales: 55". */
+const isPoint = (line: string) => {
+  const parts = line.split("; ");
+  return !/^(Image|Chart labels):/.test(line) && parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
+};
+/** A value read from the chart itself: a matched row or a stated point. A table beside a chart may be about something else. */
+function statedValue({ slice, text, columns }: Unit): boolean {
+  if (columns) return slice.kind === "figure" && text.startsWith("|");
+  // A chart states at least two points. A single such line, or the chart's title, is only a description of it.
+  return slice.kind === "figure" && text.slice(0, 120) !== slice.title && isPoint(text) && slice.text.split("\n").some((line) => line !== text && line.slice(0, 120) !== slice.title && isPoint(line));
+}
+
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
 const CONDITIONS = 6;
 
@@ -943,8 +957,10 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   };
   const unread = !!meter.stopped || leftUnread(state);
   const spoken = docs.some((d) => d?.kind.includes("transcript"));
+  // What a chart says in words or values needs no looking at.
+  const inWords = state.questions.map((q, i) => /\b(chart|graph|diagram)s?\b/i.test(q.text) && !LOOKS.test(q.text) && results[i].candidates.some(statedValue));
   state.questions.forEach((q, i) => {
-    if (VISUAL.test(q.text) && hasMedia) gap({ question: q.id, reason: "visual_unexamined" }, true);
+    if (VISUAL.test(q.text) && hasMedia && !inWords[i]) gap({ question: q.id, reason: "visual_unexamined" }, true);
     else if (open[i]) {
       const missing = missingValue(q.text, results[i].near.map((u) => u.text));
       gaps.push({
@@ -1067,9 +1083,12 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       const count = r.conditions.filter((u) => !has(u)).reduce((n, u) => n + u.text.split("\n").length, 0);
       return count && r.candidates.some(has) ? [{ question: state.questions[i].id, reason: "conditions_unquoted", limit: count }] : [];
     });
-    shown.push(...unquoted);
+    // Nor was a chart question answered from words if the row or point did not fit.
+    const unseen = results.flatMap((r, i): Gap[] =>
+      hasMedia && inWords[i] && !r.candidates.some((u) => statedValue(u) && has(u)) ? [{ question: state.questions[i].id, reason: "visual_unexamined" }] : []);
+    shown.push(...unquoted, ...unseen);
     const map: EvidenceMap = {
-      status: status === "found" && unquoted.length ? "partial" : status,
+      status: status === "found" && (unquoted.length || unseen.length) ? "partial" : status,
       notice: NOTICE,
       questions: state.questions.map((q, i) => {
         const near = ids(results[i].near);

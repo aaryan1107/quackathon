@@ -166,6 +166,9 @@ function parseCaptions(text: string): Segment[] {
   });
 }
 
+/** The tool name scripts/extract.ts gives to text it read from video frames. It only ever keeps lines apart. */
+const FRAME_OCR = "local frame OCR";
+
 /** Captions break mid-sentence. Join them until the sentence ends, a pause, or twenty seconds. */
 function joinSegments(segments: Segment[]): Segment[] {
   const out: Segment[] = [];
@@ -190,7 +193,9 @@ function fromTranscript(
 ): Doc {
   const slices: DocSlice[] = [];
   if (segments) {
-    const lines = joinSegments(segments.map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() })).filter((s) => s.text));
+    const said = segments.map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() })).filter((s) => s.text);
+    // Text read from video frames comes one line or table row at a time. Joined, two rows would read as one fact.
+    const lines = meta.tool === FRAME_OCR ? said : joinSegments(said);
     // About two minutes of speech per slice, so opening a quote shows its surroundings and no more.
     for (let i = 0; i < lines.length; i += 12) {
       const part = lines.slice(i, i + 12);
@@ -228,7 +233,7 @@ export function fromUpload(input: Upload): Doc {
       : parseCaptions(content);
     const plain = input.segments?.map((s) => s.text).join("\n") ?? content;
     doc = fromTranscript(
-      { url, title, language: input.language, publishedAt: input.publishedAt, partial: input.truncated },
+      { url, title, language: input.language, publishedAt: input.publishedAt, partial: input.truncated, tool: input.tool },
       segments?.length ? segments : null, plain, "upload", fetchedAt,
     );
   } else if (input.kind === "pdf_text") {

@@ -5,6 +5,7 @@ import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness }
 import { isNegated, queryTerms, words } from "./rank.js";
 import type { Doc, DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
+import { MATCHED } from "./layout.js";
 
 export interface Question {
   id: string;
@@ -280,6 +281,13 @@ const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "d
 const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
 const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? root(w));
 export const termsOf = (text: string) => new Set(normal(words(text)));
+/** Column names the page wrote. The heading over matched chart values is ours, so "value" in it answers nothing. */
+const pageNames = (columns?: string) => (columns && !MATCHED.every((name) => columns.includes(name)) ? columns : "");
+const isMatched = (unit: Unit) => !!unit.columns && !pageNames(unit.columns);
+/** Words that point at a chart instead of naming what it shows: "What value does the chart show for Team?" */
+const CHART = termsOf("chart");
+const NOTHING = new Set<string>();
+const POINTING = termsOf("chart value number figure show give");
 
 const EXTRA_STOP = new Set(normal(words("please tell show find give explain describe there any some about he she him her his they them say said talk mention speaker video")));
 export const versionIn = (text: string) => text.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
@@ -333,7 +341,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         ...rest,
         ...(lead ? { lead } : {}),
         terms: termsOf(quote),
-        context: lead || rest.columns ? new Set([...headings, ...termsOf(`${lead ?? ""} ${rest.columns ?? ""}`)]) : headings,
+        context: lead || rest.columns ? new Set([...headings, ...termsOf(`${lead ?? ""} ${pageNames(rest.columns)}`)]) : headings,
         title,
         numbers: (quote.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "),
         negated: isNegated(text),
@@ -372,8 +380,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     });
   }
   // The last thing on a cut-off copy may itself be cut: "12,0" is not a number the page states.
+  // Text read from a picture, and a rebuilt table, are partial because they may be misread, not because they stop early.
   const end = units.at(-1);
-  if (doc.partial && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
+  if (doc.partial && !/^local ((frame )?OCR|tables)$/.test(doc.tool ?? "") && end && (end.text.startsWith("|") || !/[.!?)"”]$/.test(end.text))) {
     units.pop();
     for (const u of units) if (u.slice === end.slice && u.after?.endsWith(end.text)) delete u.after;
   }
@@ -612,8 +621,8 @@ export class Pool {
       const elsewhere = new Map(terms.map((t) => [t, new Set(this.units.filter((u) => u.terms.has(t)).map((u) => u.doc))]));
       const scored = this.units.map((unit) => {
         const doc = this.docs[unit.doc]!;
-        const columns = unit.columns ? termsOf(unit.columns) : new Set<string>();
-        const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${unit.columns ?? ""} ${unit.text}`;
+        const columns = termsOf(pageNames(unit.columns));
+        const said = `${unit.slice.path.join(" ")} ${unit.slice.title} ${pageNames(unit.columns)} ${unit.text}`;
         const stated = asks.filter((a) => (unit.columns ? cellStates(unit, a, terms, question.text) : a.stated(unit.text, question.text)));
         const answered = stated.length === asks.length && compatibleMeasure(question.text, unit.text);
         // A row is read under its column names, and a stated value covers the words that asked for it.
@@ -623,8 +632,11 @@ export class Pool {
         const titled = terms.filter((t) => !own.includes(t) && !unit.context.has(t) && unit.title.has(t));
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         const about = termsOf(`${doc.title} ${doc.url} ${said}`);
+        // A row of a chart need not repeat the words that only point at the chart.
+        const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (isMatched(unit) && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
+        const asked = terms.length - (isMatched(unit) ? pointing.length : 0);
         // The page speaks of "contractors" in another line, so a line without them is about someone else.
-        const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && elsewhere.get(t)!.has(unit.doc));
+        const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && !pointing.includes(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
         const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
         // Partial matches spread across separate list items can invent a relation.
@@ -642,8 +654,8 @@ export class Pool {
         // The page title can complete a match but not carry it: it says the same about every line on the page.
         const covers =
           own.length > 0 &&
-          near / terms.length >= 0.5 &&
-          (near + titled.length) / terms.length >= 0.6 &&
+          near / asked >= 0.5 &&
+          (near + titled.filter((t) => asked === terms.length || !pointing.includes(t)).length) / asked >= 0.6 &&
           terms.filter(isNumber).every(placed);
         // A reader understands other wording, but passes over a different number, version or measure.
         const beside = termsOf(`${unit.before ?? ""} ${unit.after ?? ""}`);

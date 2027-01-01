@@ -297,10 +297,10 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
   visit($.root()[0] as unknown as AnyNode, { colour: null, colourFrom: null, bg: null, zeroFont: null, invisible: null });
 
   // alt text is invisible to a reader of the rendered page and we do quote it for figures.
-  $("img[alt], svg[aria-label], [title]").each((_, el) => {
+  $("img[alt], svg[aria-label], svg [aria-label], canvas[aria-label], [title]").each((_, el) => {
     for (const attr of ["alt", "aria-label", "title"]) {
       const value = $(el).attr(attr);
-      if (value && looksLikeInstruction(value)) {
+      if (value && looksLikeInstruction(stripInvisible(value))) {
         note(el, "image-alt", value);
         $(el).removeAttr(attr);
       }
