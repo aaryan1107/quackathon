@@ -4,7 +4,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** nothing. The code is finished, and nothing that is needed is left to build.
+- **Doing:** PR 59 is in review. It joins PRs 56, 57 and 58.
 - **Next:** the video, then submit before 1 January 2027, 8 PM. The script is in the shared Notion page.
 - **Blocked:** nothing.
 - **Ideas for later, not needed now:** Verify that understands reworded claims, more conditions shown, speech and images, matching reworded questions in memory.
@@ -13,6 +13,11 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 1 Jan | PRs 56 and 57 joined without conflicts. Orders in a page are removed when clear and marked when doubtful: 905 of 1,362 attacks against 646, and 27 of about 90,060 harmless passages removed against 91 | `server/orders.ts`, `bench/hardening/README.md` |
+| 1 Jan | Product testing finished (PR 58). Blank cells stay open. 95 live questions scored against other sources: 89 right, 1 open, 5 not right. 289 real charts: 196 right, 93 open, 0 wrong | `bench/produck/README.md` |
+| 1 Jan | Pictures, scans and video text: 206 of 210 right, 4 open, 0 wrong on generated files. Speech has not been run on a Mac | `bench/media/trial.ts`, `docs/EXTRACTION.md` |
+| 1 Jan | Engine or model: of 60 questions, 18 are lost by the engine and 7 by Qwen3-4B. Most engine losses are in ranking and choosing the quote (PR 47) | PR 59 |
+| 1 Jan | Website: architecture, all numbers and the nine problems, built by Gemini Neon through Antigravity and checked against the reports | `site-paper/` |
 | 1 Jan | Charts on web pages: printed values are matched to their names. Tables and charts in PDFs, pictures and video only with `--tables`, and marked partial, because reviews kept finding ordinary layouts where position alone misleads. Compared with Sieve (Team Chappal), which has no licence, so none of its code was used | `server/charts.ts`, `server/layout.ts`, `docs/EXTRACTION.md` |
 | 1 Jan | Answers measured again on the current engine: 96 of 112 against 99 for the whole article, 73% fewer source tokens | `bench/real/README.md` |
 | 1 Jan | PR 46 merged. The final test set was scored once on `03cffb5`: right sentence in the result 62/100, offered as the answer 15/100, false candidates 10/100, reworded true claims recognised 0/50, wrong claims passed 0/100 | `bench/evaluation/reports/2027-01-01-final-set.md` |
@@ -101,5 +106,5 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 - **Videos over about 40 minutes** are read in part, and the result says so. Reading the rest needs a connected Supadata account.
 - **The draft check is experimental.** On four unseen sets, improved after each, it surfaced 7, 9, 10 and 11 of 13 omissions. False alarms on 5 good answers were 0, 1, 1 and 0.
-- **Slack data** was not used. No connection was available, and private messages would need consent.
+- **Private Slack data** was not used. A public set of programming chats with the names replaced was used instead.
 - No person has reviewed the code or the answer keys. Tested on Node 24.16 and 26.13.
