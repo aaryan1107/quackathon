@@ -67,6 +67,8 @@ export interface QuestionResult {
   top: Unit[];
   /** How likely the best near passage is to answer, from 0 to 1. It only decides whether to spend more, never what is confirmed. */
   likely: number;
+  /** Every passage, best first. */
+  ordered: Unit[];
 }
 export interface Ranking {
   questions: Map<string, QuestionResult>;
@@ -472,6 +474,8 @@ function byOpinion<T>(ranked: T[], opinion: (x: T) => number | undefined): T[] {
   const read = ranked.filter((x) => opinion(x) !== undefined).sort((a, b) => opinion(b)! - opinion(a)!);
   return [...new Set(ranked.flatMap((x, i) => (read[i] ? [read[i], x] : [x])))];
 }
+/** One of the two is shown next to the other already, or shares its neighbour. Lines from elsewhere on the page say more. */
+const beside = (a: Unit, b: Unit) => a.slice === b.slice && [a.before, a.after].some((t) => t !== undefined && [b.text, b.before, b.after].includes(t));
 const YES_NO = /^(is|are|was|were|am|do|does|did|can|could|has|have|had|will|would|should|shall|may|might|must)\b/i;
 /** For the local embedding model, where unrelated text already scores around 0.5. */
 const SAME_MEANING = 0.66;
@@ -480,8 +484,14 @@ const READ = 8;
 /** What a reader must score before a passage is a candidate, and before one that the word rules chose may stay one. Set on the check parts of bench/real/train_data.py. */
 const ANSWERS = 5;
 const STAYS = 4;
-/** Unconfirmed passages shown for each question. None once a reader has found one that answers. */
+/** With the search models, once the best passage is a candidate, how far below the bar others may follow. Set on practice pages. */
+const FOLLOW = 2;
+/** Unconfirmed passages shown for each question. Without the search models, none once a reader has found one that answers. */
 const NEAR = 3;
+/** With the search models: lines from different places on the page, also beside a candidate, which may be the wrong one. */
+const SPREAD = 4;
+/** The closer look of the search step scores a passage about something else below this. Set on practice pages: see docs/NEURAL.md. */
+const UNRELATED = -3;
 
 export interface RankOptions {
   query: string;
@@ -567,8 +577,8 @@ export class Pool {
     return kept;
   }
 
-  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage. */
-  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>): Ranking {
+  /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage, and order for the places the local search models gave. */
+  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, { score: number; closer?: number }>>): Ranking {
     const questions = new Map<string, QuestionResult>();
     const conflicts: Conflict[] = [];
     const omitted = [...this.omitted];
@@ -702,6 +712,8 @@ export class Pool {
             (s.denied ? 0.7 : 1) -
           Math.min(s.unit.text.length, 1000) / 50_000; // near-ties go to the shorter quote
       }
+      const places = order?.get(question.id);
+      if (places) for (const s of scored) s.score = (places.get(s.unit.key)?.score ?? 0) * (0.8 + 0.2 * this.trust[s.unit.doc]) * (this.isPromo(s.unit) ? 0.3 : 1);
       scored.sort((a, b) => b.score - a.score);
       // Other words, same meaning: enough only when the passage states the kind of value asked for.
       if (similarity && asks.length)
@@ -713,11 +725,13 @@ export class Pool {
       // The readers look for one short answer. They cannot turn down a passage for a yes or no question, or for one that asks two things.
       const simple = parts.length <= 1 && !YES_NO.test(question.text);
       if (opinions) {
+        const found = places && scored.some((s) => s.readable && (opinions.get(s.unit.key) ?? 0) >= ANSWERS);
+        const answers = found ? ANSWERS - FOLLOW : ANSWERS;
         for (const s of scored) {
           const opinion = opinions.get(s.unit.key);
           if (opinion === undefined) continue;
           s.reading = opinion;
-          s.strong = (s.readable && opinion >= ANSWERS) || (s.strong && (opinion >= STAYS || !simple));
+          s.strong = (s.readable && opinion >= answers) || (s.strong && (opinion >= STAYS || !simple));
         }
         // What was read and found to answer comes first, the surest first.
         const sure = (s: (typeof scored)[number]) => (s.strong ? s.reading : 0);
@@ -775,15 +789,19 @@ export class Pool {
       const ranked = scored.filter((s) => !this.isPromo(s.unit));
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
-      const near = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+      const found = places && new Set(ranked.slice(0, READ));
+      const akin = (s: (typeof scored)[number]) => s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2);
+      const close = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || found?.has(s) || akin(s)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
-        .slice(0, NEAR)
-        .map((s) => s.unit);
+        .reduce<typeof scored>((kept, s) => (kept.length < (places ? SPREAD : NEAR) && !(places && kept.some((k) => beside(k.unit, s.unit))) ? [...kept, s] : kept), []);
+      // Every page has a best passage. One that only the search models picked says nothing unless something else speaks for it.
+      const related = !places || close.some((s) => akin(s) || (places.get(s.unit.key)?.closer ?? -Infinity) > UNRELATED || (opinions?.get(s.unit.key) ?? 0) > 0);
+      const near = related ? close.map((s) => s.unit) : [];
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
       const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
-      questions.set(question.id, { likely, top: leading, candidates, qualifiers: said, conditions, near: opinions && first ? [] : near.filter((u) => u === near[0] || !within(u, conditions)) });
+      questions.set(question.id, { likely, ordered: scored.map((s) => s.unit), top: leading, candidates, qualifiers: said, conditions, near: opinions && first && !places ? [] : near.filter((u) => u === near[0] || !within(u, conditions)) });
 
       const heads = candidates.slice(0, 5);
       pairs: for (let i = 0; i < heads.length; i++)

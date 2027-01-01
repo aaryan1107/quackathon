@@ -221,3 +221,15 @@ test("a page read for one project is not used in another", async () => {
   const map: any = await researchJoined({ query, inputs: [md(A)], project: "two", budget: offline });
   assert.equal(map.connections[0].status, "missing");
 });
+
+test("the warning about related lines leaves out a question that its pages answer together", async () => {
+  const warned = /do not state it/;
+  const ask = async (inputs: any[], more: string[] = [], detail = "full") => (await researchJoined({ query, questions: [query, ...more], inputs, budget: offline, detail })) as any;
+  for (const detail of ["full", "brief"]) {
+    const both = await ask([md(A), md(B)], [], detail);
+    assert.equal(both.connections[0].status, "connected");
+    assert.doesNotMatch(both.notice, warned);
+  }
+  const mixed = await ask([md(A), md(B)], ["Who audits the accounts of Lumen Works every spring?"]);
+  assert.match(mixed.notice, /do not state it\. A question with a connected entry/);
+});

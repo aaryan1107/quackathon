@@ -17,14 +17,16 @@ def install(spec):
         target = destination / name
         if target.exists():
             continue
-        url = f"https://huggingface.co/{spec['model']}/resolve/{spec['revision']}/{name}"
+        base = spec.get("url") or f"https://huggingface.co/{spec['model']}/resolve/{spec['revision']}"
+        url = f"{base}/{name}"
+        digest = spec["sha256"] if name == weight else spec.get("digests", {}).get(name)
         part = destination / (name + ".part")
         subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "3", "-C", "-", "-o", part, url], check=True)
-        if name == weight:
+        if digest:
             with part.open("rb") as data:
-                if hashlib.file_digest(data, "sha256").hexdigest() != spec["sha256"]:
+                if hashlib.file_digest(data, "sha256").hexdigest() != digest:
                     part.unlink()
-                    raise ValueError("weight digest mismatch")
+                    raise ValueError(f"digest mismatch: {name}")
         part.replace(target)
     print("Installed", spec["model"], flush=True)
 

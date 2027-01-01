@@ -37,9 +37,9 @@
       ]
     },
     "second": {
-      "model": "deepset/deberta-v3-base-squad2",
-      "revision": "eea39c60cc305c2e4a9504f5ff117294bebb42db",
-      "sha256": "aff8759009b728d7d35c1163cd3578b911a3e3e1fbd2522c2b4af398e523f92a"
+      "model": "deepset/deberta-v3-large-squad2",
+      "revision": "ff971b7ff7946434a93edc8271fa4de35eab29f7",
+      "sha256": "6b812abad65a88f85d211877306e139c6ce643768b3138a7d490b46f010ceab8"
     }
   },
   "meaning": {
@@ -47,6 +47,24 @@
       "model": "cross-encoder/nli-deberta-v3-base",
       "revision": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7",
       "sha256": "d8148c6d49e0a7925134294c56326c71fe0ab1dc390e37355e00c7efbb488afa"
+    }
+  },
+  "search": {
+    "embed": {
+      "model": "Snowflake/snowflake-arctic-embed-m-v1.5",
+      "revision": "e58a8f756156a1293d763f17e3aae643474e9b8a",
+      "sha256": "463d27a3e88a748997316367c419bbdab4d809300a5f24b9b19ba9b2dc08ffdd"
+    },
+    "closer": {
+      "model": "QuackLens search-model-1",
+      "revision": "search-model-1",
+      "url": "https://github.com/aaryan1107/quackathon/releases/download/search-model-1",
+      "sha256": "6adca695bbb9ef87811c0136ac8d134d9e126bcfa0aa38794c41f1115556fec1",
+      "digests": {
+        "config.json": "c56233e061b499edd603d0db96efef150b549d598a13bd87681fa9a9085696f0",
+        "tokenizer.json": "312b260c3a5feda769f2d40448fa0f7737b26fa1bb36827ff8961ad2bb306707",
+        "tokenizer_config.json": "649e41f8cf1cb1b67acc193795ccaef07bcaa3c4e0fc7d286ba8255fab79cffa"
+      }
     }
   }
 }

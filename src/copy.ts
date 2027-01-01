@@ -1,6 +1,9 @@
 /** Plain words for the reason codes in an Evidence Map. */
 export const GAP_TEXT: Record<string, string> = {
   missing_evidence: "Nothing that was read answers this.",
+  answer_unchecked: "The local readers were busy, so this was matched on words alone.",
+  search_model_missing: "The local search model is not installed, so a passage in other words may have been missed. Run: .venv/bin/python scripts/neural-install.py search",
+  search_incomplete: "The local search models did not finish, so a passage in other words may have been missed.",
   weak_match: "Only related passages turned up. None clearly answers this.",
   step_missing: "This takes more than one step, and no page read plainly states the next one.",
   step_disputed: "This takes more than one step, and the pages disagree on one of them. Compare them before using an answer.",

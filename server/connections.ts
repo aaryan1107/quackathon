@@ -9,7 +9,7 @@ import { planQuestion, resolveGraph, type Need } from "../graphrag/graph.js";
 import { projectDir } from "./cache.js";
 import { connect, plainSentences, type Connection, type Step } from "./chains.js";
 import { reword } from "./planning.js";
-import { deleteTask, namespaceOf, research, type EvidenceMap } from "./research.js";
+import { deleteTask, namespaceOf, NEAR_NOTICE, research, type EvidenceMap } from "./research.js";
 import { countTokens, hash } from "./slices.js";
 import { readJson, writeJson } from "./snapshots.js";
 import { admissible, type Passage } from "./verdict.js";
@@ -205,6 +205,10 @@ export async function researchJoined(request: unknown, look: (body: unknown) => 
   map.usage.outboundAttempts = outboundAttempts;
   if (looks.length) await writeJson(looksFile(body.project, map.trace), looks).catch(() => {});
   if (!connections.length) return map;
+  // The near lines of a connected question do answer it, together.
+  const joined = new Set(connections.filter((c) => c.status === "connected").map((c) => asked.indexOf(c.question)));
+  if (joined.size && !map.questions.some((q, i) => q.answer === "not_found" && q.near?.length && !joined.has(i))) map.notice = map.notice?.replace(` ${NEAR_NOTICE}`, "");
+  else if (joined.size) map.notice = map.notice?.replace(NEAR_NOTICE, `${NEAR_NOTICE} A question with a connected entry in connections is answered by its steps.`);
   const result = { ...map, connections };
   result.usage.mapTokens = countTokens(JSON.stringify(result));
   return result;

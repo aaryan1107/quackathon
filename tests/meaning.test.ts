@@ -41,7 +41,7 @@ test("an unsure model settles nothing, and a contradiction has to be about the s
 });
 
 test("the reading quotes its sentence, never changes the verdict, and stays unclear when sources disagree", async () => {
-  const claim = "Ostrava Lines bought the ferry company from Tamsin Vale.";
+  const claim = "Tamsin Vale let the ferry company go to Ostrava Lines.";
   const says = rows("The harbour is old. Tamsin Vale sold the ferry company to Ostrava Lines.");
   const model = async (_c: string, list: string[]) => list.map((s) => (/ sold /.test(s) ? sure : / kept /.test(s) ? { support: 0, against: 0.99 } : { support: 0, against: 0 }));
   assert.equal(verify(claim, says).verdict, "INSUFFICIENT_EVIDENCE");
@@ -52,4 +52,9 @@ test("the reading quotes its sentence, never changes the verdict, and stays uncl
   assert.equal((await readMeaning(claim, myth, model, signal)).held, "whose view it is");
   const old = [{ ...says[0], expiresAt: "2020-01-01T00:00:00Z" }];
   assert.equal((await readMeaning(claim, old, model, signal)).relation, "unclear");
+});
+
+test("a sentence with the names the other way round stays unclear, however sure the model is", () => {
+  assert.equal(bearing("Ostrava Lines sued Tamsin Vale.", "Tamsin Vale sued Ostrava Lines.", "", sure).held, "word order");
+  assert.equal(bearing("In 2019 Ostrava Lines took Tamsin Vale to court.", "Ostrava Lines brought Tamsin Vale to court in 2019.", "", sure).relation, "supports");
 });
