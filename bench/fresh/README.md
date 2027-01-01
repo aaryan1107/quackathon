@@ -119,6 +119,26 @@ The new rule adds 5 true pairs and no wrong one, so it meets the condition in th
 
 **Correction.** This section first said that every version passes 1 of 600 wrong pairs here and 2 of 100 in `fresh4`. That was an error in `score.mjs`, not in Verify. Verify splits a claim of several sentences and judges each part, and the scorer read only the first verdict. In all three pairs Verify had refused the changed part. Now a claim counts as supported only when every part is. All runs on all sets were counted again: no number of recognised true pairs changes, and no version passes a wrong pair.
 
+### Result of the final answers on `fresh4`
+
+Same answering model and setup as on `fresh3`. Two versions only: the runs for `189c0ee` and for words only were dropped to free the GPU. 4 of 250 answers from `35f4eaa` were cut off and count as failed.
+
+| `fresh4` | `35f4eaa` readers on | `7c62370` |
+| --- | ---: | ---: |
+| Right, automatic | 40/156 | 64/160 |
+| Right, after reading | 57/156 | 91/160 |
+| Refused although the answer was there | 80/156 | 31/160 |
+| Answered although the key says it is missing | 11/90 | 30/90 |
+| ... of these, real errors after reading | 3 | 8 |
+| ... unclear | 3 | 14 |
+| ... the paper does state it | 5 | 8 |
+| Prompt tokens, seconds per answer | 833, 12.7 | 961, 14.4 |
+
+- On the 156 questions both answered, the new version gains 27 right answers and loses 4 (p below 0.001). After reading it is 38 and 6.
+- On missing answers it is worse: 22 more and 3 fewer (p below 0.001). Real errors alone are 7 more and 2 fewer (p = 0.18), and with the unclear ones 17 more and 1 fewer (p below 0.001).
+- 16 of its 30 answers to missing questions had a candidate. The other 14 were labelled `not_found`, and the model answered anyway, nearly always from a passage shown as near.
+- One reader judged all wrong and invented answers from both versions in random order, without the version names. The reader had seen retrieval results on this set before, and is part of this project.
+
 ### Plan for `fresh6`, written before the score
 
 Locked on 1 January 2027 at about 14:25 IST, for one score of the last version of the day, next to `7c62370` and `35f4eaa` with its readers.
