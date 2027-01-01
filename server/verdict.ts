@@ -131,7 +131,7 @@ function relate(claim: string, sentence: string): Relation | null {
   const found = a === b && a ? "support"
     : (a.includes(" must ") && b === a.replace(" must ", " need not ")) ||
       (b.includes(" must ") && a === b.replace(" must ", " need not ")) ? "against"
-    : process.env.QUACK_REWORDED === "on" && sameTelling(claim, sentence) ? "support"
+    : process.env.QUACK_REWORDED !== "off" && sameTelling(claim, sentence) ? "support"
     : compare(claim, sentence);
   if (!found || found === "against") return found;
   if (a !== b && otherForm(claim, sentence)) return null;

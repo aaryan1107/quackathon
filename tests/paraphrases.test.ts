@@ -48,15 +48,13 @@ test("a phrase at the front of one statement may still stand at its end", () => 
     assert.equal(verify("The office is closed on public holidays.", [{ text, source: "policy" }]).verdict, "SUPPORTED");
 });
 
-// Off unless QUACK_REWORDED=on. The same words in the same order, with other small words, another spelling or the date elsewhere.
+// QUACK_REWORDED=off turns this rule off. The same words in the same order, with other small words, another spelling or the date elsewhere.
 for (const [claim, text] of [
   ["The centre was founded in 1973 and was recognised by the board.", "The center was founded in 1973, and was recognized by the board."],
   ["In 1997 the bakery burned down.", "The bakery burned down in 1997."],
   ["The ferry sank on 12 May 1904 near Ostrava.", "The ferry sank on May 12, 1904 near Ostrava."],
 ]) test(claim, () => {
-  process.env.QUACK_REWORDED = "on";
   assert.equal(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED");
-  delete process.env.QUACK_REWORDED;
 });
 for (const [claim, text] of [
   ["Ann Reed was visited by Tom Hale in Oslo.", "Ann Reed was visited with Tom Hale in Oslo."],
