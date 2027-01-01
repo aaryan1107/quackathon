@@ -6,9 +6,10 @@ import { projectDir, redactUrl } from "./cache.js";
 import { isPublicHost } from "./direct.js";
 import { givesOrders } from "./evidence.js";
 import { neo4j, neo4jEnabled } from "./neo4j.js";
+import { sameQuestion } from "./rewording.js";
 import { countTokens, hash, sliceId, type SliceKind } from "./slices.js";
 import { isRevoked, readJson, writeJson } from "./snapshots.js";
-import type { Doc, DocSlice } from "./sources.js";
+import type { Doc, DocSlice, Segment } from "./sources.js";
 
 export type Stability = "stable" | "may_change";
 export interface SavedQuote {
@@ -18,8 +19,12 @@ export interface SavedQuote {
   readAt: string;
   publishedAt: string | null;
   version: string | null;
-  /** The section or table the quote stands in, so its conditions come back with it. */
-  passage: { kind: SliceKind; title: string; path: string[]; text: string };
+  /** The section or table the quote stands in, so its conditions come back with it. For speech, each line with its moment. */
+  passage: { kind: SliceKind; title: string; path: string[]; text: string; segments?: Segment[] };
+  /** Said in a recording, and heard by a machine. Captions can mishear, so this goes wherever the quote goes. */
+  spoken?: true;
+  /** Where in the recording the quote starts, in seconds. */
+  start?: number;
 }
 export interface Fact {
   key: string;
@@ -103,7 +108,7 @@ interface Finished {
   query: string;
   version: string | null;
   docs: Array<Doc | null>;
-  registry: Record<string, { doc: number; slice: string; quote: string }>;
+  registry: Record<string, { doc: number; slice: string; quote: string; start?: number }>;
 }
 interface Shown {
   questions: Array<{ id: string; text: string; candidates: string[]; qualifiers?: string[] }>;
@@ -130,7 +135,8 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
       const slice = doc?.slices.find((s) => s.id === entry.slice);
       // All of what was shown, or nothing: half the evidence could give a different answer.
       if (!doc || !slice || !["direct", "produck", "snapshot"].includes(doc.via) || doc.partial || doc.stale || doc.live) return [];
-      if (!["page", "structured"].includes(doc.kind) || slice.segments || slice.text.length > PASSAGE_CHARS || !publicUrl(doc.url)) return [];
+      const spoken = doc.kind === "timed_transcript" && !!slice.segments && entry.start !== undefined;
+      if (!(spoken || (["page", "structured"].includes(doc.kind) && !slice.segments)) || slice.text.length > PASSAGE_CHARS || !publicUrl(doc.url)) return [];
       if ([entry.quote, doc.title, slice.title, ...slice.path, ...slice.text.split("\n")].some(givesOrders)) return [];
       // No search led to a page that was only recalled, so it must at least mention what the question names.
       // Without this, "when was the school formed?" kept a line from a saved page about geology.
@@ -138,18 +144,24 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
       if (doc.via === "snapshot" && !topics.some((t) => about.includes(t.toLowerCase()))) return [];
       quotes.push({
         text: entry.quote, url: doc.url, title: doc.title, readAt: doc.fetchedAt, publishedAt: doc.publishedAt, version: doc.version,
-        passage: { kind: slice.kind, title: slice.title, path: slice.path, text: slice.text },
+        passage: { kind: slice.kind, title: slice.title, path: slice.path, text: slice.text, ...(spoken ? { segments: slice.segments } : {}) },
+        ...(spoken ? { spoken, start: entry.start } : {}),
       });
     }
-    return [{
-      key: factKey(state.query, q.text, state.version), task: state.id, query: state.query, question: q.text, version: state.version,
-      stability: stabilityOf(q.text, state.version, quotes.slice(0, q.candidates.length)),
-      topics, quotes,
-    }];
+    const stability = stabilityOf(q.text, state.version, quotes.slice(0, q.candidates.length));
+    // A recording cannot be checked again for free, so only what stays true is kept from one.
+    if (stability !== "stable" && quotes.some((s) => s.spoken)) return [];
+    return [{ key: factKey(state.query, q.text, state.version), task: state.id, query: state.query, question: q.text, version: state.version, stability, topics, quotes }];
   });
 }
 
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+const isMoment = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+/** The lines of a recording and the passage must be the same words, or a moment could be given to something never said there. */
+const soundTrack = ({ spoken, start, passage: p }: SavedQuote) =>
+  spoken === undefined ? p.segments === undefined && start === undefined
+  : spoken === true && isMoment(start) && Array.isArray(p.segments) && p.segments.every((s) => isText(s?.text, 5000) && isMoment(s.start) && isMoment(s.end)) &&
+    p.segments.map((s) => s.text).join("\n") === p.text && p.segments.some((s) => s.start === start);
 const isDate = (v: unknown) => isText(v, 40) && Number.isFinite(Date.parse(v));
 /** A record is only as good as whatever last wrote it, so nothing is taken on trust. */
 export function validFact(value: unknown): Fact | null {
@@ -165,11 +177,11 @@ export function validFact(value: unknown): Fact | null {
       isText(q?.text, 5000) && q.text.length > 0 && isText(q.url, 2048) && publicUrl(q.url) && isText(q.title, 300) && isDate(q.readAt) &&
       (q.publishedAt === null || isDate(q.publishedAt)) && (q.version === null || isText(q.version, 40)) &&
       !!p && ["section", "table", "figure"].includes(p.kind) && isText(p.title, 1000) && isText(p.text, PASSAGE_CHARS) && p.text.includes(q.text) &&
-      Array.isArray(p.path) && p.path.every((s) => isText(s, 1000)) &&
+      Array.isArray(p.path) && p.path.every((s) => isText(s, 1000)) && soundTrack(q) &&
       ![q.title, p.title, ...p.path, ...p.text.split("\n")].some(givesOrders)
     );
   });
-  return sound ? f : null;
+  return sound && (f.stability === "stable" || !f.quotes.some((q) => q.spoken)) ? f : null;
 }
 
 /** The saved passages, one document per page, ready to be ranked like any other. */
@@ -178,9 +190,9 @@ export function docsOf(fact: Fact): Doc[] {
     const quotes = fact.quotes.filter((q) => q.url === url);
     const passages = [...new Map(quotes.map((q) => [q.passage.text, q.passage])).values()];
     const slices = passages.map((p): DocSlice => ({ ...p, id: sliceId(p.kind, p.text), tokens: countTokens(p.text), chrome: false }));
-    const [{ title, readAt, publishedAt, version }] = quotes;
+    const [{ title, readAt, publishedAt, version, spoken }] = quotes;
     return {
-      url, title, kind: "page", via: "graph", publishedAt, fetchedAt: readAt, version, partial: false, slices, media: [], next: null,
+      url, title, kind: spoken ? "timed_transcript" : "page", via: "graph", publishedAt, fetchedAt: readAt, version, partial: false, slices, media: [], next: null,
       tokens: slices.reduce((n, s) => n + s.tokens, 0), contentHash: hash(slices.map((s) => s.text).join("\n")), hiddenInstructions: 0,
     };
   });
@@ -196,6 +208,13 @@ export async function recall(ns: string, key: string, timeoutMs = 1500): Promise
   const [saved] = neo4jEnabled() ? await neo4j.get(ns, key, timeoutMs).catch(() => []) : [];
   const fact = validFact(saved) ?? validFact(await readJson(file(ns, key)));
   return fact?.key === key && !fact.quotes.some((q) => isRevoked(q.url)) ? fact : null;
+}
+
+/** The newest fact saved for the same question in other words. Only for a question that has none of its own. */
+export async function recallReworded(ns: string, query: string, question: string, version: string | null): Promise<Fact | null> {
+  const same = (await allFacts(ns)).filter((f) => f.version === version && !f.quotes.some((q) => isRevoked(q.url)) && sameQuestion(f, { query, question }, f.quotes));
+  const age = (f: Fact) => Math.min(...f.quotes.map((q) => Date.parse(q.readAt)));
+  return same.sort((a, b) => age(b) - age(a))[0] ?? null;
 }
 
 export async function remember(ns: string, fact: Fact): Promise<void> {
