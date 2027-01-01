@@ -285,7 +285,7 @@ export function Result({ map, project, onMore, busy }: { map: EvidenceMap; proje
     <div className="max-w-3xl">
       <h2 className="text-2xl font-semibold tracking-tight">{summary(map)}</h2>
       {map.usage.simulated && <p className="mt-2 font-medium text-gap">Produck was switched off for this run as a simulation.</p>}
-      <Reading usage={map.usage} />
+      <Reading usage={map.usage} apps={map.sources.length > 0 && map.sources.every((s) => s.live) ? map.sources.length : 0} />
 
       <ol className="mt-8 divide-y divide-line border-y border-line">
         {map.questions.map((q) => {
@@ -454,7 +454,8 @@ function Draft({ task, project }: { task: string; project: string }) {
 }
 
 /** What was read against what is handed over, drawn to scale. */
-function Reading({ usage }: { usage: EvidenceMap["usage"] }) {
+/** apps: how many live Produck apps answered, when nothing else was read. There is no page whose size could be compared. */
+function Reading({ usage, apps }: { usage: EvidenceMap["usage"]; apps: number }) {
   const { sourceTokens: read, mapTokens: given } = usage;
   const cost = [
     usage.outboundAttempts ? plural(usage.outboundAttempts, "outside call") : "No outside calls",
@@ -466,14 +467,16 @@ function Reading({ usage }: { usage: EvidenceMap["usage"] }) {
     <div className="mt-3">
       {read > 0 && (
         <p>
-          {given < read ? (
+          {apps ? (
+            <>Live data from {plural(apps, "Produck app")}.</>
+          ) : given < read ? (
             <>The sources hold {count(read)} tokens. The agent receives <mark>{count(given)}</mark>.</>
           ) : (
             <>The sources hold only {plural(read, "token")}, so this result, at {count(given)}, is longer than reading them.</>
           )}
         </p>
       )}
-      {given < read && (
+      {!apps && given < read && (
         <div aria-hidden className="mt-2 h-3 overflow-hidden rounded-xs bg-line">
           <div className="h-full min-w-1 bg-[#f2c200]" style={{ width: `${(given / read) * 100}%` }} />
         </div>
