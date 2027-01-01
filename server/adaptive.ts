@@ -1,10 +1,12 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { z } from "zod";
 import { cacheMode } from "./cache.js";
+import { connectClaim } from "./chains.js";
+import { joinAsked, joinPages, mentions, whyOpen, type Joined } from "./connections.js";
 import { operational, corpusStatus } from "./corpus.js";
 import { knowledge, knowledgeProvider } from "./knowledge.js";
 import { meaning as meaningModel, meaningName, pairHealth, reader, readerHealth, scorePairs } from "./neural.js";
-import { dense, fallback, likeness, linear, modelHealth, propose } from "./planning.js";
+import { dense, fallback, likeness, linear, modelHealth, propose, reword } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { refuseQuestion } from "./guard.js";
@@ -219,7 +221,40 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       if (!a.candidates.length)
         gaps.push(a.question + " — no supplied passage clearly states this." + (a.near.length ? " The nearest are unconfirmed." : ""));
   const ranked = indices.map((i) => rows[i]);
+  // What no single passage settles may be settled by two or three. This only adds to the reply.
+  const connections: (Joined & { near?: number[]; recalled?: true })[] = [];
+  for (const question of asked) {
+    let link = await joinAsked(question, ranked, async (q) => (neural ? optional("step planner", () => reword(q, signal, meter)) : null));
+    if (!link) continue;
+    let recalled = false;
+    if (link.next) {
+      // Saved public facts only. No call is made here.
+      const stored = await knowledge(link.next, 0, signal);
+      const more = stored.evidence.filter((e) => admissible(e) && !ranked.some((r) => r.source === e.source && r.text === e.text));
+      const joined = more.length ? await joinPages(link.readAs ?? question, [...ranked, ...more]) : null;
+      if (joined?.status === "connected") {
+        ranked.push(...more);
+        link = { ...joined, question, ...(link.readAs ? { readAs: link.readAs } : {}) };
+        recalled = true;
+      }
+    }
+    // Passages about the linking name that may answer in other words, the likeliest first.
+    let near: number[] = [];
+    if (link.next) {
+      const { next, via, steps } = link;
+      const views = read ? await optional("reading", () => readSupplied([next], ranked, read, signal, (n) => meter(readerHealth().model, n))) : undefined;
+      const order = [...rankSupplied([next], ranked, undefined, views)[0].candidates, ...linear(next, ranked.map((r) => r.text))];
+      near = [...new Set(order)].filter((i) => !steps.some((s) => s.index === i) && mentions(ranked[i].text, via!)).slice(0, 3);
+    }
+    connections.push({ ...link, ...(near.length ? { near } : {}), ...(recalled ? { recalled } : {}) });
+    const open = whyOpen(link);
+    if (open) gaps.push(`${question} — ${open}`);
+  }
   const verdicts = atoms.map((claim) => verify(claim, ranked));
+  const derived = verdicts.flatMap((v, claimIndex) => {
+    const joined = v.verdict === "INSUFFICIENT_EVIDENCE" && process.env.QUACK_CONNECT !== "off" ? connectClaim(v.claim, ranked) : null;
+    return joined ? [{ claimIndex, ...joined }] : [];
+  });
   const reviews: { claimIndex: number; scores: number[] }[] = [];
   if (canReview && ranked.length && check) {
     for (const [i, v] of verdicts.entries()) {
@@ -298,5 +333,5 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
       { mode: 0o600 },
     );
   }
-  return { planner, plan, context: mode === "intelligence" ? context.slice(0, 3) : [], evidence: ranked, questions: found, verdicts, reviews, gaps, trace };
+  return { planner, plan, context: mode === "intelligence" ? context.slice(0, 3) : [], evidence: ranked, questions: found, verdicts, reviews, ...(connections.length ? { connections } : {}), ...(derived.length ? { derived } : {}), gaps, trace };
 }

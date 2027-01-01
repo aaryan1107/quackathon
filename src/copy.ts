@@ -5,6 +5,8 @@ export const GAP_TEXT: Record<string, string> = {
   search_model_missing: "The local search model is not installed, so a passage in other words may have been missed. Run: .venv/bin/python scripts/neural-install.py search",
   search_incomplete: "The local search models did not finish, so a passage in other words may have been missed.",
   weak_match: "Only related passages turned up. None clearly answers this.",
+  step_missing: "This takes more than one step, and no page read plainly states the next one.",
+  step_disputed: "This takes more than one step, and the pages disagree on one of them. Compare them before using an answer.",
   version_unavailable: "Only other versions were found.",
   visual_unexamined: "This depends on something shown on screen, which was not examined.",
   call_budget: "The call limit was reached before everything was checked. Continue, or allow more outside calls.",

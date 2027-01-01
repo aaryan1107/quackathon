@@ -4,7 +4,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
-import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, research, saveFindings } from "./research.js";
+import { deleteJoined, researchJoined } from "./connections.js";
+import { checkDraft, openEvidence, readGraph, readTrace, saveFindings } from "./research.js";
 import { receive, received } from "./receive.js";
 import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
@@ -40,13 +41,13 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
 
   for (const [path, handler] of [
-    ["/api/research", research],
+    ["/api/research", (body: unknown) => researchJoined(body)],
     ["/api/research/open", openEvidence],
     ["/api/research/check", checkDraft],
     ["/api/research/save", saveFindings],
     ["/api/research/trace", readTrace],
     ["/api/research/graph", readGraph],
-    ["/api/research/delete", deleteTask],
+    ["/api/research/delete", deleteJoined],
   ] as const)
     app.post(path, async (req, res) => {
       try {
