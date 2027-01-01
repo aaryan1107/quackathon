@@ -23,7 +23,7 @@ It works over MCP, HTTP and a local workbench.
 
 On 14 real Wikipedia articles with 112 human-written questions, Sonnet 5.6 answered 96 to 99 correctly from QuackLens and 98 to 101 from the whole article, using **73% fewer source tokens**. It invented answers to fewer of the unanswerable questions: 5 or 6, against 8 to 10. [Method and limits](../bench/real/README.md)
 
-On 110 new live questions scored against other sources, 103 were right. For a single question on those articles it returned 498 source tokens instead of 5,503, with the right sentence in the reply for 51 of 56. [Live results](../bench/produck/README.md)
+On 110 new live questions of four kinds (exchange rates, weather, GitHub releases and Google positions), 103 were right. For a single question on those articles it returned 498 source tokens instead of 5,503, with the right sentence in the reply for 51 of 56. [Live results](../bench/produck/README.md)
 
 Nine failure tests pass. They use stubbed providers and pages, with calls counted from the stub server's log: used-up quota, shared outage, page two, page loops, slow pages, continuations and saved pages.
 
