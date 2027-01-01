@@ -10,6 +10,8 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
+Plan for `fresh3`, written before its first score: one run of the release commit with its local models on, and one of the main version it replaces, with its readers on and with words only. The main numbers are recall, reach, false candidates and precision over all 240 questions, with papers and support pages also shown apart, and Verify on the 150 pairs. A run is repeated only if the machine failed, and then both are reported. No later engine version is scored on it.
+
 Sources: [SQuAD 2.0](https://huggingface.co/datasets/rajpurkar/squad_v2) training articles no earlier set uses (CC BY-SA 4.0), [QASPER](https://allenai.org/data/qasper) (CC BY 4.0), [TechQA](https://huggingface.co/datasets/nvidia/TechQA-RAG-Eval) (Apache 2.0), [PAWS](https://github.com/google-research-datasets/paws) and [VitaminC](https://github.com/TalSchuster/VitaminC). A private salt picks everything. Questions, keys, the salt and all replies stay in `.cache/`, so **the build script alone cannot recreate the sets**.
 
 ```sh
