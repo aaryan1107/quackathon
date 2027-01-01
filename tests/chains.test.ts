@@ -126,3 +126,67 @@ test("a combined claim is checked with the linked name in place, by the same str
   assert.equal(connectClaim("The company founded by Bo Li manufactures solar panels.", rows), null);
   assert.equal(connectClaim("Lumen Works manufactures solar panels.", rows), null);
 });
+
+// A sentence about the right event that does not hold what was asked for.
+const film = "Glass Orchard was directed by Gu Mirren.";
+for (const [q, text, status] of [
+  ["What is the date of death of the director of Glass Orchard?", "Gu Mirren was born in Tenby and died in Vienna, Austria.", "missing"],
+  ["What is the date of birth of the director of Glass Orchard?", "Gu Mirren was born in Tenby.", "missing"],
+  ["When did the director of Glass Orchard die?", "Gu Mirren died at the age of 68.", "missing"],
+  ["What is the place of birth of the director of Glass Orchard?", "Gu Mirren was born in 1931.", "missing"],
+  ["What is the place of birth of the director of Glass Orchard?", "Gu Mirren was born on 4 June 1931.", "missing"],
+  ["Where was the director of Glass Orchard born?", "Gu Mirren was born on June 4, 1931.", "missing"],
+  ["What is the date of birth of the director of Glass Orchard?", "Gu Mirren was born in Tenby, where she studied music and graduated in 1952.", "missing"],
+  ["What is the date of birth of the director of Glass Orchard?", "Gu Mirren was born in Tenby and died in Vienna in 1953.", "missing"],
+  ["When was the director of Glass Orchard born?", "Gu Mirren was born in Tenby, and died in 1953.", "missing"],
+  ["What is the date of birth of the director of Glass Orchard?", "Gu Mirren was born in Tenby on 4 June 1931 and died in 1953.", "connected"],
+  ["What is the nationality of the director of Glass Orchard?", "Gu Mirren is the sister of Ada Mirren.", "missing"],
+  ["What is the date of death of the director of Glass Orchard?", "Gu Mirren died on 8 May 1953 in Vienna.", "connected"],
+  ["What is the date of birth of the director of Glass Orchard?", "Gu Mirren was born in March 1931.", "connected"],
+  ["What is the place of birth of the director of Glass Orchard?", "Gu Mirren was born in Tenby.", "connected"],
+  ["Where was the director of Glass Orchard born?", "Gu Mirren was born on June 4, 1931 in Tenby.", "connected"],
+] as const)
+  test(`${status}: ${q} ${text}`, () => {
+    const c = connect(q, [{ text: film, source: "https://a.example/" }, { text, source: "https://b.example/" }]);
+    assert.equal(c?.status, status, JSON.stringify(c));
+  });
+test("two pages that give different dates of death disagree", () => {
+  const c = connect("What is the date of death of the director of Glass Orchard?", [film, "Gu Mirren died on 8 May 1953.", "Gu Mirren died on 8 May 1954."].map((text, i) => ({ text, source: `https://${i}.example/` })));
+  assert.equal(c?.status, "conflicting");
+});
+
+// Dates and places of birth and death in brackets after the name, as encyclopedias write them.
+const BORN = "What is the date of birth of the director of Glass Orchard?", DIED = "When did the director of Glass Orchard die?";
+const BORN_IN = "Where was the director of Glass Orchard born?", DIED_IN = "What is the place of death of the director of Glass Orchard?";
+for (const [q, text, status] of [
+  [BORN, "Gu Mirren (26 December 1919 – 3 April 1998) was a Welsh director.", "connected"],
+  [DIED, "Gu Mirren (December 26, 1919 – April 3, 1998) was a Welsh director.", "connected"],
+  [BORN, "Gu Mirren (born June 30, 1964) is a Welsh director.", "connected"],
+  [DIED, "Gu Mirren (born Gu Ada Hale, December 13, 1903 – July 7, 1976) was a Welsh director.", "connected"],
+  [BORN_IN, "Gu Mirren (25 September 1922, in Tenby – 17 December 1989, in Vienna) was a Welsh director.", "connected"],
+  [DIED_IN, "Gu Mirren (8 July 1908 in Tenby, Wales – 9 October 1986 in Vienna, Austria) was a Welsh director.", "connected"],
+  [DIED, "Gu Mirren (born June 30, 1964) is a Welsh director.", "missing"],
+  [BORN_IN, "Gu Mirren (26 December 1919 – 3 April 1998) was a Welsh director.", "missing"],
+  [DIED_IN, "Gu Mirren (8 July 1908 in Tenby – 9 October 1986) was a Welsh director.", "missing"],
+  // Years alone may be a time in office, and a range may be anything that is not said.
+  [BORN, "Gu Mirren (1919–1998) was a Welsh director.", "missing"],
+  [BORN, "Gu Mirren (in office 26 December 1919 – 3 April 1998) was a Welsh director.", "missing"],
+  [BORN, "Ada Mirren (26 December 1919 – 3 April 1998) was a Welsh director.", "missing"],
+  [BORN, "Gu Mirren's father Bo (26 December 1919 – 3 April 1998) was a Welsh director.", "missing"],
+  [BORN, "The marriage of Gu Mirren (26 December 1919 – 3 April 1998) was long.", "missing"],
+] as const)
+  test(`brackets, ${status}: ${q} ${text}`, () => {
+    const c = ask(q, film, text)!;
+    assert.equal(c.status, status, JSON.stringify(c));
+  });
+test("each half of the brackets answers its own question", () => {
+  const life = "Gu Mirren (26 December 1919 – 3 April 1998) was a Welsh director.";
+  assert.equal(ask(BORN, film, life, "Gu Mirren was born in 1919.")!.status, "connected");
+  assert.equal(ask(BORN, film, life, "Gu Mirren was born in 1920.")!.status, "conflicting");
+  assert.equal(ask(DIED, film, life, "Gu Mirren died in 1998.")!.status, "connected");
+  assert.equal(ask(DIED, film, life, "Gu Mirren died in 1919.")!.status, "conflicting");
+});
+test("a title may begin with A or An", () => {
+  for (const title of ["An Orchard", "A Night of Glass"])
+    assert.equal(ask(`Where was the director of film ${title} born?`, `${title} is a 1917 film directed by Gu Mirren.`, "Gu Mirren was born in Tenby.")?.status, "connected", title);
+});

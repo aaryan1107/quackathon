@@ -122,7 +122,8 @@ function nameAt(tokens: Token[], from: number, known: string[] = []): Name | nul
     // A known name is matched whole, whatever its capitals. "Lumen Works Bakery" is another name.
     for (const name of known) {
       const parts = tokensOf(plain(name));
-      const at = ARTICLE.has(tokens[i].low) ? i + 1 : i;
+      // A title may begin with the article that was just skipped: "An International Marriage".
+      const at = i === first && first > from && parts[0]?.low === article ? first - 1 : ARTICLE.has(tokens[i].low) ? i + 1 : i;
       const end = at + parts.length;
       const next = tokens[end];
       if (parts.every((p, k) => tokens[at + k]?.low === p.low) && next?.raw !== "'s" && next?.raw !== "’s" && next?.raw !== "'" && next?.raw !== "’" && (!isCapital(next) || COMPANY.test(" " + next!.raw)) && !(next?.low === "of" && isCapital(tokens[end + 1]))) {
@@ -322,6 +323,20 @@ function nounFacts(line: Line, noun: string, known: string[]): string[][] {
   return out;
 }
 
+const MONTH = String.raw`\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b`;
+const DAY = String.raw`(?:\d{1,2} ${MONTH} \d{4}|${MONTH} \d{1,2}, \d{4})`;
+const IN = String.raw`(?:,? (?:in|at) (\p{Lu}[^–—;()\d]*?))?`;
+const LIFE = new RegExp(String.raw`^(?:born (?:\p{Lu}[^–—;()\d]*, )?)?(${DAY})${IN}\s*[–—-]\s*(${DAY})${IN}$`, "u");
+const BIRTH = new RegExp(String.raw`^born (?:\p{Lu}[^–—;()\d]*, )?(${DAY})${IN}$`, "u");
+/** "Rolf Olsen (26 December 1919 – 3 April 1998)". Only full dates: years alone may be a time in office. */
+function lifeFact({ quote, tokens }: Line, verbs: Set<string>, known: string): { tail: string; where: string[] } | null {
+  const event = verbs.has("bear") ? 0 : verbs.has("die") ? 1 : -1;
+  if (event < 0 || !quote.toLowerCase().startsWith(known.toLowerCase())) return null;
+  const inside = quote.slice(known.length).match(/^ \(([^()]{8,160})\)/)?.[1];
+  const m = inside && tokens.length ? (inside.match(LIFE) ?? (event ? null : inside.match(BIRTH))) : null;
+  return m ? { tail: `${m[1 + 2 * event]}${m[2 + 2 * event] ? ` in ${m[2 + 2 * event]}` : ""}`, where: m[2 + 2 * event] ? [m[2 + 2 * event]] : [] } : null;
+}
+
 /** Later on the same page somebody is often called by one part of the name. Not if the page has another name with that part. */
 function shortForms(known: string, text: string): string[] {
   const parts = known.replace(/\s*\([^)]*\)/g, "").trim().split(/\s+/);
@@ -340,6 +355,8 @@ function search(ask: string, relation: Relation, known: string, rows: Passage[])
       const found = (names: string[], carried = true): Found => ({ ask, index, quote: line.quote, ...(carried && line.carried ? { before: line.carried.before } : {}), names, denied: line.denied });
       const out: Found[] = [];
       if (relation.noun) out.push(...nounFacts(line, relation.noun, forms).map((n) => found(n)));
+      const life = "verbs" in relation && relation.sought === "where" ? lifeFact(line, relation.verbs, known) : null;
+      if (life) out.push({ ...found(life.where), tail: life.tail } as Found);
       if ("verbs" in relation)
         for (const frame of framesOf(line, relation.verbs, forms)) {
           if (!frame[relation.known].some(isKnown)) continue;
@@ -393,7 +410,7 @@ function* descriptions(sentence: string, rows: Passage[]): Generator<Described> 
       if ((m = on(String.raw`${N}(?:that|which|who)\s+${verb}(?:the\s+)?`)) && good(m[2]))
         yield { ...cut(m.index!), kind: m[1].trim(), relation: { verbs: formsOf(m[2], ""), known: "thing", sought: "doer" } };
       // the director of (the film) K
-      if ((m = on(String.raw`${N}of\s+(?:the\s+)?(?:\p{Ll}+\s+){0,2}`)) && !m[1].trim().split(" ").some((w) => FUNCTION.has(w)))
+      if ((m = on(String.raw`${N}of\s+(?:the\s+)?(?:(?!(?:of|the|by|in|for)\s)\p{Ll}+\s+){0,2}`)) && !m[1].trim().split(" ").some((w) => FUNCTION.has(w)))
         yield { ...cut(m.index!), kind: "", relation: nounRelation(m[1].trim()) };
       // the country where K was born, the company (that) K founded
       const place = before.match(/\b[Tt]he\s+(\p{Ll}[\p{L}-]*)\s+(?:where|in which)\s+$/u);
@@ -484,10 +501,17 @@ function resolve({ known, relation, text, kind }: Described, rows: Passage[]): {
 }
 const distinctSteps = (found: Found[]) => found.filter((f, i) => found.findIndex((g) => g.index === f.index && g.quote === f.quote) === i).slice(0, 3).map(step);
 
+/** Questions whose answer is a date, and those whose answer is a place. */
+const DATED = /^(when|(in |on )?(what|which) (year|date|month|day))\b|^(what|which) (is|was) (the )?(date|year|day|month) of\b|\bbirthday\b/i;
+const PLACED = /^where\b|^(in |at )?(what|which) (city|country|town|village|state|region)\b|^(what|which) (is|was) (the )?(place of|birthplace)\b/i;
+/** The part of a sentence that still speaks of the same event: "born in Tenby, where she graduated in 1952" gives no date of birth. */
+const sameEvent = (s: string) => s.split(/[,;]?\s+(?:where|who|whose|which|when|while|before|after|until|since|but)\b|[,;]\s*(?:and\s+)?\p{Ll}+ed\b|\s+and\s+(?:he|she|it|they|later|then|\p{Ll}+ed)\b/u)[0];
+const withoutDates = (s: string) => s.replace(new RegExp(MONTH, "g"), " ");
+
 /** What a sentence gives for a question with a single right value, to compare two pages by. */
 function valueOf(question: string, f: Found & { tail?: string }): string | null {
   const text = f.tail ?? f.quote;
-  if (/^(when|(in |on )?(what|which) (year|date|month|day))\b/i.test(question)) return text.match(/\b(1\d|20)\d\d\b/)?.[0] ?? null;
+  if (DATED.test(question)) return sameEvent(text).match(/\b(1\d|20)\d\d\b/)?.[0] ?? null;
   if (/^how (many|much)\b/i.test(question)) return text.match(/\d[\d.,]*/)?.[0] ?? null;
   return null;
 }
@@ -505,8 +529,9 @@ function read(question: string, described: Described, ask: Outer | null, rows: P
     const said = new Set(words(f.quote));
     if (!extra.every((w) => said.has(w)) || missingValue(next, [f.quote])) return false;
     if (f.tail === undefined) return f.names.length > 0;
-    if (/^when\b/i.test(next)) return /\d|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/.test(f.tail) || /^(In|On) [^,]*\d/.test(f.quote);
-    if ("sought" in relation && relation.sought === "where" && /^where\b/i.test(next)) return f.names.length > 0;
+    // "Died at the age of 68" has a number and no date.
+    if (DATED.test(next)) return new RegExp(String.raw`\d|${MONTH}`).test(sameEvent(f.tail).replace(/\b(aged?|at the age of)\s+\d+/gi, "")) || /^(In|On) [^,]*\d/.test(f.quote);
+    if ("sought" in relation && relation.sought === "where" && PLACED.test(next)) return f.names.some((n) => /\p{L}/u.test(withoutDates(n)));
     return "sought" in relation && relation.sought === "doer" ? f.names.length > 0 : /\p{L}|\p{N}/u.test(f.tail) && !/^(it|them|that|this)\b/i.test(f.tail);
   };
   const stated = all.filter((f) => !f.denied && holds(f));
