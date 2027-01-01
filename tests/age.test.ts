@@ -37,13 +37,25 @@ describe("a page that says it is out of date", () => {
     "[There's a newer version of Tool!](https://tool.example/)",
     "You are viewing documentation for an older release.",
     "For the latest version, see the current manual.",
+    "You are viewing documentation for version v1.1.x. [View latest version](https://a.example/latest).",
   ]) it(`old version: ${text}`, () => assert.equal(outdatedNotice(text), "old_version"));
   for (const text of [
     "This package is abandoned and no longer maintained.",
     "tool 1.2\ndiscontinued\nA library for tools.",
-    "Tool 2 has reached End of Life.",
+    "Tool support has officially ended as of January 2022.",
+    "DEPRECATED: this library still works, but use the other one.",
     "This project has been discontinued, and will not receive further updates.",
   ]) it(`unmaintained: ${text}`, () => assert.equal(outdatedNotice(text), "unmaintained"));
+  it("counts the end of a version only on a page about that version", () => {
+    for (const text of ["Tool 2 has reached End of Life.", "Tool 2 has reached EOL.", "Tool 2 support has ended on Dec 31, 2023."]) {
+      assert.equal(outdatedNotice(text, "2"), "unmaintained");
+      assert.equal(outdatedNotice(text, "2.7"), "unmaintained");
+      assert.equal(outdatedNotice(`You are reading the documentation for Tool 3! ${text}`, "3"), null);
+      assert.equal(outdatedNotice(`You are reading the documentation for Tool 3! ${text}`), null);
+    }
+    assert.equal(outdatedNotice("Support for Python 3.6 has ended. Use 3.9 or later."), null);
+    assert.equal(outdatedNotice("Support for Internet Explorer has ended."), null);
+  });
   for (const text of [
     "You are using an unsupported browser, upgrade to a newer version.",
     "The legacy option is deprecated. Use the new option.",

@@ -6,7 +6,7 @@ import {
   type MediaSlice,
   type WarningItem,
 } from "./analyzer.js";
-import { outdatedNotice, pageDates, type Outdated } from "./age.js";
+import { outdatedNotice, pageDates, statedVersion, type Outdated } from "./age.js";
 import { scrapeBody } from "./produck.js";
 import { cachedCall, DIRECT } from "./cache.js";
 import { refuseHidden } from "./guard.js";
@@ -184,7 +184,7 @@ export function parsePage(raw: RawPage): Page {
     title,
     date,
     modified,
-    outdated: outdatedNotice(visible) ?? outdatedNotice(article),
+    outdated: outdatedNotice(visible, statedVersion(raw.url, title)) ?? outdatedNotice(article, statedVersion(raw.url, title)),
     format,
     fullPageTokens: countTokens(slices.map((s) => s.text).join("\n")),
     blocked: wall?.code === "login_wall" || (!!barred && !barred.preview),

@@ -60,6 +60,8 @@ const OLD_VERSION = new RegExp(
     `\\b(?:documentation|docs) for (?:an? |the )?(?:old|older|previous|unsupported|outdated)\\b`,
     // "For the latest version, see ..."
     "\\bfor (?:the )?(?:latest|current|newest|most recent|up[- ]to[- ]date)(?: stable)? (?:version|release|docs|documentation|information)\\b[^.!?\\n]{0,40}?\\b(?:see|go to|visit|check|refer|use|read|click)\\b",
+    // "You are viewing documentation for version 1.1. View latest version."
+    `\\byou(?:['’]re| are) (?:currently )?(?:viewing|browsing|reading|looking at)\\b[^\\n]{0,90}?\\bv?(?:ersion ?)?v?\\d[\\w.]*[^\\n]{0,60}?\\b(?:view|see|go to|switch to|current|the) (?:the )?latest\\b`,
     "\\bthis (?:page|article|document|post) (?:has been|was|is) (?:superseded|replaced|archived|retired)\\b",
   ].join("|"),
   "i",
@@ -68,7 +70,10 @@ const UNMAINTAINED = new RegExp(
   [
     `\\bthis (?:\\w+ ){0,3}?${THING}\\b (?:is|has been|was)(?: now| officially| currently)? (?:\\w+ and )?${GONE}\\b`,
     `\\b(?:this|the) (?:\\w+ ){0,2}?(?:version|release|branch)\\b (?:is|has been|was)(?: now)? ${GONE}\\b`,
-    "\\b(?:has|have) reached (?:its |their |the )?(?:official )?end[- ]of[- ](?:life|support)\\b",
+    "\\b(?:has|have) reached (?:its |their |the )?(?:official )?(?:end[- ]of[- ](?:life|support)|eol)\\b",
+    "\\b(?<!for )support (?:has|have) (?:officially )?ended\\b",
+    "(?:^|\\n)\\W*(?:deprecated|discontinued|abandoned|unmaintained)\\s*[:!]",
+    `\\bthis ${THING} is (?:now )?deprecated\\b`,
     `\\b${THING} (?:is|has been) (?:abandoned|discontinued|unmaintained|archived)\\b`,
   ].join("|"),
   "i",
@@ -78,11 +83,19 @@ const LABEL = /^\W*(?:discontinued|abandoned|deprecated|unmaintained|no longer m
 
 /** Pages say this at the top. Further down, the same words are about something else, such as one old option. */
 const TOP = 2500;
-export function outdatedNotice(visible: string): Outdated | null {
-  const top = visible.slice(0, TOP).replace(/\]\([^)\s]*\)/g, "]").replace(/[[\]*_`#>]+/g, " ").replace(/[ \t]+/g, " ");
+export function outdatedNotice(visible: string, version?: string | null): Outdated | null {
+  // Addresses are not read, and a version menu can hold dozens of them.
+  const words = visible.slice(0, TOP * 8).replace(/\]\([^)\n]{0,600}\)/g, "]");
+  const own = (said: string) => !!version && (`${version}.`.startsWith(`${said}.`) || `${said}.`.startsWith(`${version}.`));
+  const top = words
+    .slice(0, TOP)
+    .replace(/[[\]*_`#>]+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    // "Vue 2 support has ended" on the page about Vue 3 says nothing about Vue 3.
+    .replace(/\b(\d+(?:\.\d+)*)(?:\.x)? (?:support )?(?:has|have) (?:officially )?(?:reached|ended)\b/gi, (all, said: string) => (own(said) ? all : " "));
   if (OLD_VERSION.test(top)) return "old_version";
   if (UNMAINTAINED.test(top)) return "unmaintained";
-  return visible.slice(0, TOP).split("\n").some((line) => LABEL.test(line)) ? "unmaintained" : null;
+  return words.slice(0, TOP).split("\n").some((line) => LABEL.test(line)) ? "unmaintained" : null;
 }
 
 const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
