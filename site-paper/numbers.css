@@ -1,0 +1,944 @@
+/* Architecture diagram, measured numbers, nine-problems ledger, and nav fit.
+   Follows the site palette: green cutting mat, white paper, near-black hardware.
+   Yellow marks only sentences that go to the agent. Rust only marks open questions. */
+
+/* ==========================================================================
+   1. SCROLL MARGINS, ARCHITECTURE GROUND, AND 1024px NAV FIT
+   ========================================================================== */
+
+#architecture,
+#numbers,
+#nine {
+  scroll-margin-top: 86px;
+}
+
+.ground-arch {
+  background:
+    radial-gradient(64% 68% at 86% 14%, rgba(44, 152, 138, 0.28), rgba(44, 152, 138, 0) 64%),
+    radial-gradient(58% 64% at 12% 84%, rgba(6, 26, 23, 0.56), rgba(6, 26, 23, 0) 66%),
+    linear-gradient(164deg, #082825 0%, #0f3f3a 50%, #0a312d 100%);
+}
+
+html:not(.motion-ready) .arch {
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+    radial-gradient(64% 68% at 86% 14%, rgba(44, 152, 138, 0.26), rgba(44, 152, 138, 0) 64%),
+    linear-gradient(164deg, #082825 0%, #0f3f3a 50%, #0a312d 100%);
+  background-size:
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    calc(var(--cell) * 5) calc(var(--cell) * 5),
+    var(--cell) var(--cell),
+    var(--cell) var(--cell),
+    auto,
+    auto;
+}
+
+/* Keep the 7-item desktop nav on a single row down to 921 px (including 1024 px). */
+@media (min-width: 921px) and (max-width: 1280px) {
+  .top-bar {
+    gap: clamp(10px, 1.2vw, 18px);
+  }
+
+  .name {
+    font-size: 1.0625rem;
+    gap: 8px;
+  }
+
+  .top-nav {
+    gap: clamp(2px, 0.55vw, 10px);
+    font-size: 0.875rem;
+  }
+
+  .top-nav a:not(.nav-cta) {
+    padding: 8px 6px;
+  }
+
+  .top-nav a:not(.nav-cta)::after {
+    left: 6px;
+    right: 6px;
+  }
+
+  .nav-cta {
+    padding: 9px 13px;
+    font-size: 0.875rem;
+  }
+}
+
+/* ==========================================================================
+   2. ARCHITECTURE SECTION (#architecture)
+   ========================================================================== */
+
+.arch {
+  padding: clamp(68px, 10vh, 136px) var(--edge) clamp(64px, 9.5vh, 128px);
+}
+
+.arch-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.arch-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr);
+  gap: 20px clamp(28px, 5vw, 88px);
+  align-items: end;
+}
+
+.arch-head p {
+  color: var(--on-mat-soft);
+  max-width: 40em;
+  text-wrap: pretty;
+}
+
+.arch-sheet {
+  margin-top: clamp(28px, 4.4vh, 48px);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--mat-dark);
+  padding: clamp(16px, 2vw, 24px);
+}
+
+.arch-scroll-hint {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-left: 3px solid var(--mat);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.arch-scroll-hint svg {
+  flex: none;
+}
+
+.arch-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
+.arch-scroll:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.arch-svg-main {
+  display: block;
+  width: 100%;
+  min-width: 1020px;
+  height: auto;
+}
+
+.arch-svg-sub {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Shared architectural diagram styles in site palette and Instrument Sans */
+.arch-svg text {
+  font-family: var(--sans);
+  fill: var(--ink);
+}
+
+.arch-svg .t {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.arch-svg .s {
+  font-size: 13px;
+  font-weight: 400;
+  fill: #2c3c39;
+}
+
+.arch-svg .l {
+  font-size: 12.5px;
+  font-weight: 500;
+  fill: #3f524e;
+}
+
+.arch-svg-sub .s {
+  font-size: 13.5px;
+}
+
+.arch-svg-sub .l {
+  font-size: 13px;
+}
+
+.arch-svg .b {
+  fill: #f4f7f6;
+  stroke: #7b8d8a;
+  stroke-width: 1.25;
+}
+
+.arch-svg .k {
+  fill: #e2efec;
+  stroke: var(--mat);
+  stroke-width: 1.75;
+}
+
+.arch-svg .eng {
+  fill: #fafcfc;
+  stroke: var(--mat);
+  stroke-width: 1.75;
+}
+
+.arch-svg .a {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.arch-svg .d {
+  stroke-dasharray: 5 4;
+}
+
+.arch-svg .ah {
+  fill: var(--ink);
+}
+
+/* Step-by-step request path states (only applied by JS when motion is allowed) */
+.arch-svg.arch-ready [data-arch-step] {
+  opacity: 0.24;
+  transition: opacity 0.28s ease;
+}
+
+.arch-svg.arch-ready [data-arch-step].is-lit {
+  opacity: 1;
+}
+
+.arch-svg.arch-ready [data-arch-step].is-current rect {
+  stroke: var(--mat);
+  stroke-width: 2.4;
+  fill: #e2efec;
+}
+
+.arch-svg.arch-ready [data-arch-path] {
+  transition: stroke-dashoffset 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+/* Two small diagrams side by side */
+.arch-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 2.4vw, 32px);
+  margin-top: clamp(20px, 2.6vw, 32px);
+}
+
+.arch-card {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--mat-dark);
+  padding: clamp(18px, 2vw, 26px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.arch-card h3 {
+  font: 600 clamp(1.125rem, 1.35vw, 1.375rem)/1.25 var(--sans);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 14px;
+}
+
+.arch-card .arch-scroll {
+  flex: 1;
+}
+
+.arch-card .arch-svg-sub {
+  min-width: 0;
+}
+
+/* Two short lists below the small diagrams */
+.arch-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 2.4vw, 32px);
+  margin-top: clamp(20px, 2.6vw, 32px);
+}
+
+.arch-list-card {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--mat-dark);
+  padding: clamp(20px, 2.2vw, 30px);
+  min-width: 0;
+}
+
+.arch-list-card h3 {
+  font: 600 clamp(1.125rem, 1.35vw, 1.375rem)/1.25 var(--sans);
+  letter-spacing: -0.015em;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.arch-budget {
+  margin-top: 4px;
+}
+
+.arch-budget li {
+  display: grid;
+  grid-template-columns: minmax(5.8rem, auto) minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.arch-budget li:last-child {
+  border-bottom: 0;
+}
+
+.arch-budget strong {
+  font-weight: 600;
+  font-size: clamp(1.1875rem, 1.5vw, 1.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat);
+}
+
+.arch-budget span {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.arch-list-note {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed #8a9b98;
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+
+.arch-never {
+  margin-top: 4px;
+}
+
+.arch-never li {
+  position: relative;
+  padding: 12px 0 12px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
+  line-height: 1.42;
+  color: var(--ink);
+}
+
+.arch-never li:last-child {
+  border-bottom: 0;
+}
+
+.arch-never li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 21px;
+  width: 8px;
+  height: 2px;
+  background: var(--ink);
+}
+
+/* ==========================================================================
+   3. THE NUMBERS SECTION (#numbers) INSIDE THE WHITE SHEET
+   ========================================================================== */
+
+.sheet section.numbers,
+.sheet section.nine {
+  display: block;
+}
+
+.numbers-head,
+.nine-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px clamp(24px, 4vw, 80px);
+  align-items: end;
+  padding-bottom: clamp(24px, 3vw, 40px);
+  border-bottom: 2px solid var(--ink);
+}
+
+.numbers-head p,
+.nine-head p {
+  color: var(--soft);
+  max-width: 44em;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.num-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 20px clamp(24px, 4vw, 80px);
+  padding: clamp(28px, 3.6vw, 48px) 0;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+}
+
+.num-group:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.num-meta h3 {
+  font: 600 clamp(1.25rem, 1.65vw, 1.6875rem)/1.22 var(--sans);
+  letter-spacing: -0.018em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.num-note {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--soft);
+  max-width: 34em;
+}
+
+.num-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #0e3d36;
+}
+
+.num-body {
+  min-width: 0;
+}
+
+/* Measuring-tape bar chart blocks */
+.bar-block {
+  --val-w: 8.2rem;
+}
+
+.bar-block.bar-block-wide-val {
+  --val-w: 9.2rem;
+}
+
+.bar-block + .bar-block {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px dashed #b9c5c2;
+}
+
+.bar-subhead {
+  font: 600 0.96875rem/1.35 var(--sans);
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+.bar-subhead span {
+  font-weight: 400;
+  color: var(--soft);
+}
+
+.bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 14px;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.bar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bar-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  flex: none;
+}
+
+.bar-legend .sw-q {
+  background: var(--mat);
+}
+
+.bar-legend .sw-b {
+  background: #cfd9d7;
+  box-shadow: inset 0 0 0 1px #5c6e6b;
+}
+
+.bar-list {
+  display: grid;
+  gap: 10px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 13rem) minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: center;
+}
+
+.bar-label {
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.bar-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 2px 0;
+}
+
+/* Shared scale hairline and ruler ticks across the bar zone */
+.bar-stage::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(100% - var(--val-w));
+  border-left: 1px solid #6b7d7a;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(20, 33, 31, 0.08) 0 1px,
+    transparent 1px 20%
+  );
+  background-color: #f6f9f8;
+  pointer-events: none;
+}
+
+.bar-fill {
+  position: relative;
+  z-index: 1;
+  height: 20px;
+  width: calc((100% - var(--val-w)) * var(--p));
+  min-width: 3px;
+  flex: none;
+  transform-origin: left center;
+}
+
+/* Measuring-tape notch markings along the top of each paper bar */
+.bar-fill.is-ql {
+  background-color: var(--mat);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.34) 0 1px,
+    transparent 1px 14px
+  );
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+
+.bar-fill.is-base {
+  background-color: #cfd9d7;
+  box-shadow: inset 0 0 0 1px #5c6e6b;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(20, 33, 31, 0.24) 0 1px,
+    transparent 1px 14px
+  );
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+
+.bar-fill.is-zero {
+  width: 3px;
+  min-width: 3px;
+  background: var(--mat);
+}
+
+.bar-val {
+  position: relative;
+  z-index: 1;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* Scale ruler footer aligned pixel-for-pixel with the bar zone above */
+.bar-scale {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 13rem) minmax(0, 1fr);
+  gap: 0 16px;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-scale-track {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  width: calc(100% - var(--val-w));
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* Row of small facts (Live Produck, Media, The code) */
+.fact-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 14px 20px;
+}
+
+.fact-cell {
+  border-top: 2px solid var(--ink);
+  padding: 12px 0 4px;
+}
+
+.fact-cell dt {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+.fact-cell dd {
+  margin: 6px 0 0;
+  font-size: clamp(1.5rem, 2.2vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* Single highlighted numeric callout (e.g. 5 ms recall) */
+.recall-callout {
+  margin-top: 22px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border-left: 3px solid var(--mat);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+.recall-callout strong {
+  font-size: clamp(1.5rem, 2.1vw, 2rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat);
+}
+
+.recall-callout span {
+  font-size: 0.96875rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+/* Guard ledger lines with placeholders */
+.guard-list {
+  display: grid;
+  gap: 0;
+}
+
+.guard-list li {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  gap: 6px 18px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+
+.guard-list li:first-child {
+  padding-top: 0;
+}
+
+.guard-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.guard-k {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.guard-v {
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-n] {
+  display: inline-block;
+  min-width: 1.25ch;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.fact-cell [data-n] {
+  text-align: left;
+}
+
+/* ==========================================================================
+   4. THE NINE PROBLEMS LEDGER (#nine)
+   ========================================================================== */
+
+.nine-wrap {
+  margin-top: clamp(20px, 2.8vw, 34px);
+}
+
+.nine-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.nine-table thead th {
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--soft);
+  padding: 0 18px 12px 0;
+  border-bottom: 2px solid var(--ink);
+}
+
+.nine-table thead th:last-child {
+  padding-right: 0;
+}
+
+.nine-table tbody th,
+.nine-table tbody td {
+  text-align: left;
+  vertical-align: top;
+  padding: 16px 18px 16px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.96875rem;
+  line-height: 1.48;
+}
+
+.nine-table tbody td:last-child {
+  padding-right: 0;
+}
+
+.nine-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+  width: 17%;
+}
+
+.nine-table .col-status {
+  width: 19%;
+}
+
+.nine-table .col-works {
+  width: 35%;
+  color: var(--ink);
+}
+
+.nine-table .col-limit {
+  width: 29%;
+  color: var(--soft);
+}
+
+/* Status indicator: told apart by geometric shape, border style, and label text */
+.status-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0 3px 10px;
+  font-size: 0.90625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.status-mark svg {
+  flex: none;
+}
+
+.status-mark.st-solved {
+  border-left: 3px solid var(--mat);
+}
+
+.status-mark.st-mostly {
+  border-left: 3px solid #3c6b64;
+}
+
+.status-mark.st-partly {
+  border-left: 3px dashed #7b8d8a;
+}
+
+/* ==========================================================================
+   5. RESPONSIVE BREAKPOINTS (1040px, 760px, 390px)
+   ========================================================================== */
+
+@media (max-width: 1160px) {
+  .arch-scroll-hint.hint-main {
+    display: inline-flex;
+  }
+
+  .arch-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1040px) {
+  .arch-head,
+  .arch-rules,
+  .numbers-head,
+  .nine-head,
+  .num-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .arch {
+    padding-top: 56px;
+    padding-bottom: 56px;
+  }
+
+  .arch-sheet,
+  .arch-card,
+  .arch-list-card {
+    padding: 16px;
+  }
+
+  .arch-scroll-hint.hint-sub {
+    display: inline-flex;
+  }
+
+  .arch-card .arch-svg-sub {
+    min-width: 480px;
+  }
+
+  .arch-budget li {
+    grid-template-columns: minmax(4.8rem, auto) minmax(0, 1fr);
+  }
+
+  /* Stack bar labels above bars so bars get the full phone width */
+  .bar-block {
+    --val-w: 7.4rem;
+  }
+
+  .bar-block.bar-block-wide-val {
+    --val-w: 8.2rem;
+  }
+
+  .bar-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .bar-scale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bar-scale-track {
+    grid-column: 1;
+  }
+
+  .guard-list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .fact-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Nine problems table -> stacked blocks on phones */
+  .nine-table,
+  .nine-table tbody,
+  .nine-table tr,
+  .nine-table th,
+  .nine-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .nine-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .nine-table tbody tr {
+    padding: 18px 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .nine-table tbody tr:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nine-table tbody th,
+  .nine-table tbody td {
+    width: 100%;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .nine-table tbody th {
+    font-size: 1.125rem;
+    line-height: 1.25;
+    margin-bottom: 10px;
+  }
+
+  .nine-table .col-status,
+  .nine-table .col-works,
+  .nine-table .col-limit {
+    width: 100%;
+    max-width: none;
+  }
+
+  .nine-table tbody td + td {
+    margin-top: 12px;
+  }
+
+  .nine-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--soft);
+    margin-bottom: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arch-svg.arch-ready [data-arch-step],
+  .arch-svg.arch-ready [data-arch-path] {
+    transition: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
