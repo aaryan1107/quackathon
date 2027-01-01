@@ -69,3 +69,20 @@ The saved replies of `189c0ee` and `35f4eaa` (readers on, then words only) from 
 - It is scored once, on one named version, with main `35f4eaa` beside it. Counted: true pairs recognised, wrong pairs passed, and how many pairs the check could not read.
 - The check may change a verdict only if no wrong pair of the 600 passes, by the public labels as they are. If some pass, the check stays separate from the verdict. A label that looks wrong on reading is reported, but does not change this rule.
 - 0 of 600 still allows a true rate of up to about 0.5%, and only for short pairs of this kind.
+
+### Result of the final answers on `fresh3`
+
+| Same local answering model, automatic grades | `35f4eaa`, readers on | `189c0ee` |
+| --- | ---: | ---: |
+| Right | 34/131 | 40/130 |
+| Wrong, though the source says it | 27/131 | 42/130 |
+| Answered, though labelled as not in the source | 22/100 | 24/98 |
+| Failed requests | 9 | 12 |
+
+Question by question `189c0ee` gains 10 right answers and loses 4, which may be chance (p = 0.18). Invented answers: 10 more, 7 fewer. 9 failures on each side are questions over 300 characters. The words-only arm in the plan was not run yet, because the GPU was needed for the release.
+
+Claude then read all wrong and invented answers, knowing which version gave each. No person has. Many labels here come from one annotator and are wrong: 12 of 22 and 13 of 24 "invented" answers are stated in the paper, which leaves 6 and 7 real errors. Counting answers that are right on reading, and taking out one that was graded right by mistake, gives 42/131 and 53/130. That reading was not blind, so it is a hint and not a result.
+
+On `fresh1` and `fresh2`, which had been used before, the same comparison gave 39/100 and 62/98.
+
+For `fresh4` the answers will be read without showing which version they come from.
