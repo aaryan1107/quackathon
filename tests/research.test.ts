@@ -1168,13 +1168,13 @@ const answered = (body: string) => ({ items: [{ answer_id: 11, question_id: 1, c
 test("releases: a named repository's releases are cited with their version, date and address", async () => {
   network(apis({ releases: [release("v2.1.0", "## Changes\r\n\r\nThe export limit is now 90 files."), release("v2.0.0", "")] }));
   const map = await research({ query: "acme/widget latest release", questions: ["What is the export limit?"] });
-  assert.deepEqual(calls, ["GET https://api.github.com/repos/acme/widget/releases?per_page=20"]);
+  assert.deepEqual(calls, ["GET https://api.github.com/repos/acme/widget/releases?per_page=20", "GET https://github.com/acme/widget/releases/latest"]);
   assert(quotes(map)[0].includes("export limit is now 90 files"));
   const source = map.sources.find((s: any) => s.id === map.evidence[0].snapshot);
   assert.equal(source.url, "https://github.com/acme/widget/releases/tag/v2.1.0");
   assert.equal(source.title, "Widget v2.1.0");
   assert.equal(source.publishedAt, "2026-05-04");
-  assert.equal(map.usage.outboundAttempts, 1);
+  assert.equal(map.usage.outboundAttempts, 2);
   const trace = await post("/api/research/trace", { task: map.trace });
   assert.equal(trace.body.sources[0].version, "2.1.0");
   assert(trace.body.steps.some((s: any) => s.step === "source" && s.route === "github" && s.ok));

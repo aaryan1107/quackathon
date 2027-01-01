@@ -138,7 +138,12 @@ export const isPoint = (line: string): boolean => {
   if (/^(Image|Chart labels):/.test(line)) return false;
   const parts = line.split("; ");
   const fields = parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-  return fields || /^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}[:,]? \(?[-+−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\)?\.?( \p{L}[\p{L} ]{0,40}\.)?$/u.test(line);
+  const name = String.raw`^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}`;
+  const number = String.raw`\(?[-+−]?[$€£¥₹]?\d[\d,.]*`;
+  if (fields || new RegExp(String.raw`${name}[:,] ${number}( ?(%|\p{L}{1,12}))?\)?\.?( \p{L}[\p{L} ]{0,40}\.)?$`, "u").test(line)) return true;
+  // Without a mark between them, "Product D 72.5%" is a point, and "Sales rose to 5%" and "We opened 3 shops." are sentences.
+  return new RegExp(String.raw`${name} ${number}(?<!\.)( ?(%|[kKmMbB]n?))?\)?$`, "u").test(line) &&
+    !/ (is|are|was|were|be|has|have|had|to|by|of|from|than|about|around|in|at|on|over|under|above|below|nearly|only|rose|fell|grew|reached|hit|opened|sold|got) \S+$/i.test(line);
 };
 
 export interface Chart {

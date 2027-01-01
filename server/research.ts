@@ -623,6 +623,7 @@ async function askPublicApi(ns: string, state: State, meter: Meter, need: ApiNee
     const limited = err instanceof CallError && (err.status === 403 || err.status === 429);
     const reason = limited ? "rate_limited" : meter.note(err);
     state.steps.push({ step: "source", route: need.api, ok: false, reason });
+    if (limited) state.failures.push({ reason: "site_rate_limited", url: need.api === "github" ? "https://api.github.com/" : "https://api.stackexchange.com/" });
     if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== "api");
   }
 }

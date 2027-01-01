@@ -6,7 +6,7 @@ import type { DirectResponse } from "./direct.js";
 import { givesOrders } from "./evidence.js";
 import { fromPage, ReadError, type Doc } from "./sources.js";
 
-export type ApiNeed = { api: "github"; repo: string } | { api: "stackoverflow"; q: string };
+export type ApiNeed = { api: "github"; repo: string; latest?: true } | { api: "stackoverflow"; q: string };
 /** Requests each one takes. */
 export const API_CALLS = { github: 1, stackoverflow: 2 };
 
@@ -47,7 +47,7 @@ export function apiFor(query: string, questions: string[]): ApiNeed | null {
   const texts = [query, ...questions];
   const all = texts.join("\n");
   const repo = RELEASE_ASKED.test(all) ? namedRepo(all) : null;
-  if (repo) return { api: "github", repo };
+  if (repo) return { api: "github", repo, ...(/\b(latest|newest|current|recent)\b/i.test(all) ? { latest: true as const } : {}) };
   const error = texts.find(isError);
   if (!error && !(HOW.test(all) && CODE.some((re) => re.test(all)))) return null;
   const q = (error ?? query).replace(/^\s*(how (do|can|could|should|would) (i|you|we)|how to)\s+/i, "").replace(/\?+\s*$/, "");
@@ -94,22 +94,47 @@ function toDoc(raw: { url: string; title: string; html?: string; markdown?: stri
   }
 }
 
-async function releases(repo: string): Promise<Doc[]> {
-  const { data, fetchedAt } = await getJson(`https://api.github.com/repos/${repo}/releases?per_page=20`);
+/** The project's own choice of latest release. The web address answers with a redirect to it, and has no hourly limit like the API. */
+async function latestTag(repo: string): Promise<{ tag: string; url: string; fetchedAt: string } | null> {
+  let url = `https://github.com/${repo}/releases/latest`;
+  for (let hop = 0; hop < 2; hop++) { // a renamed repository redirects once more
+    const call = await cachedCall(DIRECT, { query: { url } });
+    url = (call.response as DirectResponse).location ?? "";
+    const tag = url.match(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/tag\/([^/?#]+)$/)?.[1];
+    if (tag) return { tag: decodeURIComponent(tag), url, fetchedAt: call.fetchedAt };
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/latest$/.test(url)) return null;
+  }
+  return null;
+}
+
+async function releases(repo: string, latest = false): Promise<Doc[]> {
+  // The newest by date may be a test build, or a fix for an older version.
+  const [list, chosen] = await Promise.allSettled([getJson(`https://api.github.com/repos/${repo}/releases?per_page=20`), latest ? latestTag(repo) : null]);
+  const top = chosen.status === "fulfilled" ? chosen.value : null;
+  const state = (tag: string, date: string | null, pre = false) =>
+    `Version ${tag} of ${repo}${tag === top?.tag ? ", the latest release on GitHub," : ""} was ${date ? `released on ${date}` : "released"}${pre ? " as a pre-release" : ""}.`;
+  const only = () => (top ? toDoc({ url: top.url, title: top.tag, markdown: `# ${top.tag}\n\n${state(top.tag, null)}` }, null, top.fetchedAt, top.tag.replace(/^v(?=\d)/i, "")) : []);
+  if (list.status === "rejected") {
+    if (top) return only();
+    throw list.reason;
+  }
+  const { data, fetchedAt } = list.value;
   if (!Array.isArray(data)) throw new ReadError("unreadable_response");
+  const isLatest = (r: any) => !!top && r?.tag_name === top.tag;
   // Some projects publish test builds daily, so the newest stable releases are picked as well.
   const stable = data.filter((r) => !r?.prerelease).slice(0, 3);
-  return data.filter((r, i) => i < 2 || stable.includes(r)).flatMap((r) => {
+  const docs = data.filter((r, i) => i < 2 || stable.includes(r) || isLatest(r)).sort((a, b) => Number(isLatest(b)) - Number(isLatest(a))).flatMap((r) => {
     const url = text(r?.html_url);
     const tag = text(r?.tag_name);
     if (!tag || !url.startsWith("https://github.com/")) return [];
     const title = (text(r.name) || tag).replace(/\s+/g, " ");
     const date = text(r.published_at).slice(0, 10) || null;
-    const stated = `Version ${tag} of ${repo} was ${date ? `released on ${date}` : "released"}${r.prerelease ? " as a pre-release" : ""}.`;
+    const stated = state(tag, date, !!r.prerelease);
     const markdown = [`# ${title}`, stated, text(r.body).replace(/\r\n?/g, "\n")].join("\n\n");
     // Without the "v", as a version asked for is written.
     return toDoc({ url, title, markdown }, date, fetchedAt, tag.replace(/^v(?=\d)/i, ""));
   });
+  return data.some(isLatest) ? docs : [...only(), ...docs]; // older than the 20 newest
 }
 
 async function acceptedAnswers(q: string): Promise<Doc[]> {
@@ -135,4 +160,4 @@ async function acceptedAnswers(q: string): Promise<Doc[]> {
   });
 }
 
-export const askApi = (need: ApiNeed): Promise<Doc[]> => (need.api === "github" ? releases(need.repo) : acceptedAnswers(need.q));
+export const askApi = (need: ApiNeed): Promise<Doc[]> => (need.api === "github" ? releases(need.repo, need.latest) : acceptedAnswers(need.q));

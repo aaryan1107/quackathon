@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { research } from "../server/research.js";
+import { isPoint } from "../server/charts.js";
 import { fromUpload } from "../server/sources.js";
 
 const CITIES = ["Noida", "Pune", "Delhi", "Jaipur"];
@@ -175,6 +176,11 @@ test("a letter or a repeated field name does not pick the wrong point", async ()
   const grouped = svg(["A", "B"].flatMap((c, i) => ["x", "y"].map((g, k) => `<path d="M0" aria-label="category: ${c}; value: ${i * 2 + k + 1}; group: ${g}"/>`)).join(""));
   await answers(grouped, "category: A; value: 2; group: y", ["What value does the chart show for y in A?"]);
   await open(grouped, ["What value does the chart show for y?"]);
+});
+
+test("a sentence inside a figure is no point of the chart", () => {
+  for (const line of ["Noida: 72", "Noida, 72 orders", "Noida 72", "Ease of use 6.9", "Q2 ($31.3M)", "city: Noida; orders: 72"]) assert.equal(isPoint(line), true, line);
+  for (const line of ["Sales rose to 5%", "We opened 3 shops.", "We opened 3", "Sales were 5%", "Prices fell 12%", "Noida had 72."]) assert.equal(isPoint(line), false, line);
 });
 
 /** matplotlib's own way: every letter a shape, numbered by its code or by its place in the font. */

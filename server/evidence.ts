@@ -174,6 +174,11 @@ interface Asks {
   /** Question words that a stated value makes good, even when the passage words it differently. */
   words: Set<string>;
 }
+/** "AAPL: $189" or "closed at $134.85", not "opened after a $400M order". */
+function sharePrice(text: string): boolean {
+  const rest = text.replace(/[$€£₹¥]?\s?\d[\d,.]*\s?(k|m|mn|bn?|tn?|thousand|million|billion|trillion)\b/gi, " ");
+  return /\d/.test(rest) && (/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(rest) || /^\S+( \S+){0,3}:? [$€£₹¥]\s?\d[\d,.]*$/.test(rest.trim()));
+}
 const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
 const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
@@ -184,8 +189,7 @@ const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    // A share price is not "a $400M equipment order".
-    stated: (t, q) => !(/\b(stock|share) price\b/i.test(q) && !/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
+    stated: (t, q) => (!/\b(stock|share) price\b/i.test(q) || sharePrice(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
     column: PRICE, words: new Set(),
   },
   {
@@ -232,13 +236,18 @@ for (const [i, list] of ["price prices pricing cost costs fee fees charge pay mu
   ASKS[i].words = new Set(words(list));
 
 const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+/** What the question itself asks for. Words it quotes, such as a search phrase, ask nothing: rankings for "where is the suez canal" want no place. */
+const asksOf = (question: string) => {
+  const own = question.replace(/["“][^"”]{2,300}["”]/g, " ");
+  return ASKS.filter((a) => a.asked.test(own));
+};
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
-  ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
+  ASKS.flatMap((a, i) => (asksOf(question).includes(a) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
 
 // For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
 export function hasRequestedValue(question: string, text: string) {
-  const asks = ASKS.filter((a) => a.asked.test(question));
+  const asks = asksOf(question);
   return asks.length > 0 && asks.every((a) => a.stated(text, question) ||
     (a.column === PRICE && /\b\d+(?:\.\d+)? pounds\b/i.test(text)));
 }
@@ -716,7 +725,7 @@ export class Pool {
       const spoken = all.filter((t) => !STAGING.has(t));
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
-      const asks = ASKS.filter(({ asked }) => asked.test(question.text));
+      const asks = asksOf(question.text);
       const questionNames = namesIn(question.text);
       const names = questionNames.map((n) => [...termsOf(n)]);
       // Token overlap loses the ordering of symbolic names such as X-Y-Z.
