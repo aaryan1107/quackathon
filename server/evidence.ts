@@ -121,9 +121,11 @@ const counts = (text: string, question: string) => {
   // "30 days" is a number of days, not of exports.
   return number.test(without(kept, DATE, REFERENCE, ...(/\bhow many\b/i.test(question) && !new RegExp(`\\b${PERIODS}\\b`, "i").test(question) ? [SPAN] : [])));
 };
+const askedCount = (question: string) =>
+  question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
 /** "How many jobs" is not answered by "each job can contain 250 rows": when the thing is named, it must be what is counted. */
 function countsThese(text: string, question: string): boolean {
-  const asked = question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
+  const asked = askedCount(question);
   const head = asked && words(asked).at(-1);
   if (!head) return true;
   if (head === "time") return /\b(once|twice|thrice|times?)\b/i.test(text);
@@ -275,8 +277,8 @@ export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot
 
 /** "monthly" and "per month" should meet. */
 const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "day", yearly: "year", annual: "year", annually: "year", weekly: "week", hourly: "hour" };
-/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. */
-const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
+/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. An industrial average is no industry. */
+const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|(?<!i)al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
 const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? root(w));
 export const termsOf = (text: string) => new Set(normal(words(text)));
 /** Column names the page wrote. The heading over matched chart values is ours, so "value" in it answers nothing. */
@@ -449,11 +451,60 @@ export const LOOSE = new Set(normal(words("type kind name called known people pe
 export const REFERS_BACK = /^(it|they|this|these|those|he|she|his|her|their|its|such)\b/i;
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
 
-const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim());
 /** Does the row say no under a column the question is about? */
 function deniedCell(unit: Unit, terms: string[]): boolean {
   const cells = cellsOf(unit.text);
   return cellsOf(unit.columns!).some((name, i) => i > 0 && NO_CELL.test(cells[i] ?? "") && [...termsOf(name)].some((t) => terms.includes(t)));
+}
+/** Nothing stands in the cell. Its value may be drawn with a style sheet, so this is neither a zero nor a no. */
+const EMPTY = /^(\(nothing read\))?$/i;
+/** A mark that stands in for a value. It can still answer whether there is one. */
+const NO_VALUE = /^([-–—]+|n\/?a|n\.a\.|tb[ac]|\?+|\.{2,}|…|not (available|applicable))$/i;
+const COMPARES = /\b(more|less|fewer|above|below|over|under|at least|at most|exceed\w*|(high|low|great|larg|small)er)\b/i;
+const ASKS_ABSENCE = /\b(blank|empty|missing|unavailable|n\/a)\b/i;
+/** Does the row leave open what is asked, because that cell is blank or the row holds nothing besides its label? */
+export function leavesBlank(unit: Unit, question: string): boolean {
+  if (!unit.text.startsWith("|")) return false;
+  const row = unit.full ?? unit.text;
+  const cells = cellsOf(row);
+  const marked = ASKS_ABSENCE.test(question) || isNegated(question) || (YES_NO.test(question) && !COMPARES.test(question));
+  const blank = (cell = "") => EMPTY.test(cell) || (!marked && NO_VALUE.test(cell));
+  // A heading inside the table is the same text across it, or the column names once more.
+  const label = new Set(cells).size === 1 && cells[0].split(/\s+/).length <= 4 && (cells.length > 2 || /^\d+$/.test(cells[0]));
+  if (cells.length > 1 && (label || row === unit.columns || cells.slice(1).every(blank))) return true;
+  const asked = termsOf(question);
+  const names = cellsOf(pageNames(unit.columns)).map((name, i) => ({ terms: [...termsOf(name)], blank: blank(cells[i]), key: i === 0 }));
+  const fit = ({ terms }: { terms: string[] }) => terms.filter((t) => asked.has(t)).length / (terms.length || 1);
+  const filled = names.filter((n) => !n.blank);
+  const named = filled.some((n) => !n.key && n.terms.some((t) => asked.has(t) && !LOOSE.has(t)));
+  // A word of the question that only a blank column has, or has as its whole name, asks for that column.
+  return names.some((n) => n.blank && n.terms.some((t) =>
+    asked.has(t) && !(named && LOOSE.has(t)) && !filled.some((f) => f.terms.includes(t) && fit(f) >= fit(n))));
+}
+/** What a question wants counted: "how many seats", "the number of seats", "the seat count". */
+const thingCounted = (question: string) =>
+  askedCount(question) ?? question.match(/\bnumber of (\p{L}+)/iu)?.[1] ?? question.match(/\b(?!(?:the|a|an|what|which|total)\b)(\p{L}+) count\b/iu)?.[1];
+const COUNT = /\b(counts?|numbers?|totals?|limits?|quotas?|max|maximum|cap|rates?|per)\b/gi;
+/** A count in a row is of what its column or label names. A view count says nothing about subscribers, which the table may not hold. */
+function countsAsked(unit: Unit, question: string): boolean {
+  const thing = thingCounted(question);
+  const head = thing && [...termsOf(thing)].at(-1);
+  if (!head || head === "time") return true;
+  const asked = termsOf(question);
+  const cells = cellsOf(unit.full ?? unit.text);
+  const states = (text: string) => /\bunlimited\b|\bnone\b|^(no|zero)$|\bno (\p{L}+ )?limit/iu.test(text) || counts(text, question);
+  const above = unit.context.has(head) || unit.title.has(head);
+  return cellsOf(unit.columns!).some((name, i) => {
+    const cell = cells[i] ?? "";
+    if (termsOf(cell).has(head)) return countsThese(cell, question);
+    if (i === 0 || !states(cell)) return false;
+    const label = VALUE_COLUMN.test(name) || MATCHED.includes(name) ? cells[0] : name;
+    if (termsOf(label).has(head)) return true;
+    // "Limit per hour" names nothing else that it could count. Under "Seats by plan", neither does a bare number.
+    const other = [...termsOf(label.replace(COUNT, " "))].some((t) => !asked.has(t) && !LOOSE.has(t));
+    return !other && (label.match(COUNT) !== null || (above && /^\D{0,2}\d[\d.,\s]*\p{L}{0,3}$/u.test(cell)));
+  });
 }
 const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
 /** A value in a row belongs to its column: unlimited seats say nothing about exports. */
@@ -643,7 +694,7 @@ export class Pool {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const same = !otherVersion &&
+        const same = !otherVersion && !leavesBlank(unit, question.text) && (!unit.columns || countsAsked(unit, question.text)) &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =

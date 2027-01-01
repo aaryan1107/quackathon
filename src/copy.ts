@@ -41,6 +41,7 @@ export const GAP_TEXT: Record<string, string> = {
   speech_unavailable: "No transcript was available, so what was said is unknown.",
   transcript_pending: "The transcript was not ready in time.",
   snapshot_unavailable: "That saved copy does not exist in this project.",
+  blank_cell: "The row for this was found, but its value is blank.",
   unreadable_input: "This pasted text could not be read. Check that its format matches the one you chose.",
 };
 

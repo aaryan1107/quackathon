@@ -11,7 +11,7 @@ import { isPublicHost } from "./direct.js";
 import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, leavesBlank, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
 import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, reworded, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
@@ -949,7 +949,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       const missing = missingValue(q.text, results[i].near.map((u) => u.text));
       gaps.push({
         question: q.id,
-        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.length ? "weak_match" : "missing_evidence",
+        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.some((u) => leavesBlank(u, q.text) && questionTerms(q.text, "").some((t) => u.terms.has(t))) ? "blank_cell" : results[i].near.length ? "weak_match" : "missing_evidence",
         ...(missing ? { missing } : {}),
         reading: unread ? "incomplete" : "complete",
       });
