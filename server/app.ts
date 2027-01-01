@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
 import { deleteJoined, researchJoined } from "./connections.js";
 import { checkDraft, openEvidence, readGraph, readTrace, saveFindings } from "./research.js";
+import { mediaHealth, withFiles } from "./media.js";
 import { receive, received } from "./receive.js";
 import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
@@ -37,11 +38,16 @@ export function createApp() {
       res.status(status??500).json({error:status?(err as Error).message:"Adaptive research failed"});
     }
   });
+  // A file input names a file on this machine, so a web page may not send one.
+  app.use("/api/research", (req, res, next) => {
+    if (req.get("sec-fetch-site") === "cross-site") return res.status(403).json({ error: "Local use only" });
+    next();
+  });
   app.use("/api/research", express.json({ limit: "5mb" }));
   app.use(express.json({ limit: "1mb" }));
 
   for (const [path, handler] of [
-    ["/api/research", (body: unknown) => researchJoined(body)],
+    ["/api/research", (body: unknown) => withFiles(body, researchJoined)],
     ["/api/research/open", openEvidence],
     ["/api/research/check", checkDraft],
     ["/api/research/save", saveFindings],
@@ -72,9 +78,9 @@ export function createApp() {
 
   app.get("/api/health", async (_req, res) => {
     const liveCalls = { used: liveCallCount(), limit: liveCallLimit() };
-    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay", liveCalls, received: received() });
+    if (process.env.QUACK_CACHE_MODE === "replay") return res.json({ ok: true, mode: "replay", liveCalls, received: received(), media: mediaHealth() });
     const health = await checkProduckHealth();
-    res.status(health.ok ? 200 : 500).json({ ...health, liveCalls, received: received() });
+    res.status(health.ok ? 200 : 500).json({ ...health, liveCalls, received: received(), media: mediaHealth() });
   });
 
   app.post("/api/find", async (req, res) => {

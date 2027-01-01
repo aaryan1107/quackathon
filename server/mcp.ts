@@ -46,16 +46,17 @@ const upload = {
 };
 /** One flat shape instead of one per kind. It costs an agent far fewer tokens, and the server checks each kind. */
 const material = z.object({
-  kind: z.enum(["url", "snapshot", "search_results", "html", "markdown", "text", "pdf_text", "transcript", "structured"]).optional(),
+  kind: z.enum(["url", "snapshot", "search_results", "html", "markdown", "text", "pdf_text", "transcript", "structured", "file"]).optional(),
   ...upload,
   url: z.string().optional().describe("The page, or where the material came from"),
   content: z.string().optional().describe("The text. For a transcript, WebVTT or SRT"),
   id: z.string().optional().describe("Of a snapshot"),
+  path: z.string().optional().describe("Of a local image, PDF, audio or video file"),
   results: z.array(z.object({ url: z.string(), title: z.string().optional() })).optional(),
   segments: z.array(z.object({ text: z.string(), startSeconds: z.number().optional(), endSeconds: z.number().optional() })).optional(),
   language: z.string().optional(),
   data: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown())]).optional(),
-}).describe("Only url reads a page. snapshot needs id, search_results needs results, structured needs data, transcript needs content or segments, the others need content");
+}).describe("Only url reads a page. snapshot needs id, file needs path, search_results needs results, structured needs data, transcript needs content or segments, the others need content");
 const freshness = z.enum(["any", "day", "week", "month", "year"]);
 
 server.registerTool(

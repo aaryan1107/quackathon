@@ -12,6 +12,7 @@ import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
+import { queryTerms } from "./rank.js";
 import { compare } from "./check.js";
 import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
@@ -515,6 +516,7 @@ async function readPage(ns: string, state: State, meter: Meter, url: string, aga
     const doc = await getDoc(ns, state, meter, url);
     const index = addDoc(state, doc);
     if (doc.kind === "page_description") state.failures.push({ url, reason: "speech_unavailable" });
+    for (const part of doc.missing ?? []) state.failures.push({ url, ...part });
     startChain(state, index, url);
   } catch (err) {
     const reason = meter.note(err);
@@ -522,7 +524,7 @@ async function readPage(ns: string, state: State, meter: Meter, url: string, aga
       state.read = state.read.filter((k) => k !== pageId(url));
       return again();
     }
-    state.failures.push({ url, reason });
+    state.failures.push({ url, reason, ...(err instanceof ReadError && err.needs ? { needs: err.needs } : {}) });
   }
 }
 
@@ -658,7 +660,9 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
   }
 }
 
-const SPOKEN = /\b(video|demo|webinar|talk|episode|watch|walk[- ]?through|tutorial|say|says|said|mention(s|ed)?|show(s|n)?|where)\b/i;
+const SPOKEN = /\b(video|demo|webinar|talk|podcast|interview|recording|audio|speaker|episode|watch|listen|walk[- ]?through|tutorial|say|says|said|mention(s|ed)?|show(s|n)?|where)\b/i;
+
+const PICTURED = /\b(charts?|graphs?|diagrams?|figures?|infographics?|screenshots?|images?|pictures?|photos?|posters?|slides?)\b/i;
 
 /** A newer copy of one of its pages no longer has the saved words. */
 async function outdated(ns: string, fact: Fact): Promise<boolean> {
@@ -711,7 +715,8 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     await Promise.all(batch.map((url) => readPage(ns, state, meter, url, () => state.pending.push(url))));
     return true;
   }
-  const cut = state.docs.findIndex((d, i) => d?.partial && !state.done.includes(`recover:${i}`));
+  // What was read on this machine is partial because it may be misread. A second copy would not be better.
+  const cut = state.docs.findIndex((d, i) => d?.partial && !/^local /.test(d.tool ?? "") && !state.done.includes(`recover:${i}`));
   if (cut >= 0) {
     await recoverPartial(ns, state, meter, cut);
     return true;
@@ -758,6 +763,22 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     if (media && state.done.filter((d) => d === "media").length < 2) {
       state.done.push("media");
       await readPage(ns, state, meter, media.url, () => state.done.splice(state.done.lastIndexOf("media"), 1));
+      return true;
+    }
+  }
+  // A page often puts its numbers in a picture. At most two are read, those whose own caption fits the question best.
+  const pictured = open.filter((q) => PICTURED.test(q.text));
+  if (pictured.length && state.done.filter((d) => d === "picture").length < 2) {
+    const fits = (label: string) => Math.max(...pictured.map((q) => queryTerms(q.text).filter((t) => !PICTURED.test(t) && queryTerms(label).includes(t)).length));
+    const [picture] = state.docs
+      .flatMap((d) => (d && (state.web || d.via !== "upload") ? (d.pictures ?? []) : []))
+      .filter((p) => !state.read.includes(pageId(p.url)) && isPublicHost(URL.parse(p.url)?.hostname ?? ""))
+      .map((p) => ({ url: p.url, fit: fits(p.label) }))
+      .filter((p) => p.fit > 0)
+      .sort((a, b) => b.fit - a.fit);
+    if (picture) {
+      state.done.push("picture");
+      await readPage(ns, state, meter, picture.url, () => state.done.splice(state.done.lastIndexOf("picture"), 1));
       return true;
     }
   }
@@ -930,7 +951,9 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   // What a chart says in words or values needs no looking at.
   const inWords = state.questions.map((q, i) => /\b(chart|graph|diagram)s?\b/i.test(q.text) && !LOOKS.test(q.text) && results[i].candidates.some(statedValue));
   state.questions.forEach((q, i) => {
-    if (VISUAL.test(q.text) && hasMedia && !inWords[i]) gap({ question: q.id, reason: "visual_unexamined" }, true);
+    // Words read off the picture itself answer it, unless it asks how something looks.
+    const wasRead = !LOOKS.test(q.text.replace(/\b(slide|screenshot|image|picture)s?\b/gi, "")) && results[i].candidates.some((u) => /^local (frame )?OCR$/.test(docs[u.doc]?.tool ?? ""));
+    if (VISUAL.test(q.text) && hasMedia && !inWords[i] && !wasRead) gap({ question: q.id, reason: "visual_unexamined" }, true);
     else if (open[i]) {
       const missing = missingValue(q.text, results[i].near.map((u) => u.text));
       gaps.push({

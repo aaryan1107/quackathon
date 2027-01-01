@@ -19,7 +19,7 @@ export interface WarningItem {
 
 export interface MediaSlice {
   id: string;
-  kind: "instagram_reel" | "youtube" | "tiktok" | "video_embed" | "twitter_video";
+  kind: "instagram_reel" | "youtube" | "tiktok" | "video_embed" | "twitter_video" | "audio";
   url: string;
   title: string;
 }
@@ -32,11 +32,13 @@ export function isDirectVideoOrSocialUrl(url: string): boolean {
   );
 }
 
+const AUDIO = /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac)(\?|$)/i;
 export function classifyMediaKind(url: string): MediaSlice["kind"] {
   if (/instagram\.com/i.test(url)) return "instagram_reel";
   if (/youtube\.com|youtu\.be/i.test(url)) return "youtube";
   if (/tiktok\.com/i.test(url)) return "tiktok";
   if (/x\.com|twitter\.com/i.test(url)) return "twitter_video";
+  if (AUDIO.test(url)) return "audio";
   return "video_embed";
 }
 
@@ -125,6 +127,29 @@ export function extractPublishedDate($: cheerio.CheerioAPI, html: string): strin
   return jsonLdMatch ? jsonLdMatch[1] : null;
 }
 
+export interface Picture {
+  url: string;
+  /** What the page says it shows. */
+  label: string;
+}
+/** Pictures the page presents as content. Its words may be worth reading when a question is about a picture. */
+export function detectPictures($: cheerio.CheerioAPI, pageUrl: string): Picture[] {
+  const found = new Map<string, Picture>();
+  $("figure img, main img, article img, img[alt]").each((_, el) => {
+    const img = $(el);
+    if (Number(img.attr("width")) < 200 && !img.attr("srcset")) return; // an icon
+    const sizes = (img.attr("srcset") ?? "").split(/,\s+/).map((s) => s.trim().split(/\s+/)).filter(([u, size]) => u && /^[\d.]+[wx]$/.test(size ?? ""));
+    // Small copies are hard to read, so the largest one is taken.
+    const largest = sizes.sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]))[0]?.[0];
+    const url = URL.parse(largest || img.attr("src") || img.attr("data-src") || "", pageUrl);
+    if (!url || url.protocol !== "https:" || !/\.(png|jpe?g|webp|gif)$/i.test(url.pathname)) return;
+    const label = [img.attr("alt"), img.closest("figure").find("figcaption").first().text(), url.pathname.split("/").at(-1)!.replace(/(%[0-9a-f]{2}|[-_.])+/gi, " ")]
+      .filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!found.has(url.href)) found.set(url.href, { url: url.href, label });
+  });
+  return [...found.values()].slice(0, 20);
+}
+
 export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): MediaSlice[] {
   const embeds: MediaSlice[] = [];
   const seen = new Set<string>();
@@ -136,7 +161,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
       id: mediaId(url),
       kind: classifyMediaKind(url),
       url,
-      title: title || `Embedded video (${classifyMediaKind(url)})`,
+      title: title || (classifyMediaKind(url) === "audio" ? "Embedded audio" : `Embedded video (${classifyMediaKind(url)})`),
     });
   };
 
@@ -148,7 +173,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
   const ogVideo = $('meta[property="og:video"]').attr("content") || $('meta[property="og:video:url"]').attr("content");
   if (ogVideo) pushEmbed(ogVideo, "OpenGraph Video");
 
-  $("iframe[src], video source[src], video[src], a[href]").each((_, el) => {
+  $("iframe[src], video source[src], video[src], audio source[src], audio[src], a[href]").each((_, el) => {
     const raw = $(el).attr("src") || $(el).attr("href") || "";
     if (!raw) return;
     let abs = raw;
@@ -157,7 +182,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
     } catch {
       return;
     }
-    if (isDirectVideoOrSocialUrl(abs) || /\.(mp4|webm|m3u8)(\?|$)/i.test(abs)) {
+    if (isDirectVideoOrSocialUrl(abs) || /\.(mp4|webm|m3u8)(\?|$)/i.test(abs) || AUDIO.test(abs)) {
       const label = $(el).attr("title") || $(el).text().trim() || classifyMediaKind(abs);
       pushEmbed(abs, label.slice(0, 80));
     }
