@@ -104,7 +104,9 @@ Measured with the real engine on 161 answerable and 60 unanswerable questions ab
 | Answering paragraph is in the reply | 70/161 | 111/161 |
 | Exact answer text is in the reply, where it is marked | 33/95 | 58/95 |
 | Unanswerable question given a candidate | 3/60 | 2/60 |
-| Time per question, median on an M5 | 1.27 s | 0.86 s |
+| Time per question, median on an M5, about two questions on each paper | 1.27 s | 0.86 s |
+
+A page is read once and kept for its next questions. On new pages with one question each, a blind run measured a median of 3.9 s, against 1.9 s before: 4.0 s for the first question on a page, 2.5 s after that, and 6.5 s on pages over 45,000 characters.
 
 This is practice data from the same collection as the tuning papers, not a blind test. On other practice pages the new version marks the right quote for 99 of 120 encyclopedia questions, with a false candidate on 5 of 120 without an answer.
 
@@ -121,4 +123,4 @@ On 75 claims written by the engine's author for development: 9 of 24 reworded tr
 
 On public pairs of true and changed claims, the check still passes some changed claims: 3 of 197 in the held-back third, with 32 of 94 true rewordings recognized. So it stays off.
 
-The rules themselves recognize a few more rewordings as SUPPORTED, without any model: the same words in the same order, where only small words, a spelling or the place of one date differ. `QUACK_REWORDED=off` turns only this rule off. In the held-back third that recognized 5 of 94 true rewordings and passed 0 of 197 wrong claims. In the two thirds used to write it, 16 of 206 and 0 of 403. Before, it was 9 of 206 and 1 of 403. Most free rewordings still end as INSUFFICIENT_EVIDENCE with the closest lines beside them.
+With `QUACK_REWORDED=on` the rules recognize a few more rewordings as SUPPORTED, without any model: the same words in the same order, where only small words, a spelling or the place of one date differ. It is off by default. On 900 unseen pairs it added 5 of 300 true rewordings and no wrong claim, but an older rule passed 1 of the 600 wrong ones, and the goal set beforehand was none. In the held-back third that recognized 5 of 94 true rewordings and passed 0 of 197 wrong claims. In the two thirds used to write it, 16 of 206 and 0 of 403. Before, it was 9 of 206 and 1 of 403. Most free rewordings still end as INSUFFICIENT_EVIDENCE with the closest lines beside them.

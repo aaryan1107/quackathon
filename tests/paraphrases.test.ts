@@ -36,12 +36,28 @@ test("an explicit exemption conflicts with a requirement", () => {
   ]).verdict,"CONFLICTING_EVIDENCE");
 });
 
-// The same words in the same order, with other small words, another spelling or the date elsewhere.
+// A sentence with two statements is not turned round: the moved words would end up beside the wrong name.
+for (const [claim, text] of [
+  ["Tom stayed in D.C. Ann left.", "In D.C. Ann left and Tom stayed."],
+  ["Cy beat Bo in D.C. Ann beat Tom.", "In D.C. Ann beat Tom, and Cy beat Bo."],
+  ["From Oslo the A5 goes to Bergen, the A6 goes from Molde.", "From Molde, from Oslo the A5 goes to Bergen, the A6 goes."],
+  ["With Ann Reed in Bergen, with Tom Hale in Oslo.", "In Bergen, with Tom Hale in Oslo with Ann Reed."],
+]) test(claim, () => assert.notEqual(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED"));
+test("a phrase at the front of one statement may still stand at its end", () => {
+  for (const text of ["On public holidays the office is closed.", "On public holidays, the office is closed."])
+    assert.equal(verify("The office is closed on public holidays.", [{ text, source: "policy" }]).verdict, "SUPPORTED");
+});
+
+// Off unless QUACK_REWORDED=on. The same words in the same order, with other small words, another spelling or the date elsewhere.
 for (const [claim, text] of [
   ["The centre was founded in 1973 and was recognised by the board.", "The center was founded in 1973, and was recognized by the board."],
   ["In 1997 the bakery burned down.", "The bakery burned down in 1997."],
   ["The ferry sank on 12 May 1904 near Ostrava.", "The ferry sank on May 12, 1904 near Ostrava."],
-]) test(claim, () => assert.equal(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED"));
+]) test(claim, () => {
+  process.env.QUACK_REWORDED = "on";
+  assert.equal(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED");
+  delete process.env.QUACK_REWORDED;
+});
 for (const [claim, text] of [
   ["Ann Reed was visited by Tom Hale in Oslo.", "Ann Reed was visited with Tom Hale in Oslo."],
   ["Tom Hale visited Ann Reed in Oslo.", "Ann Reed visited Tom Hale in Oslo."],
@@ -57,4 +73,10 @@ for (const [claim, text] of [
   ["The dam was built and opened in 1984.", "The dam was being built and opened in 1984."],
   ["Oslo is the capital of Norway.", "Is Oslo the capital of Norway"],
   ["Japan is home to the Shozen dam.", "Niigata Prefecture, Japan is home to the Shozen dam."],
-]) test(`${claim} / ${text}`, () => assert.notEqual(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED"));
+]) test(`${claim} / ${text}`, () => {
+  for (const on of ["on", "off"]) {
+    process.env.QUACK_REWORDED = on;
+    assert.notEqual(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED");
+  }
+  delete process.env.QUACK_REWORDED;
+});

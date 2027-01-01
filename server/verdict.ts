@@ -37,8 +37,8 @@ const NUMERIC = /^[$€£₹]?\d/;
 const SAME: Record<string, string> = { establish: "found", cofound: "found", cannot: "can" };
 
 const PAST: Record<string, string> = { written: "wrote", run: "ran", drawn: "drew", sung: "sang", given: "gave", taken: "took", chosen: "chose" };
-/** "X was founded by Y in 1998" and "Y founded X in 1998" say the same thing. */
-const active = (s: string) => s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (?!\d|(?:the end|next|early|mid|late|noon|midnight|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b)(.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`);
+/** "X was founded by Y in 1998" and "Y founded X in 1998" say the same thing. A sentence with a second statement is left as it is. */
+const active = (s: string) => (s.match(/\b(?:was|were|is|are|by)\b/gi)?.length !== 2 ? s : s.replace(/^(.+?) (?:was|were|is|are) (\w+ed|built|written|won|made|led|sold|bought|held|run|drawn|sung|taught|paid|given|taken|chosen) by (?!\d|(?:the end|next|early|mid|late|noon|midnight|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b)(.+?)((?: (?:in|on|at|during|since) [^,]+)?)$/i, (_, thing, verb, who, when) => `${who} ${PAST[verb.toLowerCase()] ?? verb} ${thing}${when}`));
 interface Token {
   key: string;
   raw: string;
@@ -57,11 +57,17 @@ function tokens(sentence: string): Token[] {
 const keys = (list: Token[]) => list.map((t) => t.key).join(" ");
 const named = (t?: Token) => !!t && /^\p{Lu}/u.test(t.raw);
 
-/** "On public holidays the office is closed" also reads "the office is closed on public holidays". */
+/** "On public holidays the office is closed" also reads "the office is closed on public holidays".
+ * Only a sentence that states one thing is turned round. With a second statement or a list in it, as in
+ * "In Washington, D.C. Ann left and Tom stayed", the moved words would end up beside the wrong name. */
 function readings(list: Token[]): Token[][] {
   if (!PREPOSITION.test(list[0]?.raw.toLowerCase() ?? "")) return [list];
-  const turned = Array.from({ length: Math.min(8, list.length - 2) }, (_, i) => [...list.slice(i + 1), ...list.slice(0, i + 1)]);
-  return [list, ...turned.map((t) => t.filter((x, i) => x.key !== "&" || (i > 0 && i < t.length - 1)))];
+  const joints = list.flatMap((t, i) => (t.key === "&" ? [i] : []));
+  if (joints.length > 1 || (joints.length && list[joints[0]].raw !== ",")) return [list];
+  const turn = (from: number, rest: number) => [...list.slice(rest), ...list.slice(0, from)];
+  // A comma shows where the phrase ends.
+  if (joints.length) return [list, turn(joints[0], joints[0] + 1)];
+  return [list, ...Array.from({ length: Math.min(8, list.length - 2) }, (_, i) => turn(i + 1, i + 1))];
 }
 /** Somebody's view, a denial or a rumour. The page does not state it itself. */
 const DOUBTED =
@@ -125,7 +131,7 @@ function relate(claim: string, sentence: string): Relation | null {
   const found = a === b && a ? "support"
     : (a.includes(" must ") && b === a.replace(" must ", " need not ")) ||
       (b.includes(" must ") && a === b.replace(" must ", " need not ")) ? "against"
-    : process.env.QUACK_REWORDED !== "off" && sameTelling(claim, sentence) ? "support"
+    : process.env.QUACK_REWORDED === "on" && sameTelling(claim, sentence) ? "support"
     : compare(claim, sentence);
   if (!found || found === "against") return found;
   if (a !== b && otherForm(claim, sentence)) return null;
@@ -152,12 +158,14 @@ function align(claim: string, sentence: string): Relation | null {
     const bare = (list: Token[]) => keys(list.filter((t) => !/^(not|no|never|do|did|doe)$/.test(t.key)));
     return claims.some((c) => statements.some((s) => bare(c) === bare(s))) ? "against" : null;
   }
-  const wanted = new Set(claims.map(keys));
+  // One of the two may be turned round, never both: together they could move any words.
+  const [straight, either] = [new Set([keys(target)]), new Set(claims.map(keys))];
   // Something that happens once happened, whether or not the year is given.
   const undated = ONCE.test(sentence) && !/\b(19|20|1\d)\d\d\b/.test(claim) ? sentence.replace(/,? in 1\d\d\d\b|,? in 20\d\d\b/, "") : sentence;
   if (undated !== sentence) return align(claim, undated);
   let against = false;
-  for (const statement of statements)
+  for (const statement of statements) {
+    const wanted = statement === said ? either : straight;
     for (const part of parts(statement)) {
       if (wanted.has(keys(part)) || (/^only$/i.test(part[0]?.raw ?? "") && wanted.has(keys(part.slice(1))))) {
         // Something was cut from the end. If it held a limit, the claim is wider than the page.
@@ -166,6 +174,7 @@ function align(claim: string, sentence: string): Relation | null {
       }
       against ||= !isNegated(claim) && !HEDGED.test(claim) && claims.some((c) => otherValue(c, part, sentence));
     }
+  }
   if (against) return "against";
   // Every word of the claim is there in order, but the sentence says more: a condition may have been dropped.
   for (const c of claims)
