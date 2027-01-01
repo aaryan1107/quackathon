@@ -2,6 +2,37 @@
 
 Run on main engine db6fabd, 1 January 2027. These are selected live examples. Prices, search positions and weather change. Read the fresh row during recording.
 
+## Use these in the video
+
+Twelve realistic questions for all nine app kinds were asked live on 1 January 2027 through the HTTP API, with an empty cache each time and the normal limit of eight outside calls. These five worked every time after the fixes below:
+
+| Question | Worked | Time | Outside calls | Source tokens |
+| --- | --- | --- | --- | --- |
+| What are the Google rankings for "sqlite query planner"? | 4 of 4 | 4.3 to 6.1 s | 2 | about 680 |
+| What is the SGD to INR exchange rate with bid, ask and refresh time in UTC? | 3 of 3 | 3.9 to 5.2 s | 2 | 171 |
+| What is the price of bitcoin in USD right now? | 3 of 3 | 3.7 to 4.5 s | 2 | 171 |
+| What is the weather in Jaipur right now, including humidity and wind degrees? | 4 of 4 | 3.6 to 10.1 s | 2 | 126 |
+| What is the temperature in Mumbai right now? | 4 of 4 | 4.2 to 7.5 s | 2 | 124 |
+
+**Lead with Google rankings, then the exchange rate. Keep bitcoin as the spare.** Three or four runs are a small sample, and Produck's dashboard answered 503 for about a minute during the test. Record early and keep a good take.
+
+**Leave these out of the video**
+- Stock prices: the app itself failed in 2 of 4 runs.
+- Subscribers of a YouTube channel: the app returns views, not subscribers.
+- "What industry is TerraPower in?": the web answers it ("Nuclear power"), so no Produck app is called.
+- Places, podcasts and jobs: the web is read first, so they take about 10 seconds and up to seven calls.
+
+**Credits:** the balance went from 416 to 397 for about 48 questions and a few lookups, with 50 more held for pending runs. That is well under one credit a question on average, but Produck shows no price for each call.
+
+**What the live questions found, now fixed**
+- Produck's catalogue offers nothing for "current weather for a city" and the right tools for "get current weather by city". The same words failed again on every retry. The words are changed, and a second lookup now uses other words.
+- Prices months apart, in five currencies, were treated as equal. Now only prices close to the newest are kept, the newest first.
+- Google positions came back in order of relevance. Now position 1 comes first.
+- Exa lists pages of its own (`exa.ai/library`) that answer "too many requests". They used up the call limit. Other sites are read instead, and a site that asked us to slow down is not asked again in the same run.
+- When an app fails, one other tool that fits is asked before the web.
+
+Run it again with `node --env-file=.env --import tsx bench/produck/rounds.mjs <new-name> 3 rank rate bitcoin`. Reports stay in the ignored folder `.cache/demo-runs/`.
+
 ## Lead with Google positions
 
 Ask **What are the Google rankings for "sqlite query planner"?**
