@@ -174,6 +174,11 @@ interface Asks {
   /** Question words that a stated value makes good, even when the passage words it differently. */
   words: Set<string>;
 }
+/** "AAPL: $189" or "closed at $134.85", not "opened after a $400M order". */
+function sharePrice(text: string): boolean {
+  const rest = text.replace(/[$€£₹¥]?\s?\d[\d,.]*\s?(k|m|mn|bn?|tn?|thousand|million|billion|trillion)\b/gi, " ");
+  return /\d/.test(rest) && (/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(rest) || /^\S+( \S+){0,3}:? [$€£₹¥]\s?\d[\d,.]*$/.test(rest.trim()));
+}
 const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
 const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
@@ -184,8 +189,7 @@ const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    // A share price is not "a $400M equipment order".
-    stated: (t, q) => !(/\b(stock|share) price\b/i.test(q) && !/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
+    stated: (t, q) => (!/\b(stock|share) price\b/i.test(q) || sharePrice(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
     column: PRICE, words: new Set(),
   },
   {

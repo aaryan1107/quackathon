@@ -138,7 +138,7 @@ export const isPoint = (line: string): boolean => {
   if (/^(Image|Chart labels):/.test(line)) return false;
   const parts = line.split("; ");
   const fields = parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-  return fields || /^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}[:,]? [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?( \p{L}[\p{L} ]{0,40}\.)?$/u.test(line);
+  return fields || /^(?=.{1,40}\d)[^\s:;,]+( [^\s:;,]+){0,3}[:,] [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?( \p{L}[\p{L} ]{0,40}\.)?$/u.test(line);
 };
 
 export interface Chart {

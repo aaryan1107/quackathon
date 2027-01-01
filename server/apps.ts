@@ -244,8 +244,9 @@ const STAMP = /\b(date|time|timestamp|last|updated|refreshed)\b/i;
 const CLOSE_MS = 4 * 24 * 60 * 60_000; // a long weekend
 function recent(rows: Record<string, Value>[]): Record<string, Value>[] {
   const at = (row: Record<string, Value>) => Math.max(...Object.entries(row).map(([k, v]) => (STAMP.test(k) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? Date.parse(String(v).replace(" ", "T")) : NaN)).filter(Number.isFinite));
-  const newest = Math.max(...rows.map(at));
-  return Number.isFinite(newest) ? rows.filter((r) => at(r) >= newest - CLOSE_MS).sort((a, b) => at(b) - at(a)) : rows;
+  // A forecast's last day is not the newest reading.
+  const newest = Math.max(...rows.map(at).filter((t) => t <= Date.now() + 24 * 60 * 60_000));
+  return Number.isFinite(newest) ? rows.filter((r) => at(r) >= newest - CLOSE_MS && at(r) <= newest).sort((a, b) => at(b) - at(a)) : rows;
 }
 
 /** "NVIDIA (NVDA)": the question itself says which name the symbol stands for, so the row may carry it. */

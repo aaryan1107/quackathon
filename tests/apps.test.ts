@@ -311,13 +311,21 @@ test("when the chosen app fails, another tool that fits is asked before the web"
 
 test("when no app answers, money in a news line is not taken for the share price", async () => {
   const page = (line: string) => ({ results: [{ url: "https://news.example.org/", title: "Nvidia news" }], line });
-  for (const [line, status] of [["Freedom Holding details planned $400M Nvidia stock equipment order.", "partial"], ["The Nvidia stock price closed at $134.85 on Thursday.", "found"]] as const) {
+  for (const [line, status] of [["Freedom Holding details planned $400M Nvidia stock equipment order.", "partial"], ["The Nvidia stock market day opened after a $400M equipment order.", "partial"], ["The Nvidia stock price closed at $134.85 on Thursday.", "found"]] as const) {
     setTransport(async (route) => {
       if (route === "exa:post:/search") return page(line);
       if (route === DIRECT) return { status: 200, body: { html: `<main><h1>Nvidia</h1><p>${line}</p></main>` } };
       throw new CallError("provider", "failed", "down", 404);
     });
-    const map: any = await research({ query: "What is the Nvidia stock price?", project: status });
+    const map: any = await research({ query: "What is the Nvidia stock price?", project: `p${line.length}` });
     assert.equal(map.status, status, line);
   }
+});
+
+test("the last day of a forecast is not the current weather", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-06-01T12:00:00Z") });
+  apps([WEATHER], { api_ninjas: { days: Array.from({ length: 7 }, (_, i) => ({ date: `2026-06-0${i + 1}`, temperature: 20 + i, weather: "Clear" })) } });
+  const map: any = await research({ query: "What is the weather in Delhi right now?", budget: { maxCalls: 2 } });
+  assert(!JSON.stringify(map).includes("2026-06-07"));
+  assert.match(answers(map)[0].quote, /2026-06-0[12] \| 2[01]/);
 });
