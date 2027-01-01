@@ -106,6 +106,17 @@ Measured with the real engine on 161 answerable and 60 unanswerable questions ab
 | Unanswerable question given a candidate | 3/60 | 2/60 |
 | Time per question, median on an M5, about two questions on each paper | 1.27 s | 0.86 s |
 
+**Blind score of `7c62370`**, 160 answerable and 90 unanswerable questions no engine work had seen, scored once by the fresh-question thread:
+
+| | `189c0ee` | `7c62370` |
+|---|---:|---:|
+| Right quote is a candidate | 21/160 | 38/160 |
+| Right evidence is in the reply | 69/160 | 90/160 |
+| Unanswerable question given a candidate | 20/90 | 28/90 |
+| Candidates that are right | 21/103 | 39/181 |
+
+Most candidates are still wrong, so every quote has to be read. Later commits keep the quote part as scored. Their stricter word order in Verify was only replayed on pairs already used.
+
 A page is read once and kept for its next questions. On new pages with one question each, a blind run measured a median of 3.9 s, against 1.9 s before: 4.0 s for the first question on a page, 2.5 s after that, and 6.5 s on pages over 45,000 characters.
 
 This is practice data from the same collection as the tuning papers, not a blind test. On other practice pages the new version marks the right quote for 99 of 120 encyclopedia questions, with a false candidate on 5 of 120 without an answer.
