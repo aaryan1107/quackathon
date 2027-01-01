@@ -179,7 +179,7 @@ function parseCaptions(text: string): Segment[] {
  * Which lines are, or are part of, an order to an agent, when a line can end anywhere: in speech, captions and text read
  * off a picture. Neighbours are also read as one. Beside a line that is an order by itself, only one that runs on goes too.
  */
-function orderedLines(lines: string[]): Set<number> {
+export function orderedLines(lines: string[]): Set<number> {
   const bad = new Set<number>();
   for (let size = 1; size <= 3; size++)
     for (let i = 0; i + size <= lines.length; i++) {
@@ -198,15 +198,6 @@ function orderedLines(lines: string[]): Set<number> {
     }
   return bad;
 }
-const judged = new WeakMap<DocSlice, Set<number>>();
-/** The lines of a passage to leave out because of how the passage was made. A page's own text is read sentence by sentence instead. */
-export function brokenOrders(doc: Doc, slice: DocSlice): Set<number> {
-  if (!slice.segments && !/^local .*OCR$/.test(doc.tool ?? "")) return new Set();
-  const found = judged.get(slice) ?? orderedLines(slice.segments?.map((s) => s.text) ?? slice.text.split("\n"));
-  judged.set(slice, found);
-  return found;
-}
-
 /** The tool name scripts/extract.ts gives to text it read from video frames. It only ever keeps lines apart. */
 const FRAME_OCR = "local frame OCR";
 

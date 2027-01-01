@@ -3,10 +3,10 @@
 import { computeTrustAndReason, pageKey } from "./engine.js";
 import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
 import { isNegated, queryTerms, words } from "./rank.js";
-import { brokenOrders, type Doc, type DocSlice } from "./sources.js";
+import { orderedLines, type Doc, type DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
 import { MATCHED } from "./layout.js";
-import { givesOrders, ordersIn } from "./orders.js";
+import { givesOrders, LEFT_OUT, ordersIn, withoutOrders } from "./orders.js";
 
 export { givesOrders };
 
@@ -318,6 +318,30 @@ export function sentencesOf(text: string): string[] {
   }
   return groups.map((g) => g.join("").trim());
 }
+const pieces = new WeakMap<DocSlice, Array<{ text: string; order: boolean }>>();
+/** The parts of a passage that was spoken or read off a picture, where an order can run over several lines. None for a page's own text. */
+function piecesOf(doc: Doc, slice: DocSlice) {
+  if (!slice.segments && !/^local .*OCR$/.test(doc.tool ?? "")) return [];
+  const known = pieces.get(slice);
+  if (known) return known;
+  const parts = slice.segments?.map((s) => s.text) ?? slice.text.split("\n").flatMap(sentencesOf);
+  const bad = orderedLines(parts);
+  const found = parts.map((text, i) => ({ text, order: bad.has(i) }));
+  pieces.set(slice, found);
+  return found;
+}
+/** The passage as an agent may see it: each order is replaced by a note that something stood there. */
+export function shownText(doc: Doc, slice: DocSlice): { content: string; segments?: DocSlice["segments"] } {
+  const parts = piecesOf(doc, slice);
+  let [content, at] = [slice.text, 0];
+  for (const { text, order } of parts) {
+    const from = content.indexOf(text, at);
+    if (from < 0) continue;
+    if (order) content = content.slice(0, from) + LEFT_OUT + content.slice(from + text.length);
+    at = from + (order ? LEFT_OUT : text).length;
+  }
+  return { content: withoutOrders(content), segments: slice.segments?.map((s, i) => (parts[i].order ? { ...s, text: LEFT_OUT } : s)) };
+}
 const MAX_QUOTE_TOKENS = 120;
 const MAX_BESIDE_TOKENS = 70;
 
@@ -350,10 +374,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       });
     };
     const orders = ordersIn(slice.text);
-    const bad = brokenOrders(doc, slice);
-    const broken = slice.text.split("\n").filter((_, i) => bad.has(i));
+    const broken = piecesOf(doc, slice).filter((p) => p.order);
     /** Also the harmless-looking sentence in the middle of an order. */
-    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o)) || broken.some((line) => line.includes(text));
+    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o)) || broken.some((p) => p.text.includes(text));
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;

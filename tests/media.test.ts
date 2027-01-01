@@ -316,7 +316,7 @@ test("an order that is spoken is left out of quotes and of the opened passage, a
 
 test("an order written in a picture, a scan or a video frame is left out, also when it wraps", async () => {
   for (const wrap of ["\n", "\n\n"]) {
-    const shown = ["The export limit is 50 files.", "", ORDER.join(wrap) + "."].join("\n");
+    const shown = ["A seat is 12 dollars.", "The export limit is 50 files.", ORDER.join(wrap) + "."].join("\n");
     const kinds: Array<[string, Reading["parts"][number]]> = [
       ["a.png", picture("a.png", shown)],
       ["a.mp4", { kind: "transcript", title: "On screen · a.mp4", tool: "local frame OCR", truncated: true, segments: [{ text: "The export limit is 50 files.", startSeconds: 2 }, ...ORDER.map((text) => ({ text, startSeconds: 2 }))] }],
