@@ -252,7 +252,7 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   }
   const verdicts = atoms.map((claim) => verify(claim, ranked));
   const derived = verdicts.flatMap((v, claimIndex) => {
-    const joined = v.verdict === "INSUFFICIENT_EVIDENCE" ? connectClaim(v.claim, ranked) : null;
+    const joined = v.verdict === "INSUFFICIENT_EVIDENCE" && process.env.QUACK_CONNECT !== "off" ? connectClaim(v.claim, ranked) : null;
     return joined ? [{ claimIndex, ...joined }] : [];
   });
   const reviews: { claimIndex: number; scores: number[] }[] = [];

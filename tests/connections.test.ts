@@ -54,6 +54,39 @@ for (const text of [
     assert.equal(c?.next, next);
   });
 
+test("odd punctuation in a page does no harm", async () => {
+  for (const text of ['The sign says "', '"', 'the "', "Lumen Works '", "(", "Lumen Works (", ",", "and", 'Mira Chen founded "', "Mira Chen , and", "— ”"])
+    assert.equal((await joinPages(query, [row("x", text), A, B]))?.status, "connected", text);
+});
+test("earlier findings of the same project fill the missing step without a call", async () => {
+  const { factKey, remember } = await import("../server/memory.js");
+  const { namespaceOf, research } = await import("../server/research.js");
+  const quote = { url: "https://b.example/page", title: "Products", version: null, publishedAt: null, readAt: new Date(Date.now() - 1000).toISOString(), text: B.text, passage: { kind: "section", title: "Products", path: [], text: B.text } };
+  await remember(namespaceOf("kept"), { key: factKey(next, next, null), task: "earlier", question: next, query: next, topics: [], version: null, stability: "stable", quotes: [quote] } as never);
+  // The first page is public and given by its address. Reading it again must not hide what the project already knows.
+  const ask = (project: string) => {
+    const body = { query, scope: "web", inputs: [{ kind: "url", url: A.source + "page" }], project, budget: offline };
+    const given = (b: any) => research(b.inputs ? { ...b, inputs: [md(A)] } : b);
+    return researchJoined(body, given) as any;
+  };
+  const c = (await ask("kept")).connections[0];
+  assert.equal(c.status, "connected", JSON.stringify(c));
+  assert.equal(c.steps[1].url, "https://b.example/page");
+  assert.equal((await ask("other")).connections[0].status, "missing");
+  // A name from an upload is not looked up, since the lookup would save the question with the name in it.
+  const upload: any = await researchJoined({ query, scope: "web", inputs: [md(A)], project: "kept", budget: offline });
+  assert.equal(upload.connections[0].status, "missing");
+});
+test("QUACK_CONNECT=off turns it off", async () => {
+  process.env.QUACK_CONNECT = "off";
+  try {
+    assert.equal("connections" in (await adaptive("search", { query, evidence: [A, B] })), false);
+    assert.equal("connections" in (await researchJoined({ query, inputs: [md(A), md(B)], budget: offline })), false);
+  } finally {
+    delete process.env.QUACK_CONNECT;
+  }
+});
+
 // ---- /api/adaptive
 
 test("Search gives the path, and every index points at the evidence it returns", async () => {

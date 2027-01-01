@@ -118,6 +118,7 @@ function nameAt(tokens: Token[], from: number, known: string[] = []): Name | nul
   const first = i;
   for (; i <= first + 5 && tokens[i]; i++) {
     skipQuote();
+    if (!tokens[i]) break;
     // A known name is matched whole, whatever its capitals. "Lumen Works Bakery" is another name.
     for (const name of known) {
       const parts = tokensOf(plain(name));

@@ -75,6 +75,7 @@ export async function joinPages(question: string, rows: Passage[]): Promise<Join
 
 /** The same, but a question that the rules cannot read may be reworded once. The pages still have to state every step. */
 export async function joinAsked(question: string, rows: Passage[], reword: Reword): Promise<Joined | null> {
+  if (process.env.QUACK_CONNECT === "off") return null;
   const plain = await joinPages(question, rows);
   if (plain || !rows.length) return plain;
   const readAs = await reword(question);
@@ -160,31 +161,35 @@ export async function researchJoined(request: unknown, look: (body: unknown) => 
     while (link && link.next && !tried.has(link.next) && tried.size < 2) {
       const next: string = link.next;
       tried.add(next);
-      const limit = limitOf(body);
-      const second = await look({
-        ...body,
-        query: next.slice(0, 300),
-        questions: [next.slice(0, 300)],
-        budget: {
-          ...limit,
-          maxCalls: uploaded ? 0 : Math.max(0, limit.maxCalls - outboundAttempts),
-          deadlineMs: Math.max(100, limit.deadlineMs - (Date.now() - started) - (map.usage.elapsedMs ?? 0)),
-          ...(map.usage.read && limit.localModel === undefined ? { localModel: true } : {}),
-        },
-      }).catch(() => null); // the first result stands without it
-      if (!second) break;
-      looks.push(second.trace);
-      outboundAttempts += second.usage.outboundAttempts;
-      for (const key of ["modelCalls", "sourceTokens", "elapsedMs"] as const) if (second.usage[key]) map.usage[key] = (map.usage[key] ?? 0) + second.usage[key];
-      const more = passagesOf(second).filter((m) => !rows.some((r) => r.source === m.source && r.text === m.text));
-      const nearest = second.questions[0];
-      const likely = new Set([...nearest.candidates, ...(nearest.near ?? [])]);
-      rows.push(...more);
-      link = await joinPages(readAs ?? question, rows);
-      if (link && readAs) link = { ...link, question, readAs };
-      if (link?.next === next) {
-        const about = passagesOf(second).filter((m) => likely.has(m.cited.evidence) && !link!.steps.some((s) => s.quote && m.text.includes(s.quote)) && mentions(m.text, link!.via!));
-        if (about.length) (link as Joined & { near?: unknown }).near = about.slice(0, 3).map((m) => ({ ...m.cited, quote: m.text }));
+      // Pages the caller gave may mention the name and so end the look early. Where the web may be used, look past them too.
+      for (const again of body.inputs?.length && body.scope === "web" && !uploaded ? [body, { ...body, inputs: undefined }] : [body]) {
+        if (link?.next !== next) break;
+        const limit = limitOf(body);
+        const second = await look({
+          ...again,
+          query: next.slice(0, 300),
+          questions: [next.slice(0, 300)],
+          budget: {
+            ...limit,
+            maxCalls: uploaded ? 0 : Math.max(0, limit.maxCalls - outboundAttempts),
+            deadlineMs: Math.max(100, limit.deadlineMs - (Date.now() - started) - (map.usage.elapsedMs ?? 0)),
+            ...(map.usage.read && limit.localModel === undefined ? { localModel: true } : {}),
+          },
+        }).catch(() => null); // the first result stands without it
+        if (!second) continue;
+        looks.push(second.trace);
+        outboundAttempts += second.usage.outboundAttempts;
+        for (const key of ["modelCalls", "sourceTokens", "elapsedMs"] as const) if (second.usage[key]) map.usage[key] = (map.usage[key] ?? 0) + second.usage[key];
+        const more = passagesOf(second).filter((m) => !rows.some((r) => r.source === m.source && r.text === m.text));
+        const nearest = second.questions[0];
+        const likely = new Set([...nearest.candidates, ...(nearest.near ?? [])]);
+        rows.push(...more);
+        link = await joinPages(readAs ?? question, rows);
+        if (link && readAs) link = { ...link, question, readAs };
+        if (link?.next === next) {
+          const about = passagesOf(second).filter((m) => likely.has(m.cited.evidence) && !link!.steps.some((s) => s.quote && m.text.includes(s.quote)) && mentions(m.text, link!.via!));
+          if (about.length) (link as Joined & { near?: unknown }).near = about.slice(0, 3).map((m) => ({ ...m.cited, quote: m.text }));
+        }
       }
     }
     if (!link) continue;
