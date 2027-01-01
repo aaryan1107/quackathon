@@ -8,9 +8,9 @@ const ORIGIN = process.env.QUACK_API_ORIGIN || "http://127.0.0.1:3001";
 const project = process.env.QUACK_PROJECT || "default";
 
 /** What an agent acts on. The plan and the rest of the trace stay in the HTTP reply, for the workbench and the tests. */
-function forAgent({ evidence, questions, verdicts, reviews, context, gaps, trace }: Record<string, any>) {
+function forAgent({ evidence, questions, connections, verdicts, derived, reviews, context, gaps, trace }: Record<string, any>) {
   const { calls, reused, failures } = trace ?? {};
-  const kept = { evidence, questions, verdicts, reviews, context, gaps, failures };
+  const kept = { evidence, questions, connections, verdicts, derived, reviews, context, gaps, failures };
   return { ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v?.length)), calls, ...(reused ? { reused } : {}) };
 }
 async function post(path: string, body: unknown) {
@@ -62,7 +62,7 @@ server.registerTool(
   "research",
   {
     description:
-      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. Pass the separate facts you need as questions. Use open_evidence for the text around a quote. A source marked live is a reading at its asOf time, such as a price or the weather: give the time with it. If the result has a continuation, call again with only that (and optionally a larger budget) to go further. repeat means the earlier result was given again and nothing was searched: reword, continue, or set freshness.maxAgeHours to 0 to search anew.",
+      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. connections joins pages by a shared name: check they mean the same one. Look up its next. Pass the separate facts you need as questions. Use open_evidence for the text around a quote. A source marked live is a reading at its asOf time, such as a price or the weather: give the time with it. If the result has a continuation, call again with only that (and optionally a larger budget) to go further. repeat means the earlier result was given again and nothing was searched: reword, continue, or set freshness.maxAgeHours to 0 to search anew.",
     inputSchema: {
       query: z.string().optional().describe("What you are researching. Required unless continuing"),
       questions: z.array(z.string()).max(8).optional().describe("One fact each"),
