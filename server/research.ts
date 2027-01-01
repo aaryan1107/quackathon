@@ -828,9 +828,13 @@ async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<st
 }
 
 /** Local search models put the passages in order for every question. They find other wording, and nothing becomes a candidate by its place. */
-async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter): Promise<Map<string, Map<string, Found>> | undefined> {
+async function bySearch(state: State, pool: Pool, meter: Meter): Promise<{ order?: Map<string, Map<string, Found>>; unsearched: Set<string> }> {
+  const unsearched = new Set<string>();
   const search = searcher();
-  if (!search || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length || meter.remainingMs() < 500) return;
+  if (!search || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unsearched };
+  for (const q of state.questions) unsearched.add(q.id);
+  if (meter.remainingMs() < 500) return { unsearched };
+  const words = pool.rank();
   const signal = AbortSignal.timeout(Math.min(6000, meter.remainingMs()));
   const started = Date.now();
   const places = new Map<string, Map<string, Found>>();
@@ -841,12 +845,13 @@ async function bySearch(state: State, pool: Pool, words: Ranking, meter: Meter):
       state.counters.modelCalls++;
       const found = await search(q.text, units.map((u) => ({ head: u.slice.path.at(-1)?.slice(0, 120) ?? "", before: u.before ?? "", text: u.columns ? `${u.columns.slice(0, 420)}\n${u.text}` : u.text, after: u.after ?? "" })), units.map((_, i) => -i), signal);
       places.set(q.id, new Map(units.map((u, i) => [u.key, found[i]])));
+      unsearched.delete(q.id);
     }
   } catch {
     ok = false; // the word order stands for the rest
   }
   state.steps.push({ step: "rank", route: "local search models", ok, ...(ok ? {} : { reason: "model_unavailable" }), ms: Date.now() - started });
-  return places.size ? places : undefined;
+  return { ...(places.size ? { order: places } : {}), unsearched };
 }
 /** The most passages the search models look at for one question. */
 const SEARCHED = 2000;
@@ -857,8 +862,9 @@ async function byReading(state: State, pool: Pool, ranking: Ranking, meter: Mete
   const read = reader();
   if (!read || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unchecked };
   for (const q of state.questions) if (ranking.questions.get(q.id)!.top.length) unchecked.add(q.id);
+  if (!unchecked.size || meter.remainingMs() < 500) return { unchecked };
   // On a busy machine a prompt reply that says it was not checked is worth more than a late one.
-  const signal = AbortSignal.timeout(Math.max(1, Math.min(12_000, meter.remainingMs())));
+  const signal = AbortSignal.timeout(Math.min(12_000, meter.remainingMs()));
   const started = Date.now();
   const opinions = new Map<string, Map<string, number>>();
   let ok = true;
@@ -917,7 +923,7 @@ function statedValue({ slice, text, columns }: Unit): boolean {
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
 const CONDITIONS = 6;
 
-function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean, read: boolean, unchecked: Set<string>): EvidenceMap {
+function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean, read: boolean, unchecked: Set<string>, unsearched: Set<string>): EvidenceMap {
   const { docs, budget, counters } = state;
   const id = (unit: Unit) => {
     const known = Object.entries(state.registry).find(([, r]) => r.doc === unit.doc && r.slice === unit.slice.id && r.quote === unit.text && r.start === unit.start);
@@ -971,7 +977,9 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       });
     }
   });
-  for (const question of unchecked) gap({ question, reason: "answer_unchecked" }, false);
+  for (const question of unchecked) gap({ question, reason: "answer_unchecked" });
+  // A confirmed candidate stands however it was come by. An open question may have its answer further down the page.
+  for (const question of unsearched) gap({ question, reason: "search_incomplete" }, open[state.questions.findIndex((q) => q.id === question)]);
   const unresolved = open.some(Boolean) || state.enumerate;
   if (meter.stopped) gap({ reason: meter.stopped, resume: state.id });
   for (const chain of state.chains) {
@@ -1291,18 +1299,18 @@ export async function research(request: unknown): Promise<EvidenceMap> {
       state.ended = meter.stopped ?? state.ended;
     });
     const pool = new Pool(state.docs, state);
-    const order = await bySearch(state, pool, pool.rank(), meter);
+    const { order, unsearched } = await bySearch(state, pool, meter);
     const similarity = order ? undefined : await byMeaning(state, pool, meter);
     const first = pool.rank(similarity, undefined, order);
     const { opinions, unchecked } = await byReading(state, pool, first, meter, order);
     const ranking = opinions ? pool.rank(similarity, opinions, order) : first;
-    const map = buildMap(state, ranking, meter, !!(similarity ?? order), !!opinions, unchecked);
+    const map = buildMap(state, ranking, meter, !!(similarity ?? order), !!opinions, unchecked, unsearched);
     state.counters.elapsedMs = map.usage.elapsedMs;
     state.ranked = [...ranking.omitted, ...state.extraOmitted];
     state.map = map;
     if (state.memory && cacheMode() === "live") await learn(ns, state, map).catch(() => {}); // the answer stands without it
     await writeJson(taskFile(ns, state.id), state);
-    if (body.continuation === undefined && !unchecked.size) await keepForRepeat(ns, state, meter).catch(() => {});
+    if (body.continuation === undefined && !unchecked.size && !unsearched.size) await keepForRepeat(ns, state, meter).catch(() => {});
     return map;
   } finally {
     running.delete(state.id);

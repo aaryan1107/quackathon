@@ -81,7 +81,7 @@ Long papers often answer in other words than the question. When two small models
 .venv/bin/python scripts/neural-install.py search
 ```
 
-A place in this order never makes a passage a candidate. `QUACK_SEARCH=off` turns it off. It gets at most 6 seconds, and the word order stands if it fails. Vectors are kept in memory by content while the worker lives, for up to five idle minutes, and are not written to disk.
+The order never makes a passage a candidate by itself, but it picks the eight passages the readers look at and counts in their score. Every page has a best passage, so lines that nothing but the order speaks for are dropped, and the question ends as `not_found`, when the closer look scores them all at -7 or lower. On practice pages that kept 514 of 521 answerable questions and turned away 108 of 125 questions put to a page about something else. With the search models installed, the separate ranking by meaning through Ollama is not used. `QUACK_SEARCH=off` turns it off. It gets at most 6 seconds, and the word order stands if it fails. The reply then has the gap `search_incomplete` and is not kept for repeats. A caller that stops waiting does not stop the worker, so a slow first loading finishes and serves the next request. Vectors are kept in memory by content while the worker lives, for up to five idle minutes, and are not written to disk.
 
 ## Wording check in Verify, experimental
 

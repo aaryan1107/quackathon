@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
+import { z } from "zod";
 process.env.QUACK_CACHE_DIR = mkdtempSync(join(tmpdir(), "quack-search-"));
 process.env.QUACK_SEMANTIC = "off";
 process.env.QUACK_READER = "off";
 process.env.QUACK_SEARCH = "off";
 const { research } = await import("../server/research.js");
-const { setSearcher, setReader, together } = await import("../server/neural.js");
+const { setSearcher, setReader, together, runner } = await import("../server/neural.js");
 
 const PAPER = `# Kestrel tagging\n\n## Method\n\nWe describe the tagging model and its layers. ${Array.from({ length: 30 }, (_, i) => `The tagging model has layer ${i} in this data setup.`).join(" ")}\n\n## Corpus\n\nAnnotators labelled 4,120 sentences drawn from court records.`;
 const ask = (budget: object, content = PAPER) => research({ query: "Kestrel tagging", questions: ["What data was the tagging model trained on?"], inputs: [{ kind: "markdown", url: "https://k.example/p", content }], budget } as any);
@@ -48,8 +49,12 @@ test("without the search models, or when they fail, the word order stands", asyn
   setSearcher(async () => { calls++; throw new Error("busy"); });
   assert.equal(quoted(await ask({ maxCalls: 0 })), words);
   assert.equal(calls, 0, "not asked for");
-  assert.equal(quoted(await ask({ maxCalls: 0, localModel: true })), words);
+  const failed = await ask({ maxCalls: 0, localModel: true });
+  assert.equal(quoted(failed), words);
   assert.equal(calls, 1);
+  assert(failed.gaps.some((g: any) => g.reason === "search_incomplete" && g.question === "q1"));
+  await ask({ maxCalls: 0, localModel: true });
+  assert.equal(calls, 2, "a reply without the search is not kept for the next time");
 });
 
 test("text that gives orders stays out, however high the search models put it", async () => {
@@ -67,4 +72,40 @@ test("the two readers and the search step weigh in together, and none of them de
   assert(together(5, 6, 5, 0) > together(5, 6, 5, 4));
   assert(together(5, 6, 5, 0) > together(5, 6, -5, 0));
   assert.equal(together(99, 99, 99, 0), together(14, 14, 10, 0), "one extreme score cannot run away");
+});
+
+test("a page about something else stays not found, whatever the search models put first", async () => {
+  const ask = () => research({ query: "Reactor", questions: ["What voltage does the reactor pump need?"], inputs: [{ kind: "markdown", url: "https://b.example/p", content: "# Park benches\n\nThe benches are made of oak. Each bench seats three visitors. Painters renew the varnish every spring." }], budget: { maxCalls: 0, localModel: true } } as any);
+  for (const closer of [undefined, -11]) {
+    setSearcher(async (_q, passages) => passages.map((_, i) => ({ score: 1 - i / 10, closer })));
+    setReader(null);
+    const map = await ask();
+    assert.deepEqual([map.status, map.questions[0].answer, map.evidence.length], ["not_found", "not_found", 0]);
+    setReader(async (_q, passages) => passages.map(() => -9));
+    assert.equal((await ask()).status, "not_found");
+  }
+});
+
+test("between pages that match alike, the more trusted one comes first", async () => {
+  setSearcher(async (_q, passages) => passages.map(() => ({ score: 0.04, closer: 3 })));
+  const line = "# Kestrel limits\n\nThe Kestrel export limit is 90 files.";
+  const map = await research({ query: "Kestrel", questions: ["What is the Kestrel export limit?"], inputs: [{ kind: "markdown", url: "https://kestrel-tips.blogspot.com/limits", content: line.replace("90 files", "80 files per day") }, { kind: "markdown", url: "https://docs.kestrel.dev/limits", content: line }], budget: { maxCalls: 0, localModel: true } } as any);
+  assert.match(map.evidence[0].quote, /90 files/);
+});
+
+test("a caller that stops waiting does not stop the model worker", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "quack-worker-"));
+  const [command, script, log] = [join(dir, "stand-in"), join(dir, "worker.mjs"), join(dir, "log")];
+  writeFileSync(command, `#!/bin/sh\nexec "${process.execPath}" "$2"\n`);
+  chmodSync(command, 0o755);
+  writeFileSync(script, `import { appendFileSync } from "node:fs"; import { createInterface } from "node:readline";
+appendFileSync(${JSON.stringify(log)}, "start\\n"); await new Promise((r) => setTimeout(r, 700));
+for await (const line of createInterface({ input: process.stdin })) console.log(JSON.stringify({ n: JSON.parse(line).n }));`);
+  const run = runner(script, 200, command);
+  const call = (n: number, ms: number) => run([], { n }, z.object({ n: z.number() }), 1000, AbortSignal.timeout(ms));
+  await assert.rejects(call(1, 150));
+  await assert.rejects(call(2, 150));
+  assert.deepEqual(await call(3, 5000), { n: 3 }, "the late reply to the first caller is not given to the third");
+  assert.deepEqual(await Promise.all([call(4, 5000), call(5, 5000)]), [{ n: 4 }, { n: 5 }]);
+  assert.equal(readFileSync(log, "utf8"), "start\n", "one worker served them all");
 });

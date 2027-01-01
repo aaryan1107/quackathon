@@ -17,11 +17,13 @@ export function pairHealth() {
 }
 
 /** One worker process at a time. It is released when it has been idle for a while. */
-function runner(script: string, idleMs: number) {
-  let worker: { child: ReturnType<typeof open>; key: string } | undefined;
+/** Keeps one worker and sends it one request at a time. A caller that stops waiting does not stop the worker:
+ * it finishes, often its first loading, and the late reply is dropped. Only a worker that is stuck is stopped. */
+export function runner(script: string, idleMs: number, command = python, stuckMs = 30000) {
+  let worker: { child: ReturnType<typeof open>; key: string; free: Promise<unknown> } | undefined;
   let idle: NodeJS.Timeout | undefined;
   function open(args: string[]) {
-    const child = spawn(python, ["-I", script, ...args], {
+    const child = spawn(command, ["-I", script, ...args], {
       stdio: ["pipe", "pipe", "ignore"],
       env: { PATH: process.env.PATH, HF_HUB_OFFLINE: "1", TOKENIZERS_PARALLELISM: "false" },
     });
@@ -35,42 +37,65 @@ function runner(script: string, idleMs: number) {
     child.kill();
     if (worker?.child === child) worker = undefined;
   };
+  /** One line in, one line out. Settles when the worker is free again. */
+  function send(child: ReturnType<typeof open>, request: object, limit: number): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      let data = "";
+      const stuck = setTimeout(() => finish(), stuckMs);
+      const receive = (chunk: Buffer) => {
+        data += chunk.toString();
+        if (data.length > limit) finish();
+        else if (data.endsWith("\n")) finish(data);
+      };
+      const fail = () => finish();
+      function finish(value?: string) {
+        clearTimeout(stuck);
+        child.stdout.off("data", receive);
+        child.off("close", fail);
+        child.off("error", fail);
+        if (value) {
+          idle = setTimeout(() => release(child), idleMs);
+          idle.unref();
+          resolve(value);
+        } else {
+          release(child);
+          reject(new Error("Local model failed"));
+        }
+      }
+      child.once("close", fail);
+      child.once("error", fail);
+      child.stdout.on("data", receive);
+      child.stdin.write(JSON.stringify(request) + "\n");
+    });
+  }
+  /** Waits no longer than the caller does. */
+  const within = <T>(work: Promise<T>, signal: AbortSignal) =>
+    new Promise<T>((resolve, reject) => {
+      const stop = () => reject(signal.reason);
+      if (signal.aborted) return stop();
+      signal.addEventListener("abort", stop, { once: true });
+      work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+    });
   return async function ask<T>(args: string[], request: object, shape: z.ZodType<T>, limit: number, signal: AbortSignal): Promise<T> {
-    clearTimeout(idle);
     const key = args.join(" ");
+    while (worker?.key === key) {
+      // A late reply to someone else may still be on its way.
+      const { free } = worker;
+      await within(free, signal);
+      if (worker?.free === free) break;
+    }
+    signal.throwIfAborted();
+    clearTimeout(idle);
     if (worker?.key !== key) {
       worker?.child.kill();
-      worker = { child: open(args), key };
+      worker = { child: open(args), key, free: Promise.resolve() };
     }
     const { child } = worker;
+    const reply = send(child, request, limit);
+    worker.free = reply.catch(() => {});
+    const text = await within(reply, signal);
     try {
-      const reply = await new Promise<string>((resolve, reject) => {
-        const deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
-        let data = "";
-        function receive(chunk: Buffer) {
-          data += chunk.toString();
-          if (data.length > limit) finish();
-          else if (data.endsWith("\n")) finish(data);
-        }
-        function fail() { finish(); }
-        function finish(value?: string) {
-          child.stdout.off("data", receive);
-          child.off("close", fail);
-          child.off("error", fail);
-          deadline.removeEventListener("abort", fail);
-          if (value) resolve(value);
-          else reject(deadline.reason ?? new Error("Local model failed"));
-        }
-        child.once("close", fail);
-        child.once("error", fail);
-        child.stdout.on("data", receive);
-        deadline.addEventListener("abort", fail);
-        child.stdin.write(JSON.stringify(request) + "\n");
-      });
-      const parsed = shape.parse(JSON.parse(reply));
-      idle = setTimeout(() => release(child), idleMs);
-      idle.unref();
-      return parsed;
+      return shape.parse(JSON.parse(text));
     } catch (error) {
       release(child);
       throw error;

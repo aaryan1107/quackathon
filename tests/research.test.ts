@@ -1527,6 +1527,7 @@ test("when a local reader fails, the word rules decide and the reply says so", a
   assert.deepEqual(quotes(map), ["The harbour opened in 1911."]);
   assert.equal(map.usage.read, undefined);
   assert.equal(map.questions[0].answer, "unchecked_candidate");
+  assert.equal(map.status, "partial", "a check that did not run is never a settled answer");
   assert.equal(gap(map, "answer_unchecked").question, "q1");
   // Neither is said when nobody asked for the readers, and a failed check is not kept for the next time.
   const words = await research({ ...request, budget: { maxCalls: 0 } });

@@ -484,6 +484,8 @@ const ANSWERS = 5;
 const STAYS = 4;
 /** Unconfirmed passages shown for each question. None once a reader has found one that answers. */
 const NEAR = 3;
+/** The closer look of the search step scores a passage about something else below this. Set on practice pages: see docs/NEURAL.md. */
+const UNRELATED = -7;
 
 export interface RankOptions {
   query: string;
@@ -570,7 +572,7 @@ export class Pool {
   }
 
   /** similarity is question id -> unit key -> cosine, when a model ranked by meaning. read is the same for what a local reader made of each passage, and order for the places the local search models gave. */
-  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, { score: number }>>): Ranking {
+  rank(similarity?: Map<string, Map<string, number>>, read?: Map<string, Map<string, number>>, order?: Map<string, Map<string, { score: number; closer?: number }>>): Ranking {
     const questions = new Map<string, QuestionResult>();
     const conflicts: Conflict[] = [];
     const omitted = [...this.omitted];
@@ -705,7 +707,7 @@ export class Pool {
           Math.min(s.unit.text.length, 1000) / 50_000; // near-ties go to the shorter quote
       }
       const places = order?.get(question.id);
-      if (places) for (const s of scored) s.score = (places.get(s.unit.key)?.score ?? 0) * (this.isPromo(s.unit) ? 0.3 : 1);
+      if (places) for (const s of scored) s.score = (places.get(s.unit.key)?.score ?? 0) * (0.8 + 0.2 * this.trust[s.unit.doc]) * (this.isPromo(s.unit) ? 0.3 : 1);
       scored.sort((a, b) => b.score - a.score);
       // Other words, same meaning: enough only when the passage states the kind of value asked for.
       if (similarity && asks.length)
@@ -780,11 +782,14 @@ export class Pool {
       // The engine cannot tell whether other words mean the same. It shows the best passages and says they are unconfirmed.
       const shown = new Set(candidates.map((u) => u.text));
       const found = places && new Set(ranked.slice(0, READ));
-      const near = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
-        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || found?.has(s) || s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2)))
+      const akin = (s: (typeof scored)[number]) => s.covers || s.cosine >= 0.55 || s.own >= 2 || (s.own > 0 && s.weight >= 0.2);
+      const close = (opinions && !first ? byOpinion(ranked, (s) => opinions.get(s.unit.key)) : ranked)
+        .filter((s) => !s.strong && !qualifiers.includes(s.unit) && !conditions.includes(s.unit) && !within(s.unit, conditions) && (opinions?.has(s.unit.key) || found?.has(s) || akin(s)))
         .filter((s) => !shown.has(s.unit.text) && !!shown.add(s.unit.text)) // the same line under three headings is one line
-        .slice(0, NEAR)
-        .map((s) => s.unit);
+        .slice(0, NEAR);
+      // Every page has a best passage. One that only the search models picked says nothing unless something else speaks for it.
+      const related = !places || close.some((s) => akin(s) || (places.get(s.unit.key)?.closer ?? -Infinity) > UNRELATED || (opinions?.get(s.unit.key) ?? 0) > 0);
+      const near = related ? close.map((s) => s.unit) : [];
       // An unconfirmed line that opens a list is unreadable without the list.
       if (!first && near[0]) conditions.push(...[...this.conditionsOf(near[0], true), ...this.rulesFor(near[0], question.text, terms)].filter((u) => !near.includes(u)));
       const likely = Math.max(0, ...ranked.filter((s) => near.includes(s.unit)).map((s) => sureness(s.features)));
