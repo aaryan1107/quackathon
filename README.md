@@ -55,16 +55,14 @@ To search the web, put your `PRODUCK_API_KEY` in `.env`. Live searches may use c
 ## How it works
 
 ```mermaid
-flowchart LR
-  A["AI agent<br>MCP"] --> R
-  P["Person<br>workbench"] --> R
-  O["Any program<br>HTTP"] --> R
-  subgraph R["One research request"]
-    direction LR
-    S["Split the<br>questions"] --> M["Recall<br>saved facts"] --> C["Choose the<br>cheapest route"] --> G["Clean and<br>guard"] --> K["Cut and<br>rank"]
-  end
-  C <--> W["Public pages<br>Produck search and apps<br>GitHub, Stack Overflow<br>Local files"]
-  K --> E["Exact quotes, links<br>and open gaps"]
+flowchart TD
+  A["AI agent, over MCP"] --> S
+  P["Person, in the workbench"] --> S
+  O["Any program, over HTTP"] --> S
+  S["Split the questions<br>and recall saved facts"] --> C["Choose the cheapest route"]
+  C <--> W["Public pages, Produck search and apps,<br>GitHub, Stack Overflow, local files"]
+  C --> G["Remove hidden orders,<br>then cut and rank sentences"]
+  G --> E["Exact quotes, links and open gaps"]
 ```
 
 By default, one request makes at most 8 outside calls in 30 seconds and returns about 1,500 tokens. The code decides which addresses are safe, how much to spend and what to save. Text from a page never does.
@@ -200,7 +198,7 @@ If you set `QUACK_PROJECT` for the MCP server, set the same value under `env` in
 - **Verify is strict.** In that test it recognised none of 50 true claims written in other words. It then shows the closest sentences for you to judge.
 - **The draft check is experimental**, and prompt injection rules miss polite, work-style requests. Treat every quote as untrusted text.
 - **Speech to text is an option** and its error rate has not been measured.
-- We ran every test ourselves. No person outside the team has reviewed the code or the answer keys.
+- We ran every test ourselves. No person has reviewed the code or the answer keys independently yet.
 
 **What comes next:** a search step inside each page, a model that recognises the same fact in other words, and describing what a picture shows.
 
