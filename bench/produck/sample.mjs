@@ -1,6 +1,8 @@
 // A larger live sample. Every reply is scored against a source that QuackLens did not use. Spends Produck credits.
 // Usage: node --env-file=.env --import tsx bench/produck/sample.mjs <new-name> [rates weather rankings github questions]
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createApp } from "../../server/app.ts";
@@ -39,8 +41,11 @@ const SETS = {
   },
   // Right: the offered quote or its source names the tag that GitHub itself calls the latest release.
   async github() {
-    const repos = pick("facebook/react vuejs/core sveltejs/svelte microsoft/TypeScript nodejs/node denoland/deno expressjs/express vitejs/vite tailwindlabs/tailwindcss pallets/flask django/django pandas-dev/pandas numpy/numpy pytorch/pytorch huggingface/transformers ollama/ollama kubernetes/kubernetes moby/moby grafana/grafana prometheus/prometheus redis/redis astral-sh/uv astral-sh/ruff BurntSushi/ripgrep cli/cli".split(" "), 20);
-    const found = await Promise.all(repos.map(async (repo) => ({ repo, tag: (await json(`https://api.github.com/repos/${repo}/releases/latest`).catch(() => null))?.tag_name })));
+    // The right tag comes from GitHub's own API through the signed-in gh command, which QuackLens does not use.
+    const first = "facebook/react vuejs/core sveltejs/svelte microsoft/TypeScript nodejs/node denoland/deno expressjs/express vitejs/vite tailwindlabs/tailwindcss pallets/flask django/django pandas-dev/pandas numpy/numpy pytorch/pytorch huggingface/transformers ollama/ollama kubernetes/kubernetes moby/moby grafana/grafana prometheus/prometheus redis/redis astral-sh/uv astral-sh/ruff BurntSushi/ripgrep cli/cli";
+    const unseen = "angular/angular withastro/astro remix-run/react-router prettier/prettier eslint/eslint webpack/webpack babel/babel jestjs/jest mochajs/mocha axios/axios fastify/fastify nestjs/nest prisma/prisma electron/electron tauri-apps/tauri neovim/neovim helix-editor/helix junegunn/fzf sharkdp/bat sharkdp/fd jqlang/jq caddyserver/caddy traefik/traefik hashicorp/terraform etcd-io/etcd containerd/containerd helm/helm argoproj/argo-cd minio/minio meilisearch/meilisearch qdrant/qdrant duckdb/duckdb apache/airflow scikit-learn/scikit-learn scipy/scipy matplotlib/matplotlib fastapi/fastapi pydantic/pydantic psf/black python-poetry/poetry";
+    const repos = pick((process.env.SAMPLE_REPOS === "unseen" ? unseen : first).split(" "), process.env.SAMPLE_REPOS === "unseen" ? 40 : 20);
+    const found = await Promise.all(repos.map(async (repo) => ({ repo, tag: await promisify(execFile)("gh", ["api", `repos/${repo}/releases/latest`, "--jq", ".tag_name"]).then((r) => r.stdout.trim(), () => "") })));
     return found.filter((f) => f.tag).map(({ repo, tag }) => ({ query: `What is the latest release version of ${repo} on GitHub?`, right: ({ text }) => text.includes(tag.replace(/^v(?=\d)/, "")) }));
   },
   // Right: a quote offered as the answer holds one of the dataset's accepted answers.

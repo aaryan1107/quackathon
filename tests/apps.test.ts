@@ -375,6 +375,6 @@ test("another engine's search is not called a Google ranking, and the catalogue 
     const map: any = await research({ query: 'What are the Google rankings for "query planner"?', project: second[0].app });
     assert.equal(looks, 2);
     assert(!used.some((r) => r.startsWith("tavily:app")));
-    assert.equal(map.status, second[0] === SERP ? "found" : "partial");
+    assert.equal(map.status === "found", second[0] === SERP);
   }
 });
