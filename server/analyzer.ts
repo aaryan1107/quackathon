@@ -11,7 +11,7 @@ export interface WarningItem {
     | "blank_shell"| "too_complex"
     | "http_error"
     | "empty_page"
-    | "partial_page"
+    | "partial_page" | "list_cut"
     | "video_unextracted";
   severity: "high" | "medium" | "low";
   message: string;
@@ -45,7 +45,7 @@ export function classifyMediaKind(url: string): MediaSlice["kind"] {
 const WALLS: { code: "bot_check" | "cookie_wall" | "paywall"; says: RegExp; message: string }[] = [
   {
     code: "bot_check",
-    says: /\b(verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|(confirm|prove) (that )?you('re| are) (not a (ro)?bot|(a )?human)|i'?m not a robot|checking (your browser|if the site connection is secure)|complete the (captcha|security check)|unusual traffic from your|(enable|turn on) javascript and cookies to continue|press (and|&) hold to confirm)\b|^\W*just a moment\b/i,
+    says: /\b(verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|(confirm|prove) (that )?you('re| are) (not a (ro)?bot|(a )?human)|i'?m not a robot|checking (your browser|if the site connection is secure)|complete the (captcha|security check)|unusual traffic from your|(enable|turn on) javascript and cookies to continue|press (and|&) hold to confirm|pardon our interruption|(sorry, )?you have been blocked|request unsuccessful\. incapsula|client challenge|attention required! \| cloudflare|you don't have permission to access .{1,200} on this server)\b|^\W*just a moment\b/i,
     message: "The site answered with a check for bots instead of the page.",
   },
   {
@@ -95,6 +95,10 @@ export function detectAuthWall(status: number, text: string, html: string): Warn
       message: `Page is gated behind a login wall ("${matched}"), not an empty page.`,
     };
   }
+  // The whole page is a request to switch scripts on.
+  if (text.trim().length < 400 && /\b(?:enable|turn on|activate|requires?|need) javascript\b|\bjavascript (?:is |must be |has to be )?(?:disabled|required|enabled|turned off|not enabled)\b/i.test(text)) {
+    return { code: "blank_shell", severity: "medium", message: "The page needs JavaScript; its content never rendered." };
+  }
   if (text.trim().length < 80 && /<div[^>]+id=["'](?:root|app|__next)["']/i.test(html)) {
     return {
       code: "blank_shell",
@@ -103,26 +107,6 @@ export function detectAuthWall(status: number, text: string, html: string): Warn
     };
   }
   return null;
-}
-
-export function extractPublishedDate($: cheerio.CheerioAPI, html: string): string | null {
-  const metaSelectors = [
-    'meta[property="article:published_time"]',
-    'meta[property="article:modified_time"]',
-    'meta[name="date"]',
-    'meta[name="pubdate"]',
-    'meta[itemprop="datePublished"]',
-    "time[datetime]",
-  ];
-  for (const sel of metaSelectors) {
-    const val = $(sel).first().attr("content") || $(sel).first().attr("datetime");
-    if (val) {
-      const m = val.match(/\d{4}-\d{2}-\d{2}/);
-      if (m) return m[0];
-    }
-  }
-  const jsonLdMatch = html.match(/"date(?:Published|Modified)"\s*:\s*"(\d{4}-\d{2}-\d{2})/i);
-  return jsonLdMatch ? jsonLdMatch[1] : null;
 }
 
 export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): MediaSlice[] {

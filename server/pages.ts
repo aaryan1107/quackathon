@@ -3,10 +3,10 @@ import * as cheerio from "cheerio";
 import {
   detectAuthWall, detectWall,
   detectMediaEmbeds,
-  extractPublishedDate,
   type MediaSlice,
   type WarningItem,
 } from "./analyzer.js";
+import { outdatedNotice, pageDates, type Outdated } from "./age.js";
 import { scrapeBody } from "./produck.js";
 import { cachedCall, DIRECT } from "./cache.js";
 import { refuseHidden } from "./guard.js";
@@ -29,6 +29,9 @@ export interface Page {
   url: string;
   title: string;
   date: string | null;
+  modified: string | null;
+  /** The page says it has been replaced, or that its subject is no longer maintained. */
+  outdated: Outdated | null;
   format: "html" | "markdown";
   /** Tokens in everything a reader could see on the page: the price of not slicing. */
   fullPageTokens: number;
@@ -41,7 +44,14 @@ export interface Page {
   next: string | null;
 }
 
-const NEXT_TEXT = /^(next|next page|older|older posts|more results)\s*[›»→>]*$/i;
+const NEXT_TEXT = /^[‹«←<]?\s*(?:(?:go to |view )?(?:the )?next(?: page| \d+| results| posts| entries)?|older(?: posts| entries| articles| stories)?|more results|siguiente|página siguiente|suivante?|page suivante|nächste(?: seite)?|weiter|avanti|pagina successiva|próxim[ao](?: página)?|volgende|次へ|次のページ|下一页|下一頁|다음)\s*(?:[›»→>⟩❯]|&raquo;)*$|^[›»❯]$/i;
+/** "Showing 1-25 of 312 results": how much of a list this page holds, by its own count. */
+const SHOWING = /\b(?:showing|displaying|viewing|results?|items?|entries)\s+(?:results |items |entries |records )?(\d[\d,]*)\s*(?:-|–|—|to|through)\s*(\d[\d,]*)\s+(?:of|out of)\s+(?:about |over |approximately )?(\d[\d,]*)\b/i;
+/** True when the page shows only part of its list. What is missing may be one click away or need a script. */
+function listCut(text: string): boolean {
+  const [, from, to, all] = (text.match(SHOWING) ?? []).map((n) => Number(n.replaceAll(",", "")));
+  return !!all && from <= to && to < all;
+}
 function sameOrigin(href: string | undefined, url: string): string | null {
   const to = href ? URL.parse(href, url) : null;
   const from = URL.parse(url);
@@ -112,7 +122,6 @@ export function parsePage(raw: RawPage): Page {
   let hidden = report ?? emptyReport();
   let title =
     $("title").first().text().replace(/\s+/g, " ").trim() || raw.title || $("h1").first().text().trim() || raw.url;
-  const date = extractPublishedDate($, $.html());
   const media = html ? detectMediaEmbeds($, raw.url) : [];
   let slices = html ? sliceHtml($, title) : [];
   let next = html ? nextLink($, raw.url) : null;
@@ -135,6 +144,8 @@ export function parsePage(raw: RawPage): Page {
     .filter((s) => !s.chrome)
     .map((s) => s.text)
     .join("\n");
+  const visible = slices.map((s) => s.text).join("\n");
+  const { published: date, modified } = pageDates($, visible);
   const warnings = hiddenWarning(hidden);
   const wall = detectAuthWall(status, article, format === "html" ? html : "");
   const barred = wall ? null : detectWall(article);
@@ -158,6 +169,8 @@ export function parsePage(raw: RawPage): Page {
         "Only the first part of this page could be fetched. Something missing here may still be on the page.",
     });
   }
+  if (!warnings.some((w) => w.code === "partial_page") && listCut(visible))
+    warnings.push({ code: "list_cut", severity: "medium", message: "The page shows only part of its list." });
   if (media.length) {
     warnings.push({
       code: "video_unextracted",
@@ -170,6 +183,8 @@ export function parsePage(raw: RawPage): Page {
     url: raw.url,
     title,
     date,
+    modified,
+    outdated: outdatedNotice(visible) ?? outdatedNotice(article),
     format,
     fullPageTokens: countTokens(slices.map((s) => s.text).join("\n")),
     blocked: wall?.code === "login_wall" || (!!barred && !barred.preview),

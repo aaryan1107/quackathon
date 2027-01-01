@@ -18,6 +18,8 @@ export const GAP_TEXT: Record<string, string> = {
   search_failed: "A search service returned an error, so its results are missing.",
   replay_miss: "The server is offline and has no saved copy of this.",
   partial_source: "This copy is cut off.",
+  old_version: "This page says it is about an old version. Look for the current one.",
+  unmaintained: "This page says its subject is no longer maintained.",
   stale_copy: "This page could not be refreshed, so an older copy was used.",
   copy_mismatch: "Two copies of this page differ, so they were not combined.",
   date_unknown: "No publication date was found, so it may be out of date.",

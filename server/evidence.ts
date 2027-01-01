@@ -503,7 +503,8 @@ export class Pool {
     const all: Unit[] = [];
     docs.forEach((doc, i) => {
       if (!doc || doc.kind === "page_description") return; // a title is not what was said
-      if (options.publishedAfter && doc.publishedAt && doc.publishedAt < options.publishedAfter) {
+      const dated = [doc.publishedAt, doc.modifiedAt].filter((d) => !!d).sort().at(-1);
+      if (options.publishedAfter && dated && dated < options.publishedAfter) {
         this.omitted.push({ reason: "outdated", source: i, preview: preview(doc.title) });
         return;
       }

@@ -101,6 +101,7 @@ export interface Source {
   /** Project snapshot id. Absent for uploads, which stay with their task. */
   snapshot?: string;
   publishedAt?: string;
+  modifiedAt?: string;
   /** When a saved passage was read. Only for via graph. */
   readAt?: string;
   language?: string;
@@ -957,11 +958,13 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
     if (!d) return;
     if (d.partial) gap({ source: `s${i + 1}`, reason: "partial_source" }, usedDocs.has(i) || unresolved);
     if (d.stale) gap({ source: `s${i + 1}`, reason: "stale_copy" }, usedDocs.has(i) || unresolved);
+    // Asked about that very version, the page is the right one.
+    if (d.outdated && usedDocs.has(i) && !(state.version && d.version)) gap({ source: `s${i + 1}`, reason: d.outdated }, false);
   });
   const dated = new Set(ranking.conflicts.flatMap((c) => c.units.map((u) => u.doc)));
   if (state.version || state.publishedAfter) usedDocs.forEach((d) => dated.add(d));
   for (const i of dated) {
-    if (!docs[i]!.publishedAt) gap({ source: `s${i + 1}`, reason: "date_unknown" }, false);
+    if (!docs[i]!.publishedAt && !docs[i]!.modifiedAt) gap({ source: `s${i + 1}`, reason: "date_unknown" }, false);
     if (state.version && !docs[i]!.version) gap({ source: `s${i + 1}`, reason: "version_unknown" }, false);
   }
   const failures = state.failures.map(({ url, reason, provider, needs }): Gap => ({ reason, ...(url ? { url: redactUrl(url) } : {}), ...(provider ? { provider } : {}), ...(needs ? { needs } : {}) }));
@@ -989,6 +992,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       via: d.via,
       ...(d.snapshotId ? { snapshot: d.snapshotId } : {}),
       ...(d.publishedAt ? { publishedAt: d.publishedAt } : {}),
+      ...(d.modifiedAt ? { modifiedAt: d.modifiedAt } : {}),
       ...(d.via === "graph" ? { readAt: d.fetchedAt } : {}),
       ...(d.language ? { language: d.language } : {}),
       ...(d.partial ? { partial: true } : {}),

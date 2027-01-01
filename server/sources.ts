@@ -1,5 +1,6 @@
 // Turns whatever a source gave us (a page, an upload, a transcript, records) into one shape with
 // addressable slices. Everything in here is untrusted text.
+import { statedVersion, type Outdated } from "./age.js";
 import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
 import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
@@ -29,6 +30,10 @@ export interface Doc {
   /** The tool a caller says an upload came from. */
   tool?: string;
   publishedAt: string | null;
+  /** Last changed, by the page's own account. */
+  modifiedAt?: string;
+  /** The page says it is about an old version, or that its subject is no longer maintained. */
+  outdated?: Outdated;
   fetchedAt: string;
   version: string | null;
   language?: string;
@@ -76,12 +81,7 @@ export class ReadError extends Error {
   }
 }
 
-/** Only versions a source states about itself: a /v5/ or /5x/ path segment, or "v5" / "version 5" in the title. */
-export function statedVersion(url: string, title: string): string | null {
-  const path = URL.parse(url)?.pathname ?? "";
-  const inPath = path.match(/\/(?:v(\d+(?:\.\d+)*)|(\d+(?:\.\d+)*)\.?x)(?=\/|$)/i);
-  return inPath?.[1] ?? inPath?.[2] ?? title.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
-}
+export { statedVersion };
 
 const isoDate = (value?: string | null) => value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
 
@@ -116,6 +116,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
   const has = (code: string) => page.warnings.some((w) => w.code === code);
   if (has("login_wall")) throw new ReadError("access_restricted");
   // An API's own text was never a page, so it has no wall.
+  // Without its frame, a check for bots can look like an empty page.
   if (!fromApi && page.blocked) throw new ReadError(["bot_check", "paywall", "cookie_wall"].find(has)!);
   if (page.warnings.some((w) => w.code === "too_complex")) throw new ReadError("too_complex");
   if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
@@ -127,8 +128,10 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     kind: "page",
     via,
     publishedAt: page.date,
+    ...(page.modified ? { modifiedAt: page.modified } : {}),
+    ...(page.outdated ? { outdated: page.outdated } : {}),
     fetchedAt,
-    partial: !!raw.partial || (!fromApi && has("paywall")),
+    partial: !!raw.partial || (!fromApi && (has("paywall") || (has("list_cut") && !page.next))),
     slices: page.slices,
     media: page.media,
     next: page.next,
