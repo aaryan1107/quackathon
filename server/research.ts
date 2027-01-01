@@ -11,7 +11,7 @@ import { isPublicHost } from "./direct.js";
 import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
-import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
 import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, reworded, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
@@ -21,6 +21,10 @@ import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
 import { fromSpecialist, fromUpload, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
 
+interface Question extends Plain {
+  /** The earlier question, in other words, whose saved finding answers this one. */
+  savedAs?: string;
+}
 export interface Budget {
   /** Outbound attempts for the whole task, across continuations. */
   maxCalls: number;
@@ -114,8 +118,7 @@ export interface Source {
 export interface EvidenceMap {
   status: Status;
   notice: string;
-  /** savedAs: the earlier question, in other words, whose saved finding answers this one. */
-  questions: Array<Question & { candidates: string[]; qualifiers?: string[]; near?: string[]; savedAs?: string }>;
+  questions: Array<Question & { candidates: string[]; qualifiers?: string[]; near?: string[] }>;
   evidence: Evidence[];
   sources: Source[];
   gaps: Gap[];
