@@ -22,7 +22,7 @@ Twelve realistic questions for all nine app kinds were asked live on 1 January 2
 - "What industry is TerraPower in?": the web answers it ("Nuclear power"), so no Produck app is called.
 - Places, podcasts and jobs: the web is read first, so they take about 10 seconds and up to seven calls.
 
-**Credits:** the balance went from 416 to 397 for about 48 questions and a few lookups, with 50 more held for pending runs. That is well under one credit a question on average, but Produck shows no price for each call.
+**Credits:** these 46 runs took the balance from 416 to 397. Produck shows no price for each call.
 
 **What the live questions found, now fixed**
 - Produck's catalogue offers nothing for "current weather for a city" and the right tools for "get current weather by city". The same words failed again on every retry. The words are changed, and a second lookup now uses other words.
@@ -32,6 +32,30 @@ Twelve realistic questions for all nine app kinds were asked live on 1 January 2
 - When an app fails, one other tool that fits is asked before the web.
 
 Run it again with `node --env-file=.env --import tsx bench/produck/rounds.mjs <new-name> 3 rank rate bitcoin`. Reports stay in the ignored folder `.cache/demo-runs/`.
+
+## The larger sample, on public data
+
+Three or four runs are too few, so on 1 January 2027 the same engine was asked questions built from public data. Each answer was scored against something QuackLens did not use. Optional local models were off.
+
+| Set | Asked | Right | Left open | Not right | How it was scored |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Exchange rates | 20 | 20 | 0 | 0 | Within 2% of the European Central Bank's latest rate |
+| GitHub's latest release | 40 | 39 | 1 | 0 | The tag GitHub names, on repositories never tried before |
+| Google positions | 15 | 13 | 0 | 2 | Positions 1, 2 and 3 in order with links. Search phrases from Natural Questions on Hugging Face |
+| Weather | 20 | 17 | 0 | 3 | Within 4 degrees of Open-Meteo at the same time |
+| **Live total** | **95** | **89** | **1** | **5** | |
+| Real SVG charts from GitHub and Hugging Face | 289 | 196 | 93 | 0 | The dataset's own table. Before the chart work: 76 right, 5 wrong |
+| Open questions from Natural Questions | 40 | 5 | 23 | 12 | An accepted answer in an offered quote. It was somewhere in the reply for 16 |
+
+- **Google positions** were 5 of 15 at first. The 13 is a rerun of the same questions after the fixes, so it is not blind. In the last two a Tavily list was called a Google one. That is fixed too, but was not run live again.
+- **GitHub** was 9 of 19 on a first list, before GitHub's own choice of latest release was used. The 40 are a new list.
+- **Charts:** 594 were split in two by a hash before anyone looked, and only the first half was used for tuning. By source: Our World in Data 69 of 75, a Hugging Face set drawn by a model 99 of 176, Vega-Lite examples 28 of 38. Grouped and stacked bars stay open unless the file describes each point.
+- **Natural Questions is the weak spot.** Finding a page and choosing one sentence from it, in other words than the question's, is what PR 47 works on. Some of its answers are also years old.
+- **Slack** was tested offline, on 20 excerpts of real public programming chats from `spencer/software_slacks` on Hugging Face, where user names are already replaced. Gemini wrote 40 questions with an answer and 20 without. The right message was in the reply for 36 of 40, and the reply held 11% of the text. Only 1 was offered as the answer, none of the offers was wrong, and 1 of the 20 questions without an answer got a suggestion. No private workspace was read.
+
+**Credits:** all of today's app calls together cost 87 credits for 239 calls. Produck also put 200 credits on hold for runs it calls pending, which leaves 129 to use until it releases them. No more live calls were made after that was seen.
+
+Run it again with `node --env-file=.env --import tsx bench/produck/sample.mjs <new-name> rates weather`. The GitHub set needs no key and no credits: `SAMPLE_REPOS=unseen node --import tsx bench/produck/sample.mjs <new-name> github`.
 
 ## Lead with Google positions
 
