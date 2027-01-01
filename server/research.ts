@@ -17,6 +17,7 @@ import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall
 import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
+import { isPoint } from "./charts.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
 import { fromSpecialist, fromUpload, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
@@ -886,11 +887,6 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
 
 /** Words about colour, looks or what is on a screen. Only looking answers these, whatever the text says. */
 const LOOKS = /\bcolou?r|\b(red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y)\b|\blook(s|ed|ing)?\b|\b(on[- ]?screen|screen|screenshot|slide|frame|image|picture|video|webinar|recording|demo|tour|clip|episode|talk|podcast|shape|arrow|icon|logo)s?\b|\b(dashed|dotted|shaded|highlighted)\b/i;
-/** A chart library's description of one point, such as "plan: Team; sales: 55". */
-const isPoint = (line: string) => {
-  const parts = line.split("; ");
-  return !/^(Image|Chart labels):/.test(line) && parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-};
 /** A value read from the chart itself: a matched row or a stated point. A table beside a chart may be about something else. */
 function statedValue({ slice, text, columns }: Unit): boolean {
   if (columns) return slice.kind === "figure" && text.startsWith("|");

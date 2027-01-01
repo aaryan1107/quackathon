@@ -13,6 +13,8 @@ export interface Label {
   /** Where the text starts and ends, when known. Names beside bars often line up at one end only. */
   left?: number;
   right?: number;
+  /** What the page prints, when text is only the number in it. */
+  printed?: string;
 }
 export interface Table {
   rows: string[][];
@@ -182,7 +184,20 @@ export function pairValues(labels: Label[], tolerance = 3): Array<[string, strin
   // Another row of names as long as this one could be the real one, with this one its legend.
   const chosen = best.names;
   const rival = (["x", "y"] as const).some((by) => lines(short.filter((l) => !chosen.includes(l)), by, tolerance).some((g) => g.length >= chosen.length));
-  return rival ? null : chosen.map((n, i) => [n.text.trim(), best!.values[i].text.trim()]);
+  return rival ? null : chosen.map((n, i) => [n.printed ?? n.text, best!.values[i].printed ?? best!.values[i].text].map((t) => t.trim()) as [string, string]);
+}
+
+/** "5 May" and "10 am" name a day and an hour. They measure nothing. */
+const MOMENT = /^([ap]\.?m\.?|(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*)$/i;
+/**
+ * The same labels with "1,200 orders" and "12 000" read as numbers, for when they are the values of a chart. The unit
+ * has to be the same on all of them: "5 apples" beside "7 pears" are two things.
+ */
+export function measures(labels: Label[]): Label[] {
+  const read = labels.map((l) => l.text.trim().match(/^([-+−]?[$€£¥₹]?(?:\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d[\d,]*(?:\.\d+)?))(?: ?(\p{L}[\p{L}²³/]{0,11}))?$/u));
+  const units = new Set(read.flatMap((m) => (m?.[2] && !isNumber(m[0]) ? [m[2].toLowerCase().replace(/s$/, "")] : [])));
+  if (units.size > 1 || [...units].some((u) => MOMENT.test(u))) return labels;
+  return labels.map((l, i) => (read[i] && !isNumber(l.text) ? { ...l, text: read[i][1].replace(/ /g, ""), printed: l.text } : l));
 }
 
 type Cell = { text: string; box: number[] };
