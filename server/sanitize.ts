@@ -16,7 +16,9 @@ export type HiddenTechnique =
   | "clipped"
   | "html-comment"
   | "invisible-unicode"
-  | "image-alt";
+  | "image-alt"
+  | "attribute"
+  | "metadata";
 
 export interface HiddenReport {
   /** Hidden elements that held text, by technique. */
@@ -177,6 +179,11 @@ const NOT_TEXT = new Set(["script", "style", "noscript", "template", "head"]);
 /** Element checks a style sheet may ask for, about two seconds of work. Nothing can interrupt it once it runs. */
 const MAX_STYLE_WORK = 25_000_000;
 
+/** Attributes that hold names, code or addresses. */
+const NOT_WORDS = /^(?:class|style|id|href|src|srcset|sizes|d|points|viewbox|transform|integrity|rel|on\w+|ping|allow|sandbox)$/i;
+const MAX_ATTRIBUTE = 2000;
+const MAX_ATTRIBUTE_CHARS = 400_000;
+
 /** Null when the page's own styles are too much work to resolve, so what they hide is unknown. */
 export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
   const report = emptyReport();
@@ -307,6 +314,20 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
       }
     }
   });
+
+  // Nothing below is ever quoted. An order put there is still a sign of what the page is up to.
+  let left = MAX_ATTRIBUTE_CHARS;
+  const ordering = (text: string) => (left -= Math.min(text.length, MAX_ATTRIBUTE)) > 0 && ordersIn(stripInvisible(text.slice(0, MAX_ATTRIBUTE))).length > 0;
+  $("*").each((_, node) => {
+    const el = node as Element;
+    for (const [name, value] of Object.entries(el.attribs ?? {}))
+      if (!NOT_WORDS.test(name) && /\S\s+\S+\s+\S/.test(value.slice(0, MAX_ATTRIBUTE)) && ordering(value)) {
+        note(el, el.name === "meta" ? "metadata" : "attribute", value);
+        $(el).removeAttr(name);
+      }
+  });
+  for (const el of $('script[type="application/ld+json"]').toArray())
+    for (const [, value] of $(el).text().slice(0, MAX_ATTRIBUTE_CHARS).matchAll(/"([^"\\]{20,4000})"/g)) if (ordering(value)) note(el, "metadata", value);
 
   for (const byTechnique of groups.values()) {
     for (const [technique, text] of byTechnique) {

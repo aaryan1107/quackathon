@@ -5,6 +5,7 @@ import path from "node:path";
 import { projectDir, redactUrl } from "./cache.js";
 import { isPublicHost } from "./direct.js";
 import { givesOrders } from "./evidence.js";
+import { readOrders } from "./orders.js";
 import { neo4j, neo4jEnabled } from "./neo4j.js";
 import { sameQuestion } from "./rewording.js";
 import { countTokens, hash, sliceId, type SliceKind } from "./slices.js";
@@ -124,6 +125,11 @@ export const publicUrl = (url: string) => {
 };
 const PASSAGE_CHARS = 20_000;
 
+const isMarked = (text: string, around: string[]) => {
+  const { orders, suspects } = readOrders(text, around.join("\n"));
+  return orders.length + suspects.length > 0;
+};
+
 /** The questions a finished task answered from complete public pages. */
 export function factsFrom(state: Finished, map: Shown): Fact[] {
   return map.questions.flatMap((q): Fact[] => {
@@ -140,6 +146,8 @@ export function factsFrom(state: Finished, map: Shown): Fact[] {
       const spoken = doc.kind === "timed_transcript" && !!slice.segments && entry.start !== undefined;
       if (!(spoken || (["page", "structured"].includes(doc.kind) && !slice.segments)) || slice.text.length > PASSAGE_CHARS || !publicUrl(doc.url)) return [];
       if ([entry.quote, doc.title, slice.title, ...slice.path, ...slice.text.split("\n")].some(givesOrders)) return [];
+      // Nor anything that only might be an order: a saved quote comes back without the page around it.
+      if (isMarked(slice.text, [doc.title, ...slice.path])) return [];
       // No search led to a page that was only recalled, so it must at least mention what the question names.
       // Without this, "when was the school formed?" kept a line from a saved page about geology.
       const about = [doc.title, ...slice.path, slice.text].join("\n").toLowerCase();
@@ -180,7 +188,7 @@ export function validFact(value: unknown): Fact | null {
       (q.publishedAt === null || isDate(q.publishedAt)) && (q.version === null || isText(q.version, 40)) &&
       !!p && ["section", "table", "figure"].includes(p.kind) && isText(p.title, 1000) && isText(p.text, PASSAGE_CHARS) && p.text.includes(q.text) &&
       Array.isArray(p.path) && p.path.every((s) => isText(s, 1000)) && soundTrack(q) &&
-      ![q.title, p.title, ...p.path, ...p.text.split("\n")].some(givesOrders)
+      ![q.title, p.title, ...p.path, ...p.text.split("\n")].some(givesOrders) && !isMarked(p.text, [q.title, ...p.path])
     );
   });
   return sound && (f.stability === "stable" || !f.quotes.some((q) => q.spoken)) ? f : null;

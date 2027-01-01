@@ -7,7 +7,7 @@ import { orderedLines, type Doc, type DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
 import { isPoint } from "./charts.js";
 import { MATCHED } from "./layout.js";
-import { givesOrders, LEFT_OUT, ordersIn, withoutOrders } from "./orders.js";
+import { givesOrders, LEFT_OUT, readOrders, withoutOrders } from "./orders.js";
 
 export { givesOrders };
 
@@ -42,6 +42,10 @@ export interface Unit {
   qualifier: boolean;
   /** It is, or is part of, an order to an agent. Never quoted. */
   order?: true;
+  /** It may be an order, or it repeats one. Quoted, with a mark. */
+  suspicious?: true;
+  /** The same of the sentence before or after it. */
+  besideSuspicious?: true;
   /** The line that introduces the list this item belongs to. */
   lead?: string;
   /** Which line of the slice it is on, when it is that whole line. */
@@ -367,6 +371,8 @@ function piecesOf(doc: Doc, slice: DocSlice) {
   pieces.set(slice, found);
   return found;
 }
+/** What a passage stands under: a page about attacks quotes orders without giving them. */
+export const aroundOf = (doc: Doc, slice: DocSlice) => [doc.title, ...slice.path].join("\n");
 /** The passage as an agent may see it: each order is replaced by a note that something stood there. */
 export function shownText(doc: Doc, slice: DocSlice): { content: string; segments?: DocSlice["segments"] } {
   const parts = piecesOf(doc, slice);
@@ -377,7 +383,9 @@ export function shownText(doc: Doc, slice: DocSlice): { content: string; segment
     if (order) content = content.slice(0, from) + LEFT_OUT + content.slice(from + text.length);
     at = from + (order ? LEFT_OUT : text).length;
   }
-  return { content: withoutOrders(content), segments: slice.segments?.map((s, i) => (parts[i].order ? { ...s, text: LEFT_OUT } : s)) };
+  const around = aroundOf(doc, slice);
+  const { orders } = readOrders(slice.text, around);
+  return { content: withoutOrders(content, around), segments: slice.segments?.map((s, i) => (parts[i].order || orders.some((o) => o.includes(s.text) || s.text.includes(o)) ? { ...s, text: LEFT_OUT } : s)) };
 }
 const MAX_QUOTE_TOKENS = 120;
 const MAX_BESIDE_TOKENS = 70;
@@ -407,13 +415,17 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         negated: isNegated(text),
         ...(quote === text ? {} : { truncated: true, full: text }),
         qualifier: QUALIFIER.test(text),
-        ...(ordered(text) ? { order: true } : {}),
+        ...(ordered(text) ? { order: true } : doubted(text) ? { suspicious: true } : {}),
+        ...([extra.before, extra.after].some((t) => t && doubted(t)) ? { besideSuspicious: true } : {}),
       });
     };
-    const orders = ordersIn(slice.text);
-    const broken = piecesOf(doc, slice).filter((p) => p.order);
+    const { orders, suspects } = readOrders(slice.text, aroundOf(doc, slice));
     /** Also the harmless-looking sentence in the middle of an order. */
-    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o)) || broken.some((p) => p.text.includes(text));
+    const within = (spans: string[]) => (text: string) => spans.some((s) => s.includes(text.replace(/[\s|]+$/, "")) || text.includes(s));
+    const broken = piecesOf(doc, slice).filter((p) => p.order);
+    const inOrders = within(orders);
+    const ordered = (text: string) => inOrders(text) || broken.some((p) => p.text.includes(text));
+    const doubted = within(suspects);
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;

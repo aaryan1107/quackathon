@@ -140,7 +140,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     ...(page.modified ? { modifiedAt: page.modified } : {}),
     ...(page.outdated ? { outdated: page.outdated } : {}),
     fetchedAt,
-    partial: !!raw.partial || (!fromApi && (has("paywall") || (has("list_cut") && !page.next))),
+    partial: !!raw.partial || (!fromApi && (has("paywall") || has("needs_script") || (has("list_cut") && !page.next))),
     slices: page.slices,
     media: page.media,
     ...(page.pictures.length ? { pictures: page.pictures } : {}),
