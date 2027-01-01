@@ -100,7 +100,7 @@ One session on 1 January 2027, 11:54 to 12:24 IST, quiet GPU, no failed request.
 | Papers only, right candidate | 12/120 | 16/120 | 18/120 | 34/120 |
 | Papers only, right evidence | 45/120 | 47/120 | 54/120 | 73/120 |
 | Support pages only, right evidence | 13/40 | 12/40 | 15/40 | 17/40 |
-| Wrong claims passed as supported, of 100 | 2 | 2 | 2 | 2 |
+| Wrong claims passed as supported, of 100 | 0 | 0 | 0 | 0 |
 | Tokens per reply | 378 | 369 | 364 | 471 |
 | Median time | 0.04 s | 0.5 s | 1.9 s | 3.9 s |
 
@@ -112,6 +112,8 @@ One session on 1 January 2027, 11:54 to 12:24 IST, quiet GPU, no failed request.
 | `fresh5`, 300 true and 600 wrong claim pairs | `35f4eaa` | `7c62370` | `7c62370`, new rule off |
 | --- | ---: | ---: | ---: |
 | True pairs recognised | 7/300 | 12/300 | 7/300 |
-| Wrong pairs passed as supported | 1/600 | 1/600 | 1/600 |
+| Wrong pairs passed as supported | 0/600 | 0/600 | 0/600 |
 
-The new rule adds 5 true pairs and no wrong one. The wrong pair passes in every version, so an older rule lets it through. The plan said that no wrong pair may pass, so by that rule the new check stays out of the verdict. Together with the 2 pairs in `fresh4`, main passes 3 of 700 wrong pairs here, all from PAWS. On reading, all three are real errors: two swap the names of two people, one mixes up a road description.
+The new rule adds 5 true pairs and no wrong one, so it meets the condition in the plan and may change a verdict.
+
+**Correction.** This section first said that every version passes 1 of 600 wrong pairs here and 2 of 100 in `fresh4`. That was an error in `score.mjs`, not in Verify. Verify splits a claim of several sentences and judges each part, and the scorer read only the first verdict. In all three pairs Verify had refused the changed part. Now a claim counts as supported only when every part is. All runs on all sets were counted again: no number of recognised true pairs changes, and no version passes a wrong pair.

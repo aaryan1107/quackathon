@@ -54,7 +54,9 @@ function claims(source) {
     if (source && p.source !== source) continue;
     const r = run.pairs[p.id];
     if (!r || r.failed) { n.failed++; continue; }
-    const first = JSON.parse(r.text).verdicts[0], v = first.verdict;
+    // Verify splits a claim of several sentences and judges each part. A claim passes only when every part does.
+    const parts = JSON.parse(r.text).verdicts, first = parts[0], every = parts.every((x) => x.verdict === first.verdict);
+    const v = every ? first.verdict : parts.some((x) => x.verdict === "CONTRADICTED") ? "CONTRADICTED" : parts.some((x) => /SUPPORTED/.test(x.verdict)) ? "PARTIALLY_SUPPORTED" : "INSUFFICIENT_EVIDENCE";
     // An experimental second opinion that some versions add. It never changes the verdict, so it is counted on its own.
     const says = first.reading?.relation ?? "none", seen = (n.reading[p.label] ??= {});
     seen[says] = (seen[says] ?? 0) + 1;
