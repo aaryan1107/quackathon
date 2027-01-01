@@ -176,6 +176,7 @@ const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
 const measure = (units: string) => has(String.raw`(\d|${NUMBER})[\s-]*(\p{L}+[\s-])?(${units})\b`);
 const DISTANCE = has(measure("m|km|cm|mm|ft|mi|met(re|er)s?|(kilo|centi|milli)met(re|er)s?|feet|foot|inch(es)?|yards?|miles?|stor(ey|y|eys|ies)|floors?|blocks?|(minute|hour)s?").source, String.raw`\d\s?['"′″]`);
+const LENGTH = has(measure("m|km|cm|mm|ft|mi|px|em|rem|pixels?|met(re|er)s?|(kilo|centi|milli)met(re|er)s?|feet|foot|inch(es)?|yards?|miles?|nautical miles?").source, String.raw`\d\s?(['"′″]|%)`);
 const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?|pounds?|ounces?|stone");
 /** A question about a value is only answered by a passage that states one. */
 const ASKS: Asks[] = [
@@ -223,11 +224,32 @@ const ASKS: Asks[] = [
     stated: (t, q) => (/\bheavy\b/i.test(q) ? WEIGHT : DISTANCE).test(t),
     column: /\b(size|dimensions?|weight|distance|height|depth|width)\b/i, words: new Set(),
   },
+  {
+    asked: /\b(what|which)('s| is| are| was| were)?( the)?( \p{L}+)? (altitude|elevation|height|width|diameter|distance)\b/iu,
+    stated: (t) => LENGTH.test(t) || /\b(altitude|elevation|height|width|diameter|distance)\b\W{0,3}(\b(is|of|to|at)\b\W+)?\d/i.test(t),
+    column: /\b(altitude|elevation|height|width|diameter|distance|size|dimensions?)\b/i, words: new Set(),
+  },
+  {
+    asked: /\b(what|which)('s| is| are| was| were)?( the)?( \p{L}+)? (depth|weight|speed|temperature|percentage|percent|proportion)\b/iu,
+    stated: (t) => number.test(without(t, DATE, REFERENCE, PRONOUN, YEAR)) || /\b(half|quarter|third|all|none|freezing|boiling|room temperature)\b/i.test(t),
+    column: /\b(depth|weight|speed|temperature|percent(age)?|proportion|share|size)\b|%/i, words: new Set(),
+  },
+  {
+    asked: /\b(phone|telephone|fax|helpline|hotline|contact) number\b|\b(what|which) number\b.*\b(call|dial|ring|phone|text)\b/i,
+    stated: (t) => /\d(?:[\s().–-]{0,2}\d){6,}|\b(call|dial|ring|phone|text|on|is|at|:)\s*\d{3,6}\b|\b\d{3}-[A-Z]{3,}/i.test(without(t, DATE)),
+    column: /\b(phone|telephone|tel|fax|contact|number)\b/i, words: new Set(),
+  },
+  { asked: /\b(what|which)\b.*\be-?mail address\b/i, stated: (t) => /\S@\S+\.\p{L}/u.test(t), column: /\b(e-?mail|contact|address)\b/i, words: new Set() },
+  {
+    asked: /\b(what|which)('s| is| was)?( the)?( \p{L}+)? versions?\b/iu,
+    stated: (t) => /\d/.test(without(t, DATE)),
+    column: /\b(version|release|since|from)\b/i, words: new Set(),
+  },
 ];
-for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far"].entries())
+for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far", "", "", "phone telephone number", "email address", ""].entries())
   ASKS[i].words = new Set(words(list));
 
-const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement", "a measurement", "a measured value", "a phone number", "an email address", "a version number"];
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
   ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
