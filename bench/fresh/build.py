@@ -13,16 +13,19 @@ Needs pyarrow and the raw files in .cache/fresh1/raw.
                                                  # (TechQA, Apache 2.0) and new pairs, nothing from an earlier set
   python3 bench/fresh/build.py fresh4 final short # the same again, without questions over 300 characters, which the product refuses
   python3 bench/fresh/build.py fresh5 claims      # claim pairs only, 300 true and 600 wrong, for a check that may change a verdict
+  python3 bench/fresh/build.py fresh6 last        # QASPER test and dev papers nobody has used, with a second group of
+                                                 # unanswerable questions borrowed from a similar paper ("borrowed")
   python3 bench/fresh/build.py practice-claims claims rest  # not a test: other claim pairs, for work on the engine
   python3 bench/fresh/build.py practice rest      # not a test: the training papers that no locked set uses, for work on the engine
 """
-import hashlib, json, pathlib, re, secrets, sys
+import collections, hashlib, json, math, pathlib, re, secrets, sys
 
 import pyarrow.parquet as pq
 
 CACHE = pathlib.Path(__file__).resolve().parents[2] / ".cache"
 RAW, FIRST = CACHE / "fresh1" / "raw", CACHE / "fresh1" / "set.json"
-NAME, PAPERS, FINAL, SHORT, REST, CLAIMS = sys.argv[1], *(x in sys.argv for x in ("papers", "final", "short", "rest", "claims"))
+NAME, PAPERS, FINAL, SHORT, REST, CLAIMS, LAST = sys.argv[1], *(x in sys.argv for x in ("papers", "final", "short", "rest", "claims", "last"))
+SHORT = SHORT or LAST
 DIR = CACHE / NAME
 DIR.mkdir(exist_ok=True)
 OUT = DIR / "set.json"
@@ -97,6 +100,29 @@ def papers(most=(40, 40), files=("test",), skip=(), annotators=2, longest=10**9)
     return list(picked.values())
 
 
+def borrow(docs, want=60):
+    """Questions from a similar paper that name something this paper never mentions. Nobody has checked that the paper does not answer them."""
+    words = lambda s: {w for w in norm(s).split() if len(w) > 3}
+    pool = [p for f in ("test", "dev") for p in json.loads((RAW / f"qasper-{f}-v0.3.json").read_text()).values()]
+    seen = collections.Counter(w for p in pool for w in words(p["abstract"] + " ".join(x for s in p["full_text"] for x in s["paragraphs"])))
+    rare = lambda w: math.log(len(pool) / (1 + seen[w]))
+    subject, given, taken = {p["title"]: words(p["title"] + " " + p["abstract"]) for p in pool}, 0, set()
+    for d in sorted(docs, key=lambda d: rank(d["title"])):
+        have = words(d["content"])
+        for p in sorted((p for p in pool if p["title"] != d["title"]), key=lambda p: -sum(rare(w) for w in subject[d["title"]] & subject[p["title"]]))[:15]:
+            found = [qa for qa in sorted(p["qas"], key=lambda qa: rank(qa["question_id"])) if qa["question_id"] not in taken and len(qa["question"]) <= 300
+                     and not any(a["answer"]["unanswerable"] for a in qa["answers"]) and words(qa["question"]) & have
+                     and any(w not in have and rare(w) > 2 for w in words(qa["question"]))]
+            if found:
+                taken.add(found[0]["question_id"])
+                d["qs"].append({"id": f"{found[0]['question_id']}-borrowed", "q": found[0]["question"].strip(), "gold": [], "answers": [], "borrowed": True})
+                given += 1
+                break
+        if given == want:
+            return docs
+    return docs
+
+
 def support(want=40, skip=()):
     """Support pages with a short answer copied from the page. TechQA names no page for its unanswerable questions, so none are used."""
     docs = {}
@@ -136,10 +162,15 @@ def pairs(old=(), most=(25, 25, 50, 25, 25)):
 
 
 # Every set locked before this one. Nothing from them is used again.
-earlier = [json.loads(f.read_text()) for f in sorted(CACHE.glob("fresh*/set.json"))] if PAPERS or FINAL or REST or CLAIMS else []
+earlier = [json.loads(f.read_text()) for f in sorted(CACHE.glob("fresh*/set.json"))] if PAPERS or FINAL or REST or CLAIMS or LAST else []
 titles = {d["title"] for s in earlier for d in s["docs"]}
 if CLAIMS:
     docs = []
+elif LAST:
+    # Also leaves out every paper that work on the engine has read, by title, whichever dataset it came from.
+    avoid = {norm(t) for t in titles} | {norm(t) for t in json.loads((CACHE / "practice" / "engine-titles.json").read_text())}
+    skip = {p["title"] for f in ("test", "dev") for p in json.loads((RAW / f"qasper-{f}-v0.3.json").read_text()).values() if norm(p["title"]) in avoid}
+    docs = borrow(papers((120, 40), ("test", "dev"), skip, 1, 64000))
 elif REST:
     docs = papers((10**9, 10**9), ("train",), titles, 1, 64000)
 elif FINAL:
@@ -148,7 +179,7 @@ elif PAPERS:
     docs = papers((60, 60), ("test", "dev"), titles)
 else:
     docs = wiki() + papers()
-out = {"docs": docs, "pairs": pairs([p for s in earlier for p in s["pairs"]], (150, 150, 300, 150, 150)) if CLAIMS else [] if PAPERS or REST else pairs([p for s in earlier for p in s["pairs"]])}
+out = {"docs": docs, "pairs": pairs([p for s in earlier for p in s["pairs"]], (150, 150, 300, 150, 150)) if CLAIMS else [] if PAPERS or REST or LAST else pairs([p for s in earlier for p in s["pairs"]])}
 data = json.dumps(out, ensure_ascii=False, sort_keys=True)
 OUT.write_text(data)
 (DIR / "SALT").write_text(SALT)

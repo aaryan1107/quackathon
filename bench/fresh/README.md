@@ -9,6 +9,7 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
 | `fresh4` | **scored once, now used:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
 | `fresh5` | **scored once, now used:** 300 true and 600 wrong claim pairs (450 PAWS, 450 VitaminC) | `afab4144aa7b5e6da92a2a7c6d1beb9ce8d5db70edede33b713ef20b1a7a2800` |
+| `fresh6` | **locked, not scored:** 123 papers from the QASPER test and dev parts, 120 answerable and 91 unanswerable questions: 31 marked by annotators, 60 borrowed | `92569327ca81dc8f8c9a36530912c2b01dbce5456349a1e825521d93ba27155c` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
@@ -117,3 +118,12 @@ One session on 1 January 2027, 11:54 to 12:24 IST, quiet GPU, no failed request.
 The new rule adds 5 true pairs and no wrong one, so it meets the condition in the plan and may change a verdict.
 
 **Correction.** This section first said that every version passes 1 of 600 wrong pairs here and 2 of 100 in `fresh4`. That was an error in `score.mjs`, not in Verify. Verify splits a claim of several sentences and judges each part, and the scorer read only the first verdict. In all three pairs Verify had refused the changed part. Now a claim counts as supported only when every part is. All runs on all sets were counted again: no number of recognised true pairs changes, and no version passes a wrong pair.
+
+### Plan for `fresh6`, written before the score
+
+Locked on 1 January 2027 at about 14:25 IST, for one score of the last version of the day, next to `7c62370` and `35f4eaa` with its readers.
+
+- It has papers only, 123 from the QASPER test and dev parts. By title, none is in an earlier set or in the list of every paper that engine work has read (697 titles, with QASA, PeerQA and COVID-QA).
+- The 91 unanswerable questions are two groups, and they are reported apart. For 31 every annotator said that the paper has no answer. The other 60 are borrowed from a similar paper and name something this paper never mentions. Nobody has checked those 60, so the 31 count for more, but they are too few to prove a small gain.
+- The last version is expected to offer fewer false candidates. It counts as better only if false candidates fall against `7c62370` with a paired sign test below 0.05 on all 91, and right candidates and evidence do not fall by more than 5 of 120 each. Any other result is reported as not proven.
+- Whatever the result is, no version is changed after it and scored on this set again.

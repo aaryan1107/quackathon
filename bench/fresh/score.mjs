@@ -11,7 +11,7 @@ const share = (a, b) => `${a}/${b}`;
 const at = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(p * list.length))] ?? 0;
 
 function score(kinds) {
-  const n = { answerable: 0, recall: 0, reach: 0, unanswerable: 0, falseCandidate: 0, candidates: 0, supported: 0, loose: 0, quotes: 0, verbatim: 0, opened: 0, failed: [], read: 0, searched: 0, says: {}, tokens: [], ms: [] };
+  const n = { answerable: 0, recall: 0, reach: 0, unanswerable: 0, falseCandidate: 0, borrowed: 0, borrowedFalse: 0, candidates: 0, supported: 0, loose: 0, quotes: 0, verbatim: 0, opened: 0, failed: [], read: 0, searched: 0, says: {}, tokens: [], ms: [] };
   for (const d of docs) {
     if (!kinds.includes(d.kind)) continue;
     const page = plain(d.content);
@@ -43,7 +43,11 @@ function score(kinds) {
       if (q.answers.length) {
         n.recall += +picked.some((e) => states(e.quote));
         n.reach += +evidence.some((e) => [e.quote, e.before, e.after].some(states));
-      } else n.falseCandidate += +(picked.length > 0);
+      } else {
+        n.falseCandidate += +(picked.length > 0);
+        // Borrowed from another paper, and not checked by an annotator. Counted in the total and also on their own.
+        if (q.borrowed) n.borrowed++, (n.borrowedFalse += +(picked.length > 0));
+      }
     }
   }
   return n;
@@ -72,7 +76,7 @@ console.log(`${run.label}: ${run.commit}${run.dirty ? " with uncommitted changes
 const kinds = !Object.keys(run.questions).length ? [] : [...new Set(docs.map((d) => d.kind))];
 for (const k of kinds.length > 1 ? [kinds, ...kinds.map((x) => [x])] : kinds.map((x) => [x])) {
   const n = score(k);
-  console.log(`[${k.join(" + ")}] candidate recall ${share(n.recall, n.answerable)} · reach ${share(n.reach, n.answerable)} · false candidates ${share(n.falseCandidate, n.unanswerable)} · precision ${share(n.supported, n.candidates)} (answer text anywhere ${n.loose}) · verbatim ${share(n.verbatim, n.quotes)} · reopened ${share(n.opened, n.quotes)} · failed ${n.failed.length}${run.neural ? ` · readers ran ${share(n.read, n.answerable + n.unanswerable)} · search ran ${share(n.searched, n.answerable + n.unanswerable)}` : ""} · tokens ${mean(n.tokens)} · ms p50 ${at(n.ms, 0.5).toFixed(0)} p95 ${at(n.ms, 0.95).toFixed(0)}`);
+  console.log(`[${k.join(" + ")}] candidate recall ${share(n.recall, n.answerable)} · reach ${share(n.reach, n.answerable)} · false candidates ${share(n.falseCandidate, n.unanswerable)}${n.borrowed ? ` (annotated ${share(n.falseCandidate - n.borrowedFalse, n.unanswerable - n.borrowed)}, borrowed ${share(n.borrowedFalse, n.borrowed)})` : ""} · precision ${share(n.supported, n.candidates)} (answer text anywhere ${n.loose}) · verbatim ${share(n.verbatim, n.quotes)} · reopened ${share(n.opened, n.quotes)} · failed ${n.failed.length}${run.neural ? ` · readers ran ${share(n.read, n.answerable + n.unanswerable)} · search ran ${share(n.searched, n.answerable + n.unanswerable)}` : ""} · tokens ${mean(n.tokens)} · ms p50 ${at(n.ms, 0.5).toFixed(0)} p95 ${at(n.ms, 0.95).toFixed(0)}`);
   if (Object.keys(n.says).length) console.log(`    labels: ${Object.entries(n.says).map(([k, v]) => `${k} ${Object.entries(v).map(([a, b]) => `${a} ${b}`).join(", ")}`).join(" · ")}`);
 }
 if (Object.keys(run.pairs).length) for (const s of ["", ...new Set(pairs.map((p) => p.source))]) {
