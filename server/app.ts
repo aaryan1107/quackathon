@@ -4,8 +4,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { liveCallCount, liveCallLimit } from "./cache.js";
-import { researchJoined } from "./connections.js";
-import { checkDraft, deleteTask, openEvidence, readGraph, readTrace, saveFindings } from "./research.js";
+import { deleteJoined, researchJoined } from "./connections.js";
+import { checkDraft, openEvidence, readGraph, readTrace, saveFindings } from "./research.js";
 import { receive, received } from "./receive.js";
 import { refuseQuestion } from "./guard.js";
 import { watch } from "./watch.js";
@@ -47,7 +47,7 @@ export function createApp() {
     ["/api/research/save", saveFindings],
     ["/api/research/trace", readTrace],
     ["/api/research/graph", readGraph],
-    ["/api/research/delete", deleteTask],
+    ["/api/research/delete", deleteJoined],
   ] as const)
     app.post(path, async (req, res) => {
       try {

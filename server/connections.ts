@@ -3,16 +3,24 @@
  * steps, and graphrag/graph.ts reads ten relations in up to three. Both need every step stated outright on a page.
  * If either finds a disagreement, the question stays open. When a step is missing, that step is looked up once.
  */
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import { planQuestion, resolveGraph, type Need } from "../graphrag/graph.js";
+import { projectDir } from "./cache.js";
 import { connect, plainSentences, type Connection, type Step } from "./chains.js";
-import { research, type EvidenceMap } from "./research.js";
-import { countTokens } from "./slices.js";
+import { reword } from "./planning.js";
+import { deleteTask, namespaceOf, research, type EvidenceMap } from "./research.js";
+import { countTokens, hash } from "./slices.js";
+import { readJson, writeJson } from "./snapshots.js";
 import { admissible, type Passage } from "./verdict.js";
 
 export interface Joined extends Connection {
   /** The last value on the path, when the graph read it. Otherwise the last quote holds the answer. */
   answer?: string;
+  /** How a local model put the question, when the rules could not read the caller's words. */
+  readAs?: string;
 }
+type Reword = (question: string) => Promise<string | null | undefined>;
 
 const ASK: Record<Need["relation"], (name: string) => string> = {
   founded: (n) => `Which company did ${n} found?`,
@@ -65,6 +73,15 @@ export async function joinPages(question: string, rows: Passage[]): Promise<Join
   return graph.steps.length > plain.steps.length ? graph : plain;
 }
 
+/** The same, but a question that the rules cannot read may be reworded once. The pages still have to state every step. */
+export async function joinAsked(question: string, rows: Passage[], reword: Reword): Promise<Joined | null> {
+  const plain = await joinPages(question, rows);
+  if (plain || !rows.length) return plain;
+  const readAs = await reword(question);
+  const link = readAs ? await joinPages(readAs, rows) : null;
+  return link && { ...link, question, readAs: readAs! };
+}
+
 /** What keeps the question open, in plain words. */
 export function whyOpen({ status, via, steps, next, outdated }: Connection): string | null {
   const only = outdated ? " Only an expired passage does." : "";
@@ -90,6 +107,7 @@ export interface ResearchConnection extends Omit<Joined, "steps" | "question"> {
 }
 type Body = Record<string, any>;
 const MAX_JOINED = 2;
+const limitOf = (body: Body) => ({ maxCalls: 8, deadlineMs: 30_000, ...body.budget });
 
 /** The quotes of a result as passages. A page known to be out of date, or a value that changes, is no basis for a step. */
 function passagesOf(map: EvidenceMap): (Passage & { cited: Cited })[] {
@@ -99,6 +117,19 @@ function passagesOf(map: EvidenceMap): (Passage & { cited: Cited })[] {
     if (!source || source.stale || source.live || e.truncated || e.columns) return [];
     return [{ text: e.quote.slice(0, 4096), source: source.url.slice(0, 512), cited: { trace: map.trace, evidence: e.id, url: source.url } }];
   });
+}
+
+const PUBLIC = new Set(["url", "snapshot", "search_results"]);
+const looksFile = (project: unknown, task: string) => path.join(projectDir(namespaceOf(project)), "looks", `${hash(task)}.json`);
+
+/** Deletes a task and the further looks that were made for it. */
+export async function deleteJoined(request: unknown) {
+  const done = await deleteTask(request);
+  const { project } = request as Body;
+  const file = looksFile(project, done.deleted);
+  for (const task of (await readJson<string[]>(file)) ?? []) await deleteTask({ task, project }).catch(() => {}); // it may be gone already
+  await rm(file, { force: true });
+  return done;
 }
 
 /**
@@ -113,37 +144,44 @@ export async function researchJoined(request: unknown, look: (body: unknown) => 
   const asked: string[] = body.questions?.length ? body.questions : [body.query];
   const connections: ResearchConnection[] = [];
   const started = Date.now();
+  // The name that links two pages may come from a private upload, so it is never searched for on the web then.
+  const uploaded = (body.inputs ?? []).some((i: Body) => !PUBLIC.has(i?.kind ?? (i?.url && !i.content ? "url" : "")));
+  const looks: string[] = [];
   let { outboundAttempts } = map.usage;
   for (const [i, question] of asked.entries()) {
     if (connections.length === MAX_JOINED) break;
     const rows = passagesOf(map);
-    let link = await joinPages(question, rows);
+    const words: Reword = (q) => (body.budget?.localModel === false || (limitOf(body).maxCalls === 0 && !body.budget?.localModel) ? Promise.resolve(null) : reword(q, AbortSignal.timeout(8000), () => void (map.usage.modelCalls = (map.usage.modelCalls ?? 0) + 1)).catch(() => null));
+    let link = await joinAsked(question, rows, words);
     if (!link) continue;
+    const { readAs } = link;
     // Each round must name a new step, so three steps take two looks at most.
     const tried = new Set<string>();
     while (link && link.next && !tried.has(link.next) && tried.size < 2) {
       const next: string = link.next;
       tried.add(next);
-      const limit = body.budget ?? {};
+      const limit = limitOf(body);
       const second = await look({
         ...body,
         query: next.slice(0, 300),
         questions: [next.slice(0, 300)],
         budget: {
           ...limit,
-          maxCalls: Math.max(0, (limit.maxCalls ?? 8) - outboundAttempts),
-          deadlineMs: Math.max(100, (limit.deadlineMs ?? 30_000) - (Date.now() - started) - (map.usage.elapsedMs ?? 0)),
+          maxCalls: uploaded ? 0 : Math.max(0, limit.maxCalls - outboundAttempts),
+          deadlineMs: Math.max(100, limit.deadlineMs - (Date.now() - started) - (map.usage.elapsedMs ?? 0)),
           ...(map.usage.read && limit.localModel === undefined ? { localModel: true } : {}),
         },
       }).catch(() => null); // the first result stands without it
       if (!second) break;
+      looks.push(second.trace);
       outboundAttempts += second.usage.outboundAttempts;
       for (const key of ["modelCalls", "sourceTokens", "elapsedMs"] as const) if (second.usage[key]) map.usage[key] = (map.usage[key] ?? 0) + second.usage[key];
       const more = passagesOf(second).filter((m) => !rows.some((r) => r.source === m.source && r.text === m.text));
       const nearest = second.questions[0];
       const likely = new Set([...nearest.candidates, ...(nearest.near ?? [])]);
       rows.push(...more);
-      link = await joinPages(question, rows);
+      link = await joinPages(readAs ?? question, rows);
+      if (link && readAs) link = { ...link, question, readAs };
       if (link?.next === next) {
         const about = passagesOf(second).filter((m) => likely.has(m.cited.evidence) && !link!.steps.some((s) => s.quote && m.text.includes(s.quote)) && mentions(m.text, link!.via!));
         if (about.length) (link as Joined & { near?: unknown }).near = about.slice(0, 3).map((m) => ({ ...m.cited, quote: m.text }));
@@ -152,10 +190,15 @@ export async function researchJoined(request: unknown, look: (body: unknown) => 
     if (!link) continue;
     connections.push({ ...link, steps: link.steps.map(({ index, ...s }) => ({ ...s, ...(index === undefined ? {} : rows[index].cited) })) } as ResearchConnection);
     if (link.status === "connected") continue;
-    map.gaps.push({ reason: "step_missing", question: map.questions[i]?.id ?? `q${i + 1}`, missing: link.next ?? link.steps[0].ask });
+    // A candidate that is more than the first step may answer the whole question by itself. Then nothing is missing.
+    const chosen = (map.questions[i]?.candidates ?? []).flatMap((id) => map.evidence.find((e) => e.id === id)?.quote ?? []);
+    const half = chosen.every((quote) => link!.steps.some((s) => s.quote && quote.includes(s.quote)));
+    if (link.status === "missing" && !half) continue;
+    map.gaps.push({ reason: link.status === "missing" ? "step_missing" : "step_disputed", question: map.questions[i]?.id ?? `q${i + 1}`, missing: link.next ?? link.steps.at(-1)!.ask });
     if (map.status === "found") map.status = "partial";
   }
   map.usage.outboundAttempts = outboundAttempts;
+  if (looks.length) await writeJson(looksFile(body.project, map.trace), looks).catch(() => {});
   if (!connections.length) return map;
   const result = { ...map, connections };
   result.usage.mapTokens = countTokens(JSON.stringify(result));

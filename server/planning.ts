@@ -93,6 +93,42 @@ export async function propose(query: string, context: string[], signal: AbortSig
   meter(registry.planner, r.prompt_eval_count + r.eval_count);
   return planSchema.parse(JSON.parse(r.message.content));
 }
+const stepsSchema = z.strictObject({ thing: z.string().trim().max(300), then: z.string().trim().max(300) });
+const LINKS = /\s(?:of|by|that|this|who|whose|whom|which|where|her|his|its|their)\b|['’]s\b/;
+const OPENERS = new Set("what which who whose whom where when why how is are was were do does did in on at by for from to of the a an and or if name tell".split(" "));
+/** The names and numbers in a question. Another set of them is another question. */
+const marks = (s: string) => [...new Set((s.match(/\p{Lu}[\p{L}\p{N}]*|\d+/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => !OPENERS.has(w)))].sort().join(" ");
+/**
+ * Asks the local model to put a question with more than one step in the form the rules can read: "What does the company
+ * founded by X make?" It sees the question only, so it cannot pass on an answer. Off unless QUACK_STEP_PLANNER=1.
+ */
+export async function reword(question: string, signal: AbortSignal, meter: Meter): Promise<string | null> {
+  if (process.env.QUACK_STEP_PLANNER !== "1" || question.length > 300 || question.split(/\s+/).length < 7 || !marks(question) || !LINKS.test(question)) return null;
+  const r = await local("chat", signal, {
+    model: registry.planner,
+    stream: false,
+    think: false,
+    keep_alive: "2m",
+    format: z.toJSONSchema(stepsSchema),
+    options: { temperature: 0, num_ctx: 2048, num_predict: 120 },
+    messages: [
+      {
+        role: "system",
+        content:
+          'Split a question that needs two facts. "thing" describes the unnamed person, place, work or organisation by its link to the name in the question, as "the <kind> <linked by> <name>". "then" is what is asked about it, as a short question with [it] in its place. Keep every name and number exactly. Add none. Never answer. If one fact is enough, leave both empty.\n' +
+          'Q: The novel Dune was written by someone. In which city was that person born?\n{"thing":"the author of Dune","then":"Where was [it] born?"}\n' +
+          'Q: Which firm owns the studio that made Halo?\n{"thing":"the studio that made Halo","then":"Which firm owns [it]?"}\n' +
+          'Q: When did Rome fall?\n{"thing":"","then":""}',
+      },
+      { role: "user", content: "Q: " + question },
+    ],
+  });
+  meter(registry.planner, r.prompt_eval_count + r.eval_count);
+  const { thing, then } = stepsSchema.parse(JSON.parse(r.message.content));
+  if (!thing || then.split("[it]").length !== 2) return null;
+  const made = then.replace("[it]", () => thing);
+  return marks(made) === marks(question) && made.toLowerCase() !== question.toLowerCase() ? made : null;
+}
 export function order(scores: number[]) {
   return scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
 }

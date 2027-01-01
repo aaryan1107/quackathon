@@ -10,7 +10,7 @@ process.env.QUACK_SEMANTIC = process.env.QUACK_READER = process.env.QUACK_SEARCH
 delete process.env.QUACK_NEO4J_PASSWORD;
 after(() => rmSync(dir, { recursive: true, force: true }));
 const { adaptive } = await import("../server/adaptive.js");
-const { joinPages, researchJoined } = await import("../server/connections.js");
+const { deleteJoined, joinPages, researchJoined } = await import("../server/connections.js");
 const { knowledge } = await import("../server/knowledge.js");
 const { setReader } = await import("../server/neural.js");
 
@@ -134,6 +134,17 @@ test("Research points out a passage that may answer in other words", async () =>
   assert.equal(map.connections[0].status, "missing");
   assert.deepEqual(map.connections[0].near?.map((n: any) => n.quote), [other.text]);
 });
+test("a page that answers the whole question by itself is not called half an answer", async () => {
+  const whole = row("d", "The company founded by Mira Chen manufactures solar panels in two plants.");
+  const map: any = await researchJoined({ query, inputs: [md(A), md(whole)], budget: offline });
+  assert.equal(map.status, "found", JSON.stringify(map));
+  assert.ok(!map.gaps.some((g: any) => g.reason === "step_missing"));
+});
+test("pages that disagree on a step leave the question open", async () => {
+  const map: any = await researchJoined({ query, inputs: [md(A), md(B), md(row("d", "Lumen Works does not manufacture solar panels."))], budget: offline });
+  assert.equal(map.connections[0].status, "conflicting");
+  assert.ok(map.gaps.some((g: any) => g.reason === "step_disputed"));
+});
 test("a one-step question is passed through untouched", async () => {
   const map: any = await researchJoined({ query: "Who founded Lumen Works?", inputs: [md(A), md(B)], budget: offline });
   assert.equal("connections" in map, false);
@@ -155,6 +166,22 @@ test("the second look spends only what the first left", async () => {
   assert.ok(seen[1].budget.deadlineMs <= 1000);
   assert.equal(map.usage.outboundAttempts, 6);
   assert.equal(map.connections[0].status, "connected");
+});
+test("a name found in an upload is not searched for on the web", async () => {
+  const seen: any[] = [];
+  const fake = async (body: any) => (seen.push(body), { status: "found", trace: "run_u" + seen.length, questions: [{ id: "q1", text: query, candidates: ["e1"] }], gaps: [], omitted: {},
+    evidence: [{ id: "e1", snapshot: "s1", quote: A.text }], sources: [{ id: "s1", url: "https://x.example/" }], usage: { outboundAttempts: 1, mapTokens: 1 } }) as never;
+  await researchJoined({ query, scope: "web", inputs: [md(A)] }, fake);
+  assert.equal(seen[1].budget.maxCalls, 0);
+});
+test("deleting a task deletes the further looks made for it", async () => {
+  const { openEvidence } = await import("../server/research.js");
+  const map: any = await researchJoined({ query, inputs: [md(A), md(B)], project: "gone", budget: offline });
+  const second = map.connections[0].steps[1];
+  const open = () => openEvidence({ task: second.trace, id: second.evidence, project: "gone" });
+  await open();
+  await deleteJoined({ task: map.trace, project: "gone" });
+  await assert.rejects(open);
 });
 test("a page read for one project is not used in another", async () => {
   await researchJoined({ query: next, inputs: [md(B)], project: "one", budget: offline });

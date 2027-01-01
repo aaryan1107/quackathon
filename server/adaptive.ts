@@ -2,11 +2,11 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { z } from "zod";
 import { cacheMode } from "./cache.js";
 import { connectClaim } from "./chains.js";
-import { joinPages, mentions, whyOpen, type Joined } from "./connections.js";
+import { joinAsked, joinPages, mentions, whyOpen, type Joined } from "./connections.js";
 import { operational, corpusStatus } from "./corpus.js";
 import { knowledge, knowledgeProvider } from "./knowledge.js";
 import { meaning as meaningModel, meaningName, pairHealth, reader, readerHealth, scorePairs } from "./neural.js";
-import { dense, fallback, likeness, linear, modelHealth, propose } from "./planning.js";
+import { dense, fallback, likeness, linear, modelHealth, propose, reword } from "./planning.js";
 import { countTokens, hash } from "./slices.js";
 import { givesOrders } from "./evidence.js";
 import { refuseQuestion } from "./guard.js";
@@ -224,17 +224,17 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
   // What no single passage settles may be settled by two or three. This only adds to the reply.
   const connections: (Joined & { near?: number[]; recalled?: true })[] = [];
   for (const question of asked) {
-    let link = await joinPages(question, ranked);
+    let link = await joinAsked(question, ranked, async (q) => (neural ? optional("step planner", () => reword(q, signal, meter)) : null));
     if (!link) continue;
     let recalled = false;
     if (link.next) {
       // Saved public facts only. No call is made here.
       const stored = await knowledge(link.next, 0, signal);
       const more = stored.evidence.filter((e) => admissible(e) && !ranked.some((r) => r.source === e.source && r.text === e.text));
-      const joined = more.length ? await joinPages(question, [...ranked, ...more]) : null;
+      const joined = more.length ? await joinPages(link.readAs ?? question, [...ranked, ...more]) : null;
       if (joined?.status === "connected") {
         ranked.push(...more);
-        link = joined;
+        link = { ...joined, question, ...(link.readAs ? { readAs: link.readAs } : {}) };
         recalled = true;
       }
     }
