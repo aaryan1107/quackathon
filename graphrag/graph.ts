@@ -28,7 +28,7 @@ type Edge = Need & { value: string; source: string; quote: string; digest: strin
 interface Options {
   maxLookups?: number;
   // Host-owned lookup in the same authorized corpus. Neither text nor graph values are destinations.
-  retrieve?: (need: Need) => Promise<Page[]>;
+  retrieve?: (need: Need, prior: readonly Need[]) => Promise<Page[]>;
 }
 
 const name = /^[A-Z][\p{L}\d'-]*(?: (?:[A-Z][\p{L}\d'-]*|of|the|de)){0,7}$/u;
@@ -139,6 +139,19 @@ function build(pages: Page[]) {
   return graph;
 }
 
+// A missing hop can reveal an earlier ambiguity. Check the prior subjects in the same batch.
+export function localLookup(reserve: Page[]): NonNullable<Options["retrieve"]> {
+  return async (need, prior) => {
+    if (reserve.length > 64 || reserve.reduce((n, p) => n + p.text.length, 0) > 500_000)
+      throw Error("Reserve too large");
+    const subjects = [...prior, need].map((step) => key(step.entity));
+    return reserve.filter((page) => {
+      const text = key(page.text);
+      return subjects.some((subject) => text.includes(subject));
+    });
+  };
+}
+
 export async function resolveGraph(question: string | Plan, initial: Page[], options: Options = {}) {
   const plan = typeof question === "string" ? planQuestion(question) : question;
   const path: Edge[] = [];
@@ -193,7 +206,10 @@ export async function resolveGraph(question: string | Plan, initial: Page[], opt
     attempted.add(id);
     lookups++;
     try {
-      pages = pages.concat(await options.retrieve(missing));
+      const prior = path.map(({ entity, relation }) => ({ entity, relation }));
+      const extra = await options.retrieve(missing, prior);
+      if (extra.length > 64) return result("limit", missing);
+      pages = [...new Set([...pages, ...extra])];
     } catch {
       return result("unavailable", missing);
     }

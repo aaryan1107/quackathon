@@ -1,6 +1,6 @@
 // New synthetic cases authored after the implementation. These are not independent labels.
 // Each string in pages represents a separate page. The first N pages support a positive path.
-import { resolveGraph } from "./graph.js";
+import { resolveGraph, localLookup } from "./graph.js";
 type Case = [string, string[], string | null, number?];
 const cases: Case[] = [
   [
@@ -141,7 +141,7 @@ for (const adaptive of [false, true]) {
     const pages = texts.map((text, i) => ({ source: String(i), text }));
     const r = await resolveGraph(question, adaptive ? pages.slice(0, 1) : pages.slice().reverse(), {
       maxLookups: adaptive ? 2 : 0,
-      retrieve: async ({ entity }) => pages.slice(1).filter((p) => p.text.includes(entity)),
+      retrieve: localLookup(pages.slice(1)),
     });
     lookups += r.lookups;
     if (answer !== null) positive++;
@@ -166,5 +166,5 @@ for (const adaptive of [false, true]) {
     lookups,
     misses,
   });
-  if (wrong || right !== cited) process.exitCode = 1;
+  if (wrong || right !== cited || right < 11 || open !== 11) process.exitCode = 1;
 }

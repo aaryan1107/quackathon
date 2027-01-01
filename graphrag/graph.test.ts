@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveGraph, type Page } from "./graph.js";
+import { fromMemory, fromResult } from "./sources.js";
+import { factKey, remember } from "../server/memory.js";
+import { namespaceOf, research } from "../server/research.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const query = "What does the company founded by Mira Chen manufacture?";
 const seed = { source: "a", text: "Mira Chen founded Lumen Works." };
@@ -99,13 +105,6 @@ test("repeated misses, provider failures and oversize requests are bounded", asy
   );
 });
 
-import { fromMemory, fromResult } from "./sources.js";
-import { factKey, remember } from "../server/memory.js";
-import { namespaceOf, research } from "../server/research.js";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 test("QuackLens map and saved memory join across tasks only within the authorized project", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ql-graph-"));
   const env = { ...process.env };
@@ -159,4 +158,10 @@ test("QuackLens map and saved memory join across tasks only within the authorize
     }
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a structured plan handles wording outside the parser without supplying a guessed answer", async () => {
+  const r = await resolveGraph({ start: "Mira Chen", steps: ["founded", "product"] }, [seed, second, other]);
+  assert.equal(r.answer, "solar panels");
+  assert.equal(r.path.length, 2);
 });

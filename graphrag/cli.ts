@@ -1,6 +1,6 @@
 // Offline JSON in, cited result out. No arbitrary URL or filesystem lookup from input.
 import { readFileSync } from "node:fs";
-import { resolveGraph } from "./graph.js";
+import { resolveGraph, localLookup } from "./graph.js";
 import { z } from "zod";
 const page = z.strictObject({
   source: z.string().min(1).max(2048),
@@ -21,7 +21,7 @@ try {
     JSON.stringify(
       await resolveGraph(question, pages, {
         maxLookups,
-        retrieve: async ({ entity }) => reserve.filter((p) => p.text.toLowerCase().includes(entity.toLowerCase())),
+        retrieve: localLookup(reserve),
       }),
       null,
       2,
