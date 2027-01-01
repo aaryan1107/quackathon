@@ -1,4 +1,4 @@
-// Additional synthetic prose cases after freezing 63ba9ed. No changes to the resolver based on these scores.
+// Frozen after 63ba9ed. Now a regression set after fixing circular reuse. See README for first scores.
 import { localLookup, resolveGraph } from "./graph.js";
 const checks: [string, string | null, string[]][] = [
   [
