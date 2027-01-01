@@ -13,7 +13,7 @@ import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VISUAL, type Omitted, type Question, type Ranking, type Unit } from "./evidence.js";
 import { compare } from "./check.js";
-import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, recallReworded, remember, validFact, type Fact } from "./memory.js";
+import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, reworded, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
@@ -674,9 +674,10 @@ async function outdated(ns: string, fact: Fact): Promise<boolean> {
 /** What earlier research saved for these questions, in these or other words. A page that may have changed is read again first, for free. */
 async function recallFacts(ns: string, state: State, meter: Meter, open: Question[]): Promise<void> {
   const asked = open.filter((q) => !isLive(state.query, q.text));
+  let all: Promise<Fact[]> | undefined;
   const found = await Promise.all(asked.map(async (q) => {
     const own = await recall(ns, factKey(state.query, q.text, state.version), Math.min(1500, meter.remainingMs()));
-    const other = own ? null : await recallReworded(ns, state.query, q.text, state.version);
+    const other = own ? null : reworded(await (all ??= allFacts(ns)), state.query, q.text, state.version);
     // From here on the saved wording stands for the question: the page is known to answer that one.
     if (other) state.questions = state.questions.map((s) => (s.id === q.id ? { ...s, text: other.question, asked: q.text } : s));
     return own ?? other;
@@ -1128,7 +1129,10 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   }
   if (map.usage.mapTokens > budget.mapTokens) {
     // Very long questions can fill a small budget by themselves. The ids still identify them.
-    for (const q of map.questions) if (q.text?.length > 60) q.text = `${q.text.slice(0, 57)}...`;
+    for (const q of map.questions) {
+      if (q.text?.length > 60) q.text = `${q.text.slice(0, 57)}...`;
+      if (q.savedAs && q.savedAs.length > 60) q.savedAs = `${q.savedAs.slice(0, 57)}...`;
+    }
     map.usage.mapTokens = countTokens(JSON.stringify(map));
     if (map.usage.mapTokens > budget.mapTokens && picks.length) map = render([], shownFailures);
   }

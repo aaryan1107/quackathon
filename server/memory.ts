@@ -43,7 +43,9 @@ export interface Fact {
 const LIVE =
   /\b(latest|newest|new(?! (york|zealand|delhi|jersey|orleans|mexico|england))|current(ly)?|now|nowadays|today('s)?|tonight|yesterday|tomorrow|recent(ly)?|upcoming|next(?!\.js)|last|this (week|month|year|quarter|season)|so far|still|yet|ago|live|breaking|trending|news|headlines?|weather|forecasts?|scores?|standings|stocks?|shares?|pric(e|es|ed|ing)|costs?|fees?|charges?|fares?|how much|cheap(er|est)?|deals?|discounts?|exchange rates?|interest rates?|in stock|status|outages?)\b/i;
 const ONE_TIME =
-  /^(when|in (what|which) year|what year|where|who)\b.*\b(born|die[ds]?|founded|established|invented|discovered|signed|published|released|launched|introduced|created|formed|built|completed|wrote|written|composed|painted|designed|proved|abolished|assassinated|sank|sunk)\b/i;
+  /^(when|in (what|which) year|what year|where|who)\b.*\b(born|die[ds]?|founded|established|invented|discovered|signed|published|released|launched|introduced|created|formed|built|completed|wrote|written|composed|painted|designed|directed|patented|proved|abolished|assassinated|killed|sank|sunk)\b/i;
+/** "When did it sink". Without "did" many of these are things: a form, a design, a release. */
+const DID = /^(when|in (what|which) year|what year|where|who)\b.*\bdid\b.*\b(found|establish|invent|discover|sign|publish|release|launch|introduce|create|form|build|complete|write|compose|paint|design|direct|patent|prove|abolish|assassinate|kill|sink)\b/i;
 const UNNUMBERED_RELEASE = /\b(versions?|releases?|updates?|editions?|seasons?|episodes?|models?)\b(?!\s*v?\d)/i;
 const DEFINITION = /^(what does .+ (mean|stand for)|define .+|what is (an?|the (meaning|definition) of) .+)$/i;
 const SETTING = /\b(limits?|quotas?|max(imum)?|min(imum)?|rates?|plans?|polic(y|ies)|rules?|defaults?|sizes?|numbers?|ages?|salar(y|ies)|requirements?|deadlines?|hours|duration)\b/i;
@@ -59,7 +61,7 @@ export function stabilityOf(question: string, version: string | null, quotes: Ar
   if (!quotes.length || quotes.some((q) => LIVE.test(q.text))) return "may_change";
   if (version?.includes(".") && quotes.every((q) => q.version === version)) return "stable";
   const past = pastYears(asked).length > 0 && /\b(did|was|were)\b/i.test(asked);
-  const event = ONE_TIME.test(asked) && !/\b(is|are|will|do|does)\b/i.test(asked) && !UNNUMBERED_RELEASE.test(asked) && (!/^(when|in|what)\b/i.test(asked) || pastYears(quotes[0].text).length > 0);
+  const event = (ONE_TIME.test(asked) || DID.test(asked)) && !/\b(is|are|will|do|does)\b/i.test(asked) && !UNNUMBERED_RELEASE.test(asked) && (!/^(when|in|what)\b/i.test(asked) || pastYears(quotes[0].text).length > 0);
   return past || event || (DEFINITION.test(asked) && !SETTING.test(asked)) ? "stable" : "may_change";
 }
 
@@ -211,8 +213,8 @@ export async function recall(ns: string, key: string, timeoutMs = 1500): Promise
 }
 
 /** The newest fact saved for the same question in other words. Only for a question that has none of its own. */
-export async function recallReworded(ns: string, query: string, question: string, version: string | null): Promise<Fact | null> {
-  const same = (await allFacts(ns)).filter((f) => f.version === version && !f.quotes.some((q) => isRevoked(q.url)) && sameQuestion(f, { query, question }, f.quotes));
+export function reworded(facts: Fact[], query: string, question: string, version: string | null): Fact | null {
+  const same = facts.filter((f) => f.version === version && !f.quotes.some((q) => isRevoked(q.url)) && sameQuestion(f, { query, question }, f.quotes));
   const age = (f: Fact) => Math.min(...f.quotes.map((q) => Date.parse(q.readAt)));
   return same.sort((a, b) => age(b) - age(a))[0] ?? null;
 }

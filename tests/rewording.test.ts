@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CallError, DIRECT, projectDir, setTransport } from "../server/cache.js";
-import type { Fact } from "../server/memory.js";
+import { stabilityOf, type Fact } from "../server/memory.js";
 import { namespaceOf, openEvidence, readGraph, research } from "../server/research.js";
 import { sameQuestion } from "../server/rewording.js";
 
@@ -91,6 +91,14 @@ test("the search around a question counts when it names something else", () => {
   assert(!sameQuestion(ask("Springfield, Illinois", q), ask("Springfield, Ohio", again), quote));
   assert(!sameQuestion(ask("Springfield, Illinois", q), ask(again, again), quote));
   assert(!sameQuestion(ask("Old Bridge", "When was it built?"), ask("Old Bridge", "In what year was it constructed?"), quote), "it could be anything");
+});
+
+test("a one-time event is lasting however it is asked, and what can happen again is not", () => {
+  const kind = (q: string, text = "It was in 1912.") => stabilityOf(q, null, [{ text, version: null }]);
+  for (const q of ["When did the Titanic sink?", "When did Pierre de Coubertin found the Olympic Committee?", "What year did Eiffel complete the tower?", "Who directed Metropolis?", "When was the telephone patented?", "Who killed Abraham Lincoln?"])
+    assert.equal(kind(q), "stable", q);
+  for (const q of ["When did the season start?", "Who won the cup?", "Who owns the Mona Lisa?", "When does the boat sink?", "Who bought Jaguar?", "Who approves the design?", "Where can I find the release form?", "When did they release the update?"]) assert.equal(kind(q), "may_change", q);
+  assert.equal(kind("When did the Titanic sink?", "The ship has not been found."), "may_change");
 });
 
 // -------------------------------------------------------------------------------------------- end to end

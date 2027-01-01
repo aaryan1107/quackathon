@@ -5,7 +5,7 @@ Approved by Aaryan on 31 December 2026. The claim for judges: **QuackLens gets c
 ## What it does
 
 ```
-Question → is the same question in the graph?
+Question → is the same question in the graph, in these or other words?
   yes, and stable     → answer with its saved quotes, no outside call
   yes, but may change → read its pages again with a plain GET (no Produck call), then answer
   no                  → research as usual, then save what was found
@@ -21,11 +21,12 @@ Page copies younger than 24 hours were already reused before this. The graph add
 | May change | Everything else, including anything unclear | Page read again first |
 | Live | Prices, news, "latest", "current", "today" and similar | Never saved or looked up |
 
-A question is saved only if it has a candidate and no conflict. Uploads, supplied pages, private links, incomplete or stale copies, media and simulated runs are never saved. An answer taken from an already saved page, with no search leading there, is kept only if that page mentions a name from the question. Requests with their own freshness limit skip the graph.
+A question is saved only if it has a candidate and no conflict. Uploads, supplied pages, private links, incomplete or stale copies, pictures and simulated runs are never saved. What was said in a video or podcast is saved only if it is stable, with the moment it was said, because a recording cannot be checked again for free. An answer taken from an already saved page, with no search leading there, is kept only if that page mentions a name from the question. Requests with their own freshness limit skip the graph.
 
 ## Rules
 
-- **Strict match.** The words must be the same in the same order, apart from case, end punctuation, "the" and "please" or "tell me". The query, question and version all count. A different plan, year or name is a different question.
+- **Same words first.** The words must be the same in the same order, apart from case, end punctuation, "the" and "please" or "tell me". The query, question and version all count.
+- **Then the same question in other words.** Fixed rules in `server/rewording.ts` bring both questions to one form: "when was X completed" and "in what year did they finish building X", "who wrote X" and "who is the author of X", "X's largest city" and "the largest city in X". No model decides. Every word that carries meaning is kept, so a word no rule knows, or another plan, year, name or "first", makes it a different question. That costs a search, never a wrong answer. A question for an exact date is answered only if the saved quote has one. The result names the earlier question in `savedAs`.
 - **The saved passage is evidence, not an answer.** It goes back through the normal ranking, so the found or not found decision, the exact quote, its source and its conditions work as they do for a fresh page. If it no longer passes, QuackLens searches.
 - **Saved text is untrusted.** Records are validated when read. Text that gives an agent orders is dropped before saving and again after reading.
 - **Projects stay separate.** Deleting a task deletes the facts it saved.
@@ -60,3 +61,24 @@ Results on 31 December 2026, against main at `8746bad`. Pages and searches are s
 | Everything, the 12 other articles (276 questions) | 341 paid, 11 wrong | 333 paid, 10 wrong |
 
 The saving is on questions that were answered before. Most article questions here had no answer, those are never saved, and searching for them again costs the same as on main. On the same day main was already free. An earlier run on the sealed articles failed by one wrong answer, kept from an unrelated saved page. The rule about recalled pages above fixed it, so the sealed result is not blind.
+
+### Other words, 1 January 2027
+
+`node --import tsx bench/rewording/run.ts sealed` scores the match alone, and `run.ts real <file>` runs it over questions from public multi-page sets. `bench/rewording/reuse.ts` asks through the whole engine a month later, with stand-in pages and searches. The rules were final before the sealed questions were scored. One author wrote both the rules and those questions, so people will word things in ways that are missed more often.
+
+| | Recognised or matched |
+| --- | --- |
+| Sealed rewordings (71) | 61 recognised |
+| Sealed near misses (82) | 0 matched |
+| Real questions, one number, name or word changed (52,996 and, in the test set, 10,688) | 0 matched |
+| Pairs of real questions that share most words but have other answers (5,481 and 348) | 0 matched |
+
+| Sealed, a month later | Paid calls | Right | Wrong |
+| --- | --- | --- | --- |
+| Rewordings (71), with memory | 50 | 52 | 1 |
+| Rewordings (71), starting empty | 89 | 46 | 1 |
+| Near misses (82), with memory or starting empty | 107 | 25 | 18 |
+
+No wrong answer came from memory: those in the table were found by a new search, and are the same without it. Long questions that several people worded in their own way, such as "the city where the next Winter Olympics will be held" and "the host city of the 2022 Olympics", are mostly not recognised and are searched again.
+
+Answering a different question from a saved passage was tried and left out: on the first set it answered 13 of 16 that had an answer, but also 7 of 23 that had none.
