@@ -3,6 +3,8 @@ import * as cheerio from "cheerio";
 import {
   detectAuthWall, detectWall,
   detectMediaEmbeds,
+  detectPictures,
+  type Picture,
   type MediaSlice,
   type WarningItem,
 } from "./analyzer.js";
@@ -40,6 +42,7 @@ export interface Page {
   warnings: WarningItem[];
   slices: Slice[];
   media: MediaSlice[];
+  pictures: Picture[];
   /** The page's own visible link to its next page, on the same origin. */
   next: string | null;
 }
@@ -123,6 +126,7 @@ export function parsePage(raw: RawPage): Page {
   let title =
     $("title").first().text().replace(/\s+/g, " ").trim() || raw.title || $("h1").first().text().trim() || raw.url;
   const media = html ? detectMediaEmbeds($, raw.url) : [];
+  const pictures = html ? detectPictures($, raw.url) : [];
   let slices = html ? sliceHtml($, title) : [];
   let next = html ? nextLink($, raw.url) : null;
 
@@ -192,6 +196,7 @@ export function parsePage(raw: RawPage): Page {
     warnings,
     slices,
     media,
+    pictures,
     next,
   };
 }

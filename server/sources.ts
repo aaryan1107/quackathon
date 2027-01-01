@@ -1,11 +1,13 @@
 // Turns whatever a source gave us (a page, an upload, a transcript, records) into one shape with
 // addressable slices. Everything in here is untrusted text.
-import { statedVersion, type Outdated } from "./age.js";
-import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
+import { outdatedNotice, statedVersion, type Outdated } from "./age.js";
+import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice, type Picture } from "./analyzer.js";
 import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
 import { canReadDirectly, isPublicHost } from "./direct.js";
 import { isHiddenService } from "./guard.js";
+import { ordersIn } from "./orders.js";
+import { mediaKindOfUrl, mediaReaders, type MediaResponse, type Missing } from "./media.js";
 import { transcript } from "./engine.js";
 import { parsePage, readScrape, type RawPage } from "./pages.js";
 import { countTokens, hash, sliceId, type Slice } from "./slices.js";
@@ -45,6 +47,7 @@ export interface Doc {
   live?: boolean;
   slices: DocSlice[];
   media: MediaSlice[];
+  pictures?: Picture[];
   tokens: number;
   next: string | null;
   /** Position in a pagination chain, from 1. */
@@ -52,6 +55,8 @@ export interface Doc {
   contentHash: string;
   snapshotId?: string;
   hiddenInstructions: number;
+  /** Parts of a recording or file that could not be read, such as its sound. */
+  missing?: Missing[];
 }
 
 export type Input =
@@ -76,7 +81,7 @@ export interface Upload {
 
 /** A source could not be read. The reason is a code: provider text is never passed on. */
 export class ReadError extends Error {
-  constructor(readonly reason: string) {
+  constructor(readonly reason: string, readonly needs?: string[]) {
     super(reason);
   }
 }
@@ -134,6 +139,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     partial: !!raw.partial || (!fromApi && (has("paywall") || (has("list_cut") && !page.next))),
     slices: page.slices,
     media: page.media,
+    ...(page.pictures.length ? { pictures: page.pictures } : {}),
     next: page.next,
     hiddenInstructions: page.hidden.instructions,
   });
@@ -169,6 +175,38 @@ function parseCaptions(text: string): Segment[] {
   });
 }
 
+/**
+ * Which lines are, or are part of, an order to an agent, when a line can end anywhere: in speech, captions and text read
+ * off a picture. Neighbours are also read as one. Beside a line that is an order by itself, only one that runs on goes too.
+ */
+function orderedLines(lines: string[]): Set<number> {
+  const bad = new Set<number>();
+  for (let size = 1; size <= 3; size++)
+    for (let i = 0; i + size <= lines.length; i++) {
+      const run = lines.slice(i, i + size);
+      const text = run.join(" ");
+      const known = run.some((_, k) => bad.has(i + k));
+      if (known && (size > 2 || !/^\p{Ll}/u.test(run.at(-1)!))) continue;
+      for (const order of ordersIn(text)) {
+        const from = text.indexOf(order);
+        let at = 0;
+        run.forEach((line, k) => {
+          if (at < from + order.length && at + line.length > from) bad.add(i + k);
+          at += line.length + 1;
+        });
+      }
+    }
+  return bad;
+}
+const judged = new WeakMap<DocSlice, Set<number>>();
+/** The lines of a passage to leave out because of how the passage was made. A page's own text is read sentence by sentence instead. */
+export function brokenOrders(doc: Doc, slice: DocSlice): Set<number> {
+  if (!slice.segments && !/^local .*OCR$/.test(doc.tool ?? "")) return new Set();
+  const found = judged.get(slice) ?? orderedLines(slice.segments?.map((s) => s.text) ?? slice.text.split("\n"));
+  judged.set(slice, found);
+  return found;
+}
+
 /** The tool name scripts/extract.ts gives to text it read from video frames. It only ever keeps lines apart. */
 const FRAME_OCR = "local frame OCR";
 
@@ -200,16 +238,20 @@ function fromTranscript(
     // Text read from video frames comes one line or table row at a time. Joined, two rows would read as one fact.
     const lines = meta.tool === FRAME_OCR ? said : joinSegments(said);
     // About two minutes of speech per slice, so opening a quote shows its surroundings and no more.
-    for (let i = 0; i < lines.length; i += 12) {
-      const part = lines.slice(i, i + 12);
+    const bad = orderedLines(lines.map((s) => s.text));
+    for (let i = 0, end = 0; i < lines.length; i = end) {
+      end = i + 12;
+      while (bad.has(end - 1) && bad.has(end)) end++; // an order cut in two would not be recognised
+      const part = lines.slice(i, end);
       slices.push(slice(part.map((s) => s.text).join("\n"), meta.title, { segments: part }));
     }
   } else slices.push(...parsePage({ url: meta.url, markdown: plain, title: meta.title }).slices);
   if (!slices.length) throw new ReadError("speech_unavailable");
+  const outdated = outdatedNotice(slices.map((s) => s.text).join("\n"), statedVersion(meta.url, meta.title));
   return finish({
     url: meta.url, title: meta.title, kind: segments ? "timed_transcript" : "transcript", via, tool: meta.tool,
     language: meta.language, publishedAt: isoDate(meta.publishedAt), fetchedAt, partial: !!meta.partial,
-    slices, media: [], next: null, hiddenInstructions: 0,
+    ...(outdated ? { outdated } : {}), slices, media: [], next: null, hiddenInstructions: 0,
   });
 }
 
@@ -240,12 +282,14 @@ export function fromUpload(input: Upload): Doc {
       segments?.length ? segments : null, plain, "upload", fetchedAt,
     );
   } else if (input.kind === "pdf_text") {
-    const slices = content.split("\f").flatMap((text, i) =>
-      parsePage({ url, markdown: text, title, literal: true }).slices.map((s): DocSlice => ({ ...s, page: i + 1 })),
-    );
+    const pages = content.split("\f").map((text) => parsePage({ url, markdown: text, title, literal: true }));
+    const slices = pages.flatMap((p, i) => p.slices.map((s): DocSlice => ({ ...s, page: i + 1 })));
     if (!slices.length) throw new ReadError("empty_page");
+    // A document says how old it is on its first page.
+    const [{ date, modified, outdated }] = pages;
     doc = finish({
-      url, title, kind: "page", via: "upload", publishedAt: null, fetchedAt, partial: false, slices, media: [], next: null, hiddenInstructions: 0,
+      url, title, kind: "page", via: "upload", publishedAt: date, ...(modified ? { modifiedAt: modified } : {}), ...(outdated ? { outdated } : {}), fetchedAt,
+      partial: pages.some((p) => p.warnings.some((w) => w.code === "list_cut")), slices, media: [], next: null, hiddenInstructions: 0,
     });
   } else {
     const partial = !!input.truncated || (input.kind === "markdown" && endsMidTable(content));
@@ -260,6 +304,35 @@ export function fromUpload(input: Upload): Doc {
     publishedAt: isoDate(input.publishedAt) ?? doc.publishedAt,
     version: input.version ?? doc.version,
   };
+}
+
+/** A picture, PDF, recording or video, read on this machine for free. Null when the address turns out to be a page. */
+async function readMediaFile(url: string, sameOriginOnly = false): Promise<Doc | null> {
+  let at = url;
+  // Podcast links often pass through several counters first.
+  for (let hop = 0; hop <= 5; hop++) {
+    if (isHiddenService(at)) throw new ReadError("hidden_service");
+    if (!canReadDirectly(at) || (sameOriginOnly && new URL(at).origin !== new URL(url).origin)) throw new ReadError("redirect_refused");
+    const call = await cachedCall(DIRECT, { query: { url: at, as: mediaReaders() } });
+    const { location, body } = call.response as MediaResponse;
+    if (location) {
+      at = location;
+      continue;
+    }
+    if (!body.reading) return null;
+    const { parts, missing } = body.reading;
+    if (!parts.length) throw new ReadError(missing[0]?.reason ?? "nothing_to_read", missing[0]?.needs);
+    const docs = parts.map((p) => fromUpload({ ...p, url: cited(url, at) }));
+    // One file is one source, whether its words were spoken or shown.
+    return finish({
+      ...docs[0], via: "direct", fetchedAt: call.fetchedAt, tool: docs.at(-1)!.tool, partial: docs.some((d) => d.partial),
+      title: docs.map((d, i) => (i ? d.title.split(" · ")[0].toLowerCase() : docs.length > 1 ? d.title.split(" · ")[0] : d.title)).join(" and ") + (docs.length > 1 ? ` · ${docs[0].title.split(" · ").at(-1)}` : ""),
+      slices: docs.flatMap((d) => d.slices.map((s) => (docs.length > 1 ? { ...s, path: [d.title.split(" · ")[0]] } : s))),
+      ...(missing.length ? { missing } : {}),
+      ...(docs.some((d) => d.outdated) ? { outdated: docs.find((d) => d.outdated)!.outdated } : {}),
+    });
+  }
+  throw new ReadError("redirect_loop");
 }
 
 const SCRAPE = "firecrawl:post:/scrape";
@@ -290,7 +363,11 @@ async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
     }
     if (typeof body.html === "string")
       return { ...fromPage({ url: at, html: body.html, partial: body.truncated }, "direct", call.fetchedAt), url: cited(url, at) };
-    if (typeof body.text !== "string") throw new ReadError("not_text");
+    if (typeof body.text !== "string") {
+      const doc = body.type && mediaKindOfUrl(at, body.type) ? await readMediaFile(at, sameOriginOnly) : null;
+      if (!doc) throw new ReadError("not_text");
+      return { ...doc, url: cited(url, doc.url) };
+    }
     if (/json$/.test(body.type ?? "")) {
       const data = JSON.parse(body.text);
       const list = Object.values(data ?? {}).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
@@ -324,11 +401,29 @@ async function readScraped(url: string): Promise<Doc> {
   );
 }
 
+/** Without credits, or when the service fails, a PDF is still read on this machine. A refusal by the site stands. */
+async function readPdfHere(url: string, failure: unknown): Promise<Doc> {
+  const final = failure instanceof CallError ? ["call_budget", "deadline", "hidden_service", "private_address", "replay_miss"].includes(failure.kind) : failure instanceof ReadError && ["access_restricted", "page_missing", "hidden_service"].includes(failure.reason);
+  if (final || !canReadDirectly(url)) throw failure;
+  const doc = await readMediaFile(url).catch((err) => {
+    if (err instanceof CallError && ["call_budget", "deadline"].includes(err.kind)) throw err;
+    if (err instanceof ReadError && err.reason === "ocr_not_installed") throw err;
+    throw failure;
+  });
+  if (!doc) throw failure;
+  return doc;
+}
+
 /** The site first, then one recovery through Produck, unless only a free read is wanted. */
 export async function readUrl(url: string, options: { sameOriginOnly?: boolean; free?: boolean } = {}): Promise<Doc> {
-  if (options.free && (isDirectVideoOrSocialUrl(url) || isPdf(url) || !canReadDirectly(url))) throw new ReadError("needs_provider");
+  if (options.free && (isDirectVideoOrSocialUrl(url) || mediaKindOfUrl(url) || !canReadDirectly(url))) throw new ReadError("needs_provider");
   if (isDirectVideoOrSocialUrl(url)) return readMedia(url, url);
-  if (isPdf(url) || !canReadDirectly(url)) return readScraped(url);
+  if (isPdf(url)) return readScraped(url).catch((err) => readPdfHere(url, err));
+  if (!canReadDirectly(url)) return readScraped(url);
+  if (mediaKindOfUrl(url)) {
+    const doc = await readMediaFile(url, options.sameOriginOnly);
+    if (doc) return doc;
+  }
   let first: unknown;
   try {
     return await readDirect(url, !!options.sameOriginOnly);

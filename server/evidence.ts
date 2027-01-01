@@ -3,7 +3,7 @@
 import { computeTrustAndReason, pageKey } from "./engine.js";
 import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
 import { isNegated, queryTerms, words } from "./rank.js";
-import type { Doc, DocSlice } from "./sources.js";
+import { brokenOrders, type Doc, type DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
 import { MATCHED } from "./layout.js";
 import { givesOrders, ordersIn } from "./orders.js";
@@ -342,8 +342,10 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       });
     };
     const orders = ordersIn(slice.text);
+    const bad = brokenOrders(doc, slice);
+    const broken = slice.text.split("\n").filter((_, i) => bad.has(i));
     /** Also the harmless-looking sentence in the middle of an order. */
-    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o));
+    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o)) || broken.some((line) => line.includes(text));
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;

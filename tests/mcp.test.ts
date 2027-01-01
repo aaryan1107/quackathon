@@ -39,7 +39,7 @@ test("MCP: an agent gets the same map over stdio and opens a quote; the project 
       if (["integrated","verify"].includes(mode)) assert.equal(result.data.verdicts[0].verdict,"PARTIALLY_SUPPORTED");
     }
     // Connecting costs an agent these tokens before it asks anything, so they may not creep back up.
-    assert.ok(countTokens(JSON.stringify(tools)) < 2750, "the tool list stays short");
+    assert.ok(countTokens(JSON.stringify(tools)) < 2750, `the tool list stays short: ${countTokens(JSON.stringify(tools))}`);
     const held = await call("research", { query: "Export", questions: ["Where is the export button?", "How many seats does Team have?"], budget: { maxCalls: 0 }, inputs: [
       { kind: "transcript", url: "https://example.org/tour", content: "WEBVTT\n\n00:01:13.000 --> 00:01:19.000\nUse the export button at the top right.\n" },
       { kind: "structured", url: "https://example.org/plans.json", data: [{ plan: "Team", seats: 25 }] },

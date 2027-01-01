@@ -46,23 +46,24 @@ const upload = {
 };
 /** One flat shape instead of one per kind. It costs an agent far fewer tokens, and the server checks each kind. */
 const material = z.object({
-  kind: z.enum(["url", "snapshot", "search_results", "html", "markdown", "text", "pdf_text", "transcript", "structured"]).optional(),
+  kind: z.enum(["url", "snapshot", "search_results", "html", "markdown", "text", "pdf_text", "transcript", "structured", "file"]).optional(),
   ...upload,
   url: z.string().optional().describe("The page, or where the material came from"),
-  content: z.string().optional().describe("The text. For a transcript, WebVTT or SRT"),
+  content: z.string().optional().describe("Text. Transcripts: WebVTT or SRT"),
   id: z.string().optional().describe("Of a snapshot"),
+  path: z.string().optional().describe("Local image, PDF, audio or video"),
   results: z.array(z.object({ url: z.string(), title: z.string().optional() })).optional(),
   segments: z.array(z.object({ text: z.string(), startSeconds: z.number().optional(), endSeconds: z.number().optional() })).optional(),
   language: z.string().optional(),
   data: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown())]).optional(),
-}).describe("Only url reads a page. snapshot needs id, search_results needs results, structured needs data, transcript needs content or segments, the others need content");
+}).describe("Only url reads a page. Needs: snapshot id, file path, search_results results, structured data, transcript content or segments, others content");
 const freshness = z.enum(["any", "day", "week", "month", "year"]);
 
 server.registerTool(
   "research",
   {
     description:
-      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. connections joins pages by a shared name: check they mean the same one. Look up its next. Pass the separate facts you need as questions. Use open_evidence for the text around a quote. A source marked live is a reading at its asOf time, such as a price or the weather: give the time with it. If the result has a continuation, call again with only that (and optionally a larger budget) to go further. savedAs is an earlier question whose saved quote is given for this one: check that it asks the same. repeat means the earlier result was given again and nothing was searched: reword, continue, or set freshness.maxAgeHours to 0 to search anew.",
+      "Answer questions from the web or from supplied material without reading whole pages. Returns short verbatim quotes with their sources, plus what is still missing. A candidate is a relevant passage, not a confirmed answer, and near passages are only related: read the quotes, and leave a question open if none of them states the fact. connections joins pages by a shared name: check they mean the same one. Look up its next. Use open_evidence for the text around a quote. A source marked live is a reading at its asOf time, such as a price or the weather: give the time with it. If the result has a continuation, call again with only that (and optionally a larger budget) to go further. savedAs is an earlier question whose saved quote is given for this one: check that it asks the same. repeat means the earlier result was given again and nothing was searched: reword, continue, or set freshness.maxAgeHours to 0 to search anew.",
     inputSchema: {
       query: z.string().optional().describe("What you are researching. Required unless continuing"),
       questions: z.array(z.string()).max(8).optional().describe("One fact each"),

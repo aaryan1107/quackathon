@@ -125,6 +125,8 @@ const carriesSecret = (url: string) => redactUrl(url) !== url || !!URL.parse(url
 
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
 const network: Transport = async (route, payload) => {
+  // A picture, a recording or a PDF is fetched the same way, and read on this machine.
+  if (route === DIRECT && payload.query?.as) return (await import("./media.js")).fetchMedia(String(payload.query.url));
   if (route === DIRECT) return fetchDirect(String(payload.query?.url));
   const target = targetOf(payload);
   if (target) await requirePublic(target);
