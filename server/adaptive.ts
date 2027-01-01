@@ -139,7 +139,6 @@ async function execute(mode: Mode, { query, claims, evidence, maxCalls, neural }
           context.map((c) => c.text),
           signal,
           meter,
-          questions,
         ),
       );
       if (advice) {
