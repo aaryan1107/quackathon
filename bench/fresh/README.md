@@ -56,3 +56,7 @@ node bench/fresh/audit.mjs LABEL--gpt-oss-20b                      # where wrong
 - The main comparison is the new version against `189c0ee`, question by question: right candidates, then unanswerable questions given a candidate. Papers and support pages are also shown apart.
 - A run is repeated only if the machine failed, and then both are reported. No later version is scored on it.
 - `practice` is not a test. It holds 125 answerable and 21 unanswerable questions from 122 papers of the same collection that no locked set uses, and engine work may read and tune on it. So on papers `fresh4` shows how the engine does on new papers of a kind it has practised on. The support pages are a kind it has not.
+
+### Plan for final answers on `fresh3`, written before the first one
+
+The saved replies of `189c0ee` and `35f4eaa` (readers on, then words only) from the one score above are given to the same local answering model with the same `strict-medium` setup. Counted apart: right answers, questions answered although the source does not say, and failed requests. The main comparison is `189c0ee` against `35f4eaa` with its readers, question by question. The engine was frozen before the set was first scored, and no answer on this set has been made before.
