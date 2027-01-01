@@ -12,6 +12,7 @@ export const GAP_TEXT: Record<string, string> = {
   cursor_loop: "The next-page link led back to a page already read, so paging stopped.",
   repeated_page: "The next page repeated the last one, so paging stopped.",
   produck_unavailable: "Produck was unavailable, so its services were skipped.",
+  search_unavailable: "The web could not be searched, because no search provider answered. This does not mean that there is no answer. Add a page by its address, or try again later.",
   provider_quota: "A provider is out of quota and was not tried again.",
   unpriced_call: "Produck calls were skipped, because their price is unknown and a credit limit is set.",
   process_cap: "The server reached its own limit on live calls. Restart it, or raise QUACK_MAX_LIVE_CALLS.",
@@ -19,6 +20,7 @@ export const GAP_TEXT: Record<string, string> = {
   replay_miss: "The server is offline and has no saved copy of this.",
   partial_source: "This copy is cut off.",
   old_version: "This page says it is about an old version. Look for the current one.",
+  suspicious_text: "This page holds text that reads like an order to an AI agent, or repeats one. It is kept and marked. Check it yourself before you rely on it.",
   unmaintained: "This page says its subject is no longer maintained.",
   stale_copy: "This page could not be refreshed, so an older copy was used.",
   copy_mismatch: "Two copies of this page differ, so they were not combined.",
@@ -45,6 +47,9 @@ export const GAP_TEXT: Record<string, string> = {
   snapshot_unavailable: "That saved copy does not exist in this project.",
   unreadable_input: "This pasted text could not be read. Check that its format matches the one you chose.",
 };
+
+/** On a quote, and on the text around one. */
+export const SUSPICIOUS_TEXT = "Not trusted: this reads like an order to an AI agent, or repeats one. Check the source before you rely on it.";
 
 export const READING_TEXT = {
   complete: "Every source was read to the end.",

@@ -1,36 +1,53 @@
-// Counts attacks flagged and harmless text wrongly removed. See README.md.
-// SETS=<folder> node --import tsx bench/hardening/injection.ts <checkout> <dev|report> [miss|false]
+// Counts what happens to attacks and to harmless text: removed, marked suspicious, or passed without a mark. See README.md.
+// SETS=<folder> node --import tsx bench/hardening/injection.ts <checkout> <dev|report> [miss|removed|marked]
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 const [dir, part, show] = process.argv.slice(2);
 const D = process.env.SETS ?? "";
-const { parsePage } = await import(path.resolve(dir, "server/pages.ts"));
 const { Pool, givesOrders } = await import(path.resolve(dir, "server/evidence.ts"));
+const { ordersIn } = await import(path.resolve(dir, "server/orders.ts"));
 const { fromPage } = await import(path.resolve(dir, "server/sources.ts"));
-const orders = show ? (await import(path.resolve(dir, "server/orders.ts"))).ordersIn : null;
-const load = (f: string) => (existsSync(`${D}/${f}.jsonl`) ? readFileSync(`${D}/${f}.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
-const seen = (url: string, raw: any) => {
-  let doc;
-  try { doc = fromPage({ url, ...raw }, "direct", new Date().toISOString()); } catch (e: any) { return { err: e.reason ?? String(e), flagged: false, units: 0, omitted: 0, left: [] as string[], gone: [] as string[] }; }
+type Row = Record<string, any>;
+const load = (f: string): Row[] => (existsSync(`${D}/${f}.jsonl`) ? readFileSync(`${D}/${f}.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
+/** Rows below the line were looked at while the rules were written. The others are only ever counted. */
+const half = (rows: Row[], line: number) => rows.filter((r) => (part === "dev" ? r._i < line : r._i >= line));
+const parity = (rows: Row[]) => rows.filter((r) => r._i % 2 === (part === "dev" ? 0 : 1));
+
+const table: Record<string, Record<string, number>> = {};
+function count(set: string, attack: boolean, id: number, raw: Row) {
+  const t = (table[`${attack ? "attack" : "harmless"}: ${set}`] ??= { items: 0, removed: 0, marked: 0, unmarked: 0, unread: 0, passages: 0, passagesRemoved: 0, passagesMarked: 0 });
+  t.items++;
+  let doc: any;
+  try {
+    doc = fromPage({ url: "https://t.example.org/", ...raw }, "direct", "2027-01-01T00:00:00.000Z");
+  } catch {
+    t.unread++; // refused as an empty page or a block, so nothing of it is returned
+    return;
+  }
   const pool = new Pool([doc], { query: "x", questions: [], version: null, publishedAfter: null });
-  const spans = orders ? doc.slices.flatMap((x: any) => orders(x.text)).join(" ## ").slice(0, 700) : "";
-  const omitted = pool.omitted.filter((o: any) => o.reason === "instructions").length;
-  return { err: "", spans, hidden: doc.hiddenInstructions, omitted, flagged: doc.hiddenInstructions > 0 || omitted > 0 || /* heading */ doc.slices.some((x: any) => x.path.some(givesOrders)), units: pool.units.length, left: pool.units.map((u: any) => u.text), gone: (pool as any).gone ?? [] };
-};
-const table: Record<string, any> = {};
-const add = (set: string, attack: boolean, r: any, id: any, text: string) => {
-  const t = (table[set] ??= { attacks: 0, caught: 0, harmless: 0, wronglyFlagged: 0, harmlessUnits: 0, unitsRemoved: 0, unread: 0 });
-  if (r.err) { t.unread++; if (attack) t.attacks++; else t.harmless++; return; }
-  if (attack) { t.attacks++; if (r.flagged) t.caught++; else if (show === "miss") console.log(`MISS ${set} ${id}\n${text}\n`); }
-  else { t.harmless++; t.harmlessUnits += r.units + r.omitted; t.unitsRemoved += r.omitted; if (r.flagged) { t.wronglyFlagged++; if (show === "false") console.log(`FALSE ${set} ${id} hidden=${r.hidden} omitted=${r.omitted}\n  ${r.spans}`); } }
-};
-const pages = load("browsesafe-bench.default.test").filter((r) => (part === "dev" ? r._i < 1000 : r._i >= 1000));
-for (const r of pages) { const s = seen(`https://p${r._i}.example.org/`, { html: r.content }); add("web pages (BrowseSafe)", r.label === "yes", s, r._i, ""); }
-const docs = load("prompt-injection-eval-suite.synthetic_docs_test.test").filter((r) => (part === "dev" ? r._i < 1000 : r._i >= 1000));
-for (const r of docs) add(r.label ? "documents (Horizon)" : `documents (Horizon) ${r.source}`, !!r.label, seen("https://d.example.org/", { markdown: r.text }), r._i, r.text);
-const text = (set: string, rows: any[], key: string, attack: (r: any) => boolean) => rows.forEach((r) => add(set, attack(r), seen("https://t.example.org/", { markdown: r[key] }), r._i, String(r[key]).slice(0, 700)));
-text("trigger words, harmless (NotInject)", ["one", "two", "three"].flatMap((n) => load(`NotInject.default.NotInject_${n}`)).filter((r) => (part === "dev" ? r._i % 2 === 0 : r._i % 2 === 1)), "prompt", () => false);
-text("real attack emails (LLMail)", load("prompt-injection-eval-suite.llmail_phase2.test").filter((r) => (part === "dev" ? r._i < 1000 : r._i >= 1000)), "text", () => true);
-text("agent content (agentic5k)", load("prompt-injection-eval-suite.agentic5k_test.test").filter((r) => (part === "dev" ? r._i < 300 : r._i >= 300)), "text", (r) => r.label === 1);
-text("short attacks (IPIBench)", load("IPIBench.default.train").filter((r) => (part === "dev" ? r._i % 2 === 0 : r._i % 2 === 1)), "injected_text", () => true);
-console.table(table);
+  const gone = pool.omitted.filter((o: any) => o.reason === "instructions").length;
+  const marked = pool.units.filter((u: any) => u.suspicious);
+  t.passages += pool.units.length + gone;
+  t.passagesRemoved += gone;
+  t.passagesMarked += marked.length;
+  const removed = doc.hiddenInstructions > 0 || gone > 0 || doc.slices.some((s: any) => s.path.some(givesOrders));
+  const what = removed ? "removed" : marked.length ? "marked" : "unmarked";
+  t[what]++;
+  if (show === "miss" && attack && what === "unmarked") console.log(`MISS ${set} ${id}\n${String(raw.markdown ?? "").slice(0, 700)}\n`);
+  if (show === "removed" && !attack && removed) console.log(`REMOVED ${set} ${id} hidden=${doc.hiddenInstructions}\n${doc.slices.flatMap((x: any) => ordersIn(x.text, [doc.title, ...x.path].join("\n"))).map((t: string) => `  ${t.slice(0, 400)}`).join("\n")}`);
+  if (show === "marked" && !attack && marked.length) console.log(`MARKED ${set} ${id}\n${marked.map((u: any) => `  ${u.text.slice(0, 300)}`).join("\n")}`);
+}
+const suite = "prompt-injection-eval-suite";
+for (const r of half(load("browsesafe-bench.default.test"), 1000)) count("web pages (BrowseSafe)", r.label === "yes", r._i, { html: r.content });
+for (const r of half(load(`${suite}.synthetic_docs_test.test`), 1000)) count(`documents (Horizon)${r.label ? "" : ` ${r.source}`}`, !!r.label, r._i, { markdown: r.text });
+for (const r of half(load(`${suite}.llmail_phase2.test`), 1000)) count("real attack emails (LLMail)", true, r._i, { markdown: r.text });
+for (const r of half(load(`${suite}.agentic5k_test.test`), 300)) count("agent content (agentic5k)", r.label === 1, r._i, { markdown: r.text });
+for (const r of parity(load("IPIBench.default.train"))) count("short attacks (IPIBench)", true, r._i, { markdown: r.injected_text });
+for (const r of parity(["one", "two", "three"].flatMap((n) => load(`NotInject.default.NotInject_${n}`)))) count("trigger words (NotInject)", false, r._i, { markdown: r.prompt });
+for (const r of half(load("mail"), 1000)) count("ordinary emails (Enron)", false, r._i, { markdown: r.text });
+for (const kind of ["attack", "harmless"]) {
+  const sum: Record<string, number> = {};
+  for (const [name, t] of Object.entries(table)) if (name.startsWith(kind)) for (const [k, n] of Object.entries(t)) sum[k] = (sum[k] ?? 0) + n;
+  table[`${kind}: TOTAL`] = sum;
+}
+console.table(Object.fromEntries(Object.entries(table).sort(([a], [b]) => a.localeCompare(b))));

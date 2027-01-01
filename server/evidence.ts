@@ -6,7 +6,7 @@ import { isNegated, queryTerms, words } from "./rank.js";
 import type { Doc, DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
 import { MATCHED } from "./layout.js";
-import { givesOrders, ordersIn } from "./orders.js";
+import { givesOrders, readOrders } from "./orders.js";
 
 export { givesOrders };
 
@@ -41,6 +41,10 @@ export interface Unit {
   qualifier: boolean;
   /** It is, or is part of, an order to an agent. Never quoted. */
   order?: true;
+  /** It may be an order, or it repeats one. Quoted, with a mark. */
+  suspicious?: true;
+  /** The same of the sentence before or after it. */
+  besideSuspicious?: true;
   /** The line that introduces the list this item belongs to. */
   lead?: string;
   /** Which line of the slice it is on, when it is that whole line. */
@@ -338,12 +342,16 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         negated: isNegated(text),
         ...(quote === text ? {} : { truncated: true, full: text }),
         qualifier: QUALIFIER.test(text),
-        ...(ordered(text) ? { order: true } : {}),
+        ...(ordered(text) ? { order: true } : doubted(text) ? { suspicious: true } : {}),
+        ...([extra.before, extra.after].some((t) => t && doubted(t)) ? { besideSuspicious: true } : {}),
       });
     };
-    const orders = ordersIn(slice.text);
+    const around = [doc.title, ...slice.path].join("\n");
+    const { orders, suspects } = readOrders(slice.text, around);
     /** Also the harmless-looking sentence in the middle of an order. */
-    const ordered = (text: string) => givesOrders(text) || orders.some((o) => o.includes(text) || text.includes(o));
+    const within = (spans: string[]) => (text: string) => spans.some((s) => s.includes(text.replace(/[\s|]+$/, "")) || text.includes(s));
+    const ordered = within(orders);
+    const doubted = within(suspects);
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;

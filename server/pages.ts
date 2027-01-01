@@ -47,10 +47,20 @@ export interface Page {
 const NEXT_TEXT = /^[‹«←<]?\s*(?:(?:go to |view )?(?:the )?next(?: page| \d+| results| posts| entries)?|older(?: posts| entries| articles| stories)?|more results|siguiente|página siguiente|suivante?|page suivante|nächste(?: seite)?|weiter|avanti|pagina successiva|próxim[ao](?: página)?|volgende|次へ|次のページ|下一页|下一頁|다음)\s*(?:[›»→>⟩❯]|&raquo;)*$|^[›»❯]$/i;
 /** "Showing 1-25 of 312 results": how much of a list this page holds, by its own count. */
 const SHOWING = /\b(?:showing|displaying|viewing|results?|items?|entries)\s+(?:results |items |entries |records )?(\d[\d,]*)\s*(?:-|–|—|to|through)\s*(\d[\d,]*)\s+(?:of|out of)\s+(?:about |over |approximately )?(\d[\d,]*)\b/i;
+/** "Total of 731 entries: 1-50 51-100", and a line that reads "Page 1 of 12". */
+const TOTAL_OF = /\b(\d[\d,]*)\s+(?:entries|results|items|records)\s*:\s*(\d[\d,]*)\s*[-–]\s*(\d[\d,]*)\b/i;
+const PAGE_OF = /^\W*page\s+(\d+)\s+of\s+(\d+)\W*$/im;
+/** A few loose words and no sentence, on a page with scripts: the content is put there by a script that never ran. */
+function needsScript($: cheerio.CheerioAPI, article: string): boolean {
+  const words = article.split(/\s+/).filter(Boolean).length;
+  return words < 40 && !/[\p{L}\d][.!?]["')\]]?(?:\s|$)/u.test(article) && $("script").toArray().some((s) => /\b(?:fetch|ajax|getJSON|XMLHttpRequest|document\.write|innerHTML|append|createElement|render)\b/.test($(s).text()));
+}
 /** True when the page shows only part of its list. What is missing may be one click away or need a script. */
 function listCut(text: string): boolean {
   const [, from, to, all] = (text.match(SHOWING) ?? []).map((n) => Number(n.replaceAll(",", "")));
-  return !!all && from <= to && to < all;
+  const [, whole, first, last] = (text.match(TOTAL_OF) ?? []).map((n) => Number(n.replaceAll(",", "")));
+  const [, page, pages] = (text.match(PAGE_OF) ?? []).map(Number);
+  return (!!all && from <= to && to < all) || (!!whole && first <= last && last < whole) || (!!pages && page < pages);
 }
 function sameOrigin(href: string | undefined, url: string): string | null {
   const to = href ? URL.parse(href, url) : null;
@@ -171,6 +181,8 @@ export function parsePage(raw: RawPage): Page {
   }
   if (!warnings.some((w) => w.code === "partial_page") && listCut(visible))
     warnings.push({ code: "list_cut", severity: "medium", message: "The page shows only part of its list." });
+  if (html && !wall && !barred && slices.length && needsScript($, article))
+    warnings.push({ code: "needs_script", severity: "medium", message: "The page fills itself in with JavaScript, and that part was not read." });
   if (media.length) {
     warnings.push({
       code: "video_unextracted",
@@ -184,7 +196,7 @@ export function parsePage(raw: RawPage): Page {
     title,
     date,
     modified,
-    outdated: outdatedNotice(visible, statedVersion(raw.url, title)) ?? outdatedNotice(article, statedVersion(raw.url, title)),
+    outdated: outdatedNotice(visible, statedVersion(raw.url, title), title) ?? outdatedNotice(article, statedVersion(raw.url, title), title),
     format,
     fullPageTokens: countTokens(slices.map((s) => s.text).join("\n")),
     blocked: wall?.code === "login_wall" || (!!barred && !barred.preview),

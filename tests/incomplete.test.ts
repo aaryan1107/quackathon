@@ -16,6 +16,20 @@ it("says a list is cut when the page counts more than it shows", () => {
   assert.equal(read(`${body}<p>Showing 1 to 25 of 312</p><a href="/list?page=2">Next</a>`).partial, false);
 });
 
+it("says a list is cut when it names its total or its page", () => {
+  assert.equal(read(`${body}<p>Total of 731 entries : 1-50 51-100 101-150</p>`).partial, true);
+  assert.equal(read(`${body}<p>Total of 40 entries : 1-40</p>`).partial, false);
+  assert.equal(read(`${body}<p>Page 1 of 12</p>`).partial, true);
+  assert.equal(read(`${body}<p>Page 12 of 12</p>`).partial, false);
+  assert.equal(read(`${body}<p>The footer then shows page 1 of 12, as in a printed book.</p>`).partial, false);
+});
+it("says a page is cut when a script was to fill it in", () => {
+  const script = "<script>fetch('/api/quotes').then((r) => r.json()).then((d) => d.forEach(add));</script>";
+  assert.equal(read(`<h1>Quotes</h1><a href="/login">Login</a>${script}`).partial, true);
+  assert.equal(read(`<h1>Status</h1><p>All systems are working today.</p>${script}`).partial, false);
+  assert.equal(read("<h1>Opening hours</h1><p>Mon to Fri 9-17</p>").partial, false);
+});
+
 const reason = (html: string) => {
   try {
     read(html);

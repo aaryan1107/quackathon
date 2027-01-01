@@ -38,6 +38,9 @@ describe("a page that says it is out of date", () => {
     "You are viewing documentation for an older release.",
     "For the latest version, see the current manual.",
     "You are viewing documentation for version v1.1.x. [View latest version](https://a.example/latest).",
+    "You're looking at the documentation for Tool v2.\nGo to Tool v3 →",
+    "RFC 2616\nDraft Standard June 1999\nObsoleted by RFC 7230, RFC 7231",
+    "Release: 1.3.24 legacy version | Release Date: March 30, 2021",
   ]) it(`old version: ${text}`, () => assert.equal(outdatedNotice(text), "old_version"));
   for (const text of [
     "This package is abandoned and no longer maintained.",
@@ -45,7 +48,20 @@ describe("a page that says it is out of date", () => {
     "Tool support has officially ended as of January 2022.",
     "DEPRECATED: this library still works, but use the other one.",
     "This project has been discontinued, and will not receive further updates.",
+    "Tool.js is a legacy project in maintenance mode.",
+    "This property was removed in Tool 1.9 and is available only through a plugin.",
   ]) it(`unmaintained: ${text}`, () => assert.equal(outdatedNotice(text), "unmaintained"));
+  it("knows its own subject by the name in the title", () => {
+    assert.equal(outdatedNotice("Warning: ToolLint has been deprecated as of 2019.", null, "ToolLint"), "unmaintained");
+    assert.equal(outdatedNotice("Skip to content\nCreate Tool App is deprecated. Read more here.", null, "Getting Started | Create Tool App"), "unmaintained");
+    assert.equal(outdatedNotice("Warning: ToolLint has been deprecated as of 2019.", null, "Linters for Tool"), null);
+    assert.equal(outdatedNotice("Use the CSS property instead, as this attribute is deprecated.", null, "The table element"), null);
+    assert.equal(outdatedNotice("For community users, you are reading an unmaintained version of the Tool documentation."), "old_version");
+  });
+  it("is not old because it names an older version", () => {
+    assert.equal(outdatedNotice("You're viewing the documentation for Tool v3. See the docs for v2 if you have not upgraded."), null);
+    assert.equal(outdatedNotice("RFC 9110\nObsoletes: 2818, 7230, 7231"), null);
+  });
   it("counts the end of a version only on a page about that version", () => {
     for (const text of ["Tool 2 has reached End of Life.", "Tool 2 has reached EOL.", "Tool 2 support has ended on Dec 31, 2023."]) {
       assert.equal(outdatedNotice(text, "2"), "unmaintained");

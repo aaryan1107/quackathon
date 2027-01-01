@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, CircleHelp, LoaderCircle, Plus, X } from "lucide-react";
 import type { checkDraft, Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
 import { count, hostOf, plural, post, webLink } from "./api";
-import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
+import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, SUSPICIOUS_TEXT, type Example } from "./copy";
 
 type Passage = Awaited<ReturnType<typeof openEvidence>>;
 type Trace = Awaited<ReturnType<typeof readTrace>>;
@@ -460,6 +460,7 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
   return (
     <li>
       {note && <p className="mb-1 text-sm text-soft">{note}</p>}
+      {e.suspicious && <p className="mb-1 text-sm font-medium text-gap">{SUSPICIOUS_TEXT}</p>}
       {heads.length ? (
         <dl className="grid gap-x-4 gap-y-1 font-serif text-lg leading-snug grid-cols-[minmax(5rem,auto)_minmax(0,1fr)]">
           {cells(e.quote).map((cell, i) => (
@@ -499,6 +500,7 @@ function Around({ passage: p }: { passage: Passage }) {
   const at = p.content.indexOf(p.quote);
   return (
     <>
+      {p.suspicious && <p className="mb-2 text-sm font-medium text-gap">{SUSPICIOUS_TEXT}</p>}
       {p.superseded && <p className="mb-2 text-sm text-gap">The page has changed since this was quoted. This is the version that was cited.</p>}
       <div tabIndex={0} role="region" aria-label="Surrounding text" className="max-h-80 overflow-auto font-serif leading-relaxed break-words whitespace-pre-wrap">
         {at < 0 ? p.content : (

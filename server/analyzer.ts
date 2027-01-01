@@ -12,6 +12,7 @@ export interface WarningItem {
     | "http_error"
     | "empty_page"
     | "partial_page" | "list_cut"
+    | "needs_script"
     | "video_unextracted";
   severity: "high" | "medium" | "low";
   message: string;
