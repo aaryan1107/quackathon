@@ -106,7 +106,7 @@ Measured with the real engine on 161 answerable and 60 unanswerable questions ab
 | Unanswerable question given a candidate | 3/60 | 2/60 |
 | Time per question, median on an M5 | 1.27 s | 0.86 s |
 
-This is practice data from the same collection as the tuning papers, not a blind test.
+This is practice data from the same collection as the tuning papers, not a blind test. On other practice pages the new version marks the right quote for 99 of 120 encyclopedia questions, with a false candidate on 5 of 120 without an answer.
 
 ## Wording check in Verify, experimental
 
