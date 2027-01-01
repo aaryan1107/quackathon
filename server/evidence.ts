@@ -396,8 +396,8 @@ function passagesOf(units: Unit[]): Unit[] {
     if (run.length < 2) out.push(...run);
     else {
       const text = first.slice.text.split("\n").slice(first.line!, run.at(-1)!.line! + 1).join("\n");
-      const { before: _b, after: _a, line: _l, lead: _d, ...rest } = first;
-      out.push({ ...rest, key: `${first.doc}:${first.slice.id}:${text}`, text, terms: termsOf(text), numbers: (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "), negated: isNegated(text), qualifier: QUALIFIER.test(text) });
+      const { before: _b, after: _a, line: _l, lead, ...rest } = first;
+      out.push({ ...rest, ...(lead && run.every((u) => u.lead === lead) ? { lead } : {}), key: `${first.doc}:${first.slice.id}:${text}`, text, terms: termsOf(text), numbers: (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "), negated: isNegated(text), qualifier: QUALIFIER.test(text) });
     }
     run = [];
   };
@@ -405,8 +405,8 @@ function passagesOf(units: Unit[]): Unit[] {
   for (const u of units) {
     const last = run.at(-1);
     const whole = u.line !== undefined && !u.truncated;
-    // Lines left out in between, such as an order to an agent, end the passage.
-    if (last && !(whole && u.slice === last.slice && u.line === last.line! + 1 && size + countTokens(u.text) <= PASSAGE_TOKENS)) close();
+    // Lines left out in between, such as an order to an agent, end the passage. So does the end of a list: what follows is not one of its items.
+    if (last && !(whole && !(last.lead && u.lead !== last.lead) && u.slice === last.slice && u.line === last.line! + 1 && size + countTokens(u.text) <= PASSAGE_TOKENS)) close();
     if (!whole) {
       close();
       out.push(u);
