@@ -308,3 +308,16 @@ test("when the chosen app fails, another tool that fits is asked before the web"
   assert.equal(map.status, "found");
   assert.match(answers(map)[0].quote, /271\.5/);
 });
+
+test("when no app answers, money in a news line is not taken for the share price", async () => {
+  const page = (line: string) => ({ results: [{ url: "https://news.example.org/", title: "Nvidia news" }], line });
+  for (const [line, status] of [["Freedom Holding details planned $400M Nvidia stock equipment order.", "partial"], ["The Nvidia stock price closed at $134.85 on Thursday.", "found"]] as const) {
+    setTransport(async (route) => {
+      if (route === "exa:post:/search") return page(line);
+      if (route === DIRECT) return { status: 200, body: { html: `<main><h1>Nvidia</h1><p>${line}</p></main>` } };
+      throw new CallError("provider", "failed", "down", 404);
+    });
+    const map: any = await research({ query: "What is the Nvidia stock price?", project: status });
+    assert.equal(map.status, status, line);
+  }
+});

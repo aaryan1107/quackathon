@@ -184,7 +184,8 @@ const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
+    // A share price is not "a $400M equipment order".
+    stated: (t, q) => !(/\b(stock|share) price\b/i.test(q) && !/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
     column: PRICE, words: new Set(),
   },
   {
