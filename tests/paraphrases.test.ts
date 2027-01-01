@@ -35,3 +35,26 @@ test("an explicit exemption conflicts with a requirement", () => {
     {source:"notice",text:"Visitors are not required to sign in."},
   ]).verdict,"CONFLICTING_EVIDENCE");
 });
+
+// The same words in the same order, with other small words, another spelling or the date elsewhere.
+for (const [claim, text] of [
+  ["The centre was founded in 1973 and was recognised by the board.", "The center was founded in 1973, and was recognized by the board."],
+  ["In 1997 the bakery burned down.", "The bakery burned down in 1997."],
+  ["The ferry sank on 12 May 1904 near Ostrava.", "The ferry sank on May 12, 1904 near Ostrava."],
+]) test(claim, () => assert.equal(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED"));
+for (const [claim, text] of [
+  ["Ann Reed was visited by Tom Hale in Oslo.", "Ann Reed was visited with Tom Hale in Oslo."],
+  ["Tom Hale visited Ann Reed in Oslo.", "Ann Reed visited Tom Hale in Oslo."],
+  ["Hale manages the Oslo ferry office.", "Hale managed the Oslo ferry office."],
+  ["The plan covers dogs and cats at home.", "The plan covers dogs or cats at home."],
+  ["Oslo beat Bergen 3-2 at home.", "Oslo beat Bergen 2-3 at home."],
+  ["The link carries 5 MB each second.", "The link carries 5 Mb each second."],
+  ["The office fee rose 5% last year.", "The office fee rose 5 last year."],
+  ["The office opened by 1990 in Oslo.", "The office opened in 1990 in Oslo."],
+  ["He left the club he joined in 1990.", "In 1990 he left the club that he joined."],
+  ["The key is in the red box.", "The key is on the red box."],
+  ["The board who approved the plans resigned.", "The board approved the plans and resigned."],
+  ["The dam was built and opened in 1984.", "The dam was being built and opened in 1984."],
+  ["Oslo is the capital of Norway.", "Is Oslo the capital of Norway"],
+  ["Japan is home to the Shozen dam.", "Niigata Prefecture, Japan is home to the Shozen dam."],
+]) test(`${claim} / ${text}`, () => assert.notEqual(verify(claim, [{ text, source: "policy" }]).verdict, "SUPPORTED"));

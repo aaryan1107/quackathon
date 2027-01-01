@@ -15,7 +15,7 @@ import { givesOrders, missingValue, Pool, questionTerms, versionIn, SPEAKER, VIS
 import { compare } from "./check.js";
 import { docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
-import { reader, searcher, warmUp, type Found } from "./neural.js";
+import { reader, searcher, searchMissing, warmUp, type Found } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
@@ -226,6 +226,8 @@ const missing = () => Object.assign(new Error("No such task or evidence in this 
 
 const FRESHNESS: Record<Freshness, number> = { any: 0, day: 1, week: 7, month: 30, year: 365 };
 const UPLOADS = ["html", "markdown", "text", "pdf_text", "transcript", "structured"];
+/** A support question often comes with its background, so it may be as long as the query. */
+const QUESTION = 1000;
 const text = (v: unknown, name: string, max: number): string => {
   if (typeof v !== "string" || !v.trim() || v.length > max) throw bad(`${name} must be text of 1 to ${max} characters`);
   return v.trim();
@@ -327,8 +329,8 @@ async function createState(request: Record<string, unknown>, ns: string): Promis
   const query = text(request.query, "query", 1000);
   if (request.questions !== undefined && (!Array.isArray(request.questions) || request.questions.length > 8))
     throw bad("Use at most 8 questions, as a list");
-  const asked = (request.questions as unknown[] | undefined)?.map((q) => text(q, "question", 300)) ?? [];
-  const questions = (asked.length ? asked : [query.slice(0, 300)]).map((t, i) => ({ id: `q${i + 1}`, text: t }));
+  const asked = (request.questions as unknown[] | undefined)?.map((q) => text(q, "question", QUESTION)) ?? [];
+  const questions = (asked.length ? asked : [query]).map((t, i) => ({ id: `q${i + 1}`, text: t }));
   [query, ...asked].forEach(refuseQuestion);
   if (request.inputs !== undefined && (!Array.isArray(request.inputs) || request.inputs.length > 20))
     throw bad("Use at most 20 inputs, as a list");
@@ -831,8 +833,12 @@ async function byMeaning(state: State, pool: Pool, meter: Meter): Promise<Map<st
 async function bySearch(state: State, pool: Pool, meter: Meter): Promise<{ order?: Map<string, Map<string, Found>>; unsearched: Set<string> }> {
   const unsearched = new Set<string>();
   const search = searcher();
-  if (!search || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unsearched };
+  if (!(search || searchMissing()) || !(state.budget.localModel ?? state.budget.maxCalls > 0) || !pool.units.length) return { unsearched };
   for (const q of state.questions) unsearched.add(q.id);
+  if (!search) {
+    state.steps.push({ step: "rank", route: "local search models", ok: false, reason: "model_not_installed", ms: 0 });
+    return { unsearched };
+  }
   if (meter.remainingMs() < 500) return { unsearched };
   const words = pool.rank();
   const signal = AbortSignal.timeout(Math.min(6000, meter.remainingMs()));
@@ -947,6 +953,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   results.forEach((r) => queue(r.qualifiers[1]));
   results.forEach((r) => queue(r.candidates[0] ? r.candidates[2] : r.near[2]));
   results.forEach((r) => queue(r.near[1]));
+  results.forEach((r) => r.near.slice(3).forEach(queue));
   const wanted = order.map((unit) => ({ unit, id: id(unit) }));
 
   const open = results.map((r) => !r.candidates.length);
@@ -979,7 +986,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   });
   for (const question of unchecked) gap({ question, reason: "answer_unchecked" });
   // A confirmed candidate stands however it was come by. An open question may have its answer further down the page.
-  for (const question of unsearched) gap({ question, reason: "search_incomplete" }, open[state.questions.findIndex((q) => q.id === question)]);
+  for (const question of unsearched) gap({ question, reason: searcher() ? "search_incomplete" : "search_model_missing" }, open[state.questions.findIndex((q) => q.id === question)]);
   const unresolved = open.some(Boolean) || state.enumerate;
   if (meter.stopped) gap({ reason: meter.stopped, resume: state.id });
   for (const chain of state.chains) {
@@ -1340,7 +1347,7 @@ interface Saved {
 function readFinding(value: unknown): Finding | string {
   try {
     const f = record(value, "finding");
-    const question = text(f.question, "question", 300);
+    const question = text(f.question, "question", QUESTION);
     const quote = text(f.quote, "quote", 2000);
     if (givesOrders(quote) || givesOrders(question)) return "instructions";
     refuseQuestion(question);

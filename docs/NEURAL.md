@@ -50,7 +50,7 @@ The positive passage scored highest in each case. Both the contradictory and unr
 
 ## Answer readers
 
-Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. A passage becomes a candidate when the two scores, the closer look of the search step and its place in the order add up to enough. Each reader must also at least lean towards an answer (above -2 for the first and 3 for the second), so neither can be outvoted. When the second is very sure, at 9 or more, the first may be as low as -6: the smaller model doubts some plain one-line facts. Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
+Two extractive question-answering models read the best-ranked passages and score whether each one's own words answer the question, against the option that nothing there does. A passage becomes a candidate when the two scores and the closer look of the search step add up to enough, and the second, larger reader sees an answer at all (1 or more). Without the search step the two readers decide alone and each must lean towards an answer (above -2 for the first and 3 for the second). Research uses them when they are installed and the request allows a local model. Search uses them on supplied passages when the request sets `neural: true`.
 
 ```sh
 .venv/bin/python scripts/neural-install.py reader     # 2 models, about 2.2 GB
@@ -61,7 +61,7 @@ Two extractive question-answering models read the best-ranked passages and score
 | first | [roberta-base-squad2](https://huggingface.co/deepset/roberta-base-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
 | second | [deberta-v3-large-squad2](https://huggingface.co/deepset/deberta-v3-large-squad2), deepset | CC BY 4.0 | SQuAD 2.0 training split |
 
-We did not train or change either model. The five weights that add up the scores were fitted on our practice pages: COVID-QA, 69 PeerQA papers, SQuAD validation articles, encyclopedia and Slack check pages. The fit was checked on pages left out of it. Papers with the answering paragraph removed served as unanswerable examples. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
+We did not train or change either model. The weights that add up the scores were fitted on our practice pages: COVID-QA, 69 PeerQA papers, 61 papers of the QASPER training part, SQuAD validation articles, encyclopedia and Slack check pages. The fit was checked on pages left out of it. Papers with the answering paragraph removed served as unanswerable examples. Any score on SQuAD training articles is flattered by that training, so those pages are not evidence of quality.
 
 - **On and off:** `budget.localModel: false`, or `maxCalls: 0` without `localModel`, uses the word rules alone. `QUACK_READER=off` turns the readers off for the whole server. `usage.read: true` in a result means they decided.
 - **Rules they cannot overrule:** a passage about another version, name, measure, count or number is never promoted. They do not turn down a passage for a yes or no question, or one that asks two things.
@@ -70,26 +70,55 @@ We did not train or change either model. The five weights that add up the scores
 
 ## Search inside a page
 
-Long papers often answer in other words than the question. When two small models are installed and the request allows a local model, they put the passages of a page in order before the readers look at them. Three orders are added up by reciprocal rank: the word ranker's, one by meaning, and a closer look at the best 40 of each.
+Long papers often answer in other words than the question. When two models are installed and the request allows a local model, they put the passages of a page in order before the readers look at them. Three orders are added up by reciprocal rank: the word ranker's, which counts half, one by meaning, and a closer look at the best 40 of each, which counts double.
 
 | Job | Model | Licence | Trained by its publisher on |
 |---|---|---|---|
-| meaning | [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), BAAI | MIT | a very large public mix of web, encyclopedia, forum and paper text ([BGE](https://github.com/FlagOpen/FlagEmbedding)), so it may have seen test pages |
-| closer look | [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) | Apache-2.0 | MS MARCO |
+| meaning | [snowflake-arctic-embed-m-v1.5](https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v1.5), Snowflake | Apache-2.0 | a large public mix of web and question data, so it may have seen test pages |
+| closer look | search-model-1, ours, made from [ms-marco-electra-base](https://huggingface.co/cross-encoder/ms-marco-electra-base) | Apache-2.0, as its base | MS MARCO. Then tuned by us, see below |
 
 ```sh
 .venv/bin/python scripts/neural-install.py search
 ```
 
-The order never makes a passage a candidate by itself, but it picks the eight passages the readers look at and counts in their score. Every page has a best passage, so lines that nothing but the order speaks for are dropped, and the question ends as `not_found`, when the closer look scores them all at -7 or lower. On practice pages that kept 514 of 521 answerable questions and turned away 108 of 125 questions put to a page about something else. With the search models installed, the separate ranking by meaning through Ollama is not used. `QUACK_SEARCH=off` turns it off. It gets at most 6 seconds, and the word order stands if it fails. The reply then has the gap `search_incomplete` and is not kept for repeats. A caller that stops waiting does not stop the worker, so a slow first loading finishes and serves the next request. Vectors are kept in memory by content while the worker lives, for up to five idle minutes, and are not written to disk.
+The closer look comes from a [release of this repository](https://github.com/aaryan1107/quackathon/releases/tag/search-model-1) (219 MB). The installer checks every file against its SHA-256 in the registry. We tuned it to find the sentence that answers a question, on public questions with marked answers:
+
+| Training source | Licence |
+|---|---|
+| [QASPER](https://allenai.org/data/qasper), 203 papers of the training part | CC BY 4.0 |
+| [COVID-QA](https://huggingface.co/datasets/deepset/covid_qa_deepset) | Apache-2.0 |
+| [QASA](https://github.com/lgresearch/QASA) | MIT |
+
+No paper of our locked question sets is among them. The locked sets also draw on QASPER, so a score on those papers shows unseen papers, not an unseen kind of question.
+
+If the readers are installed and the search model is not, the reply says so with the gap `search_model_missing`.
+
+The order never makes a passage a candidate by itself, but it picks the eight passages the readers look at, and the closer look counts in their score. The reply then shows up to four lines from different places on the page, also beside a candidate. Every page has a best passage, so lines that nothing but the order speaks for are dropped, and the question ends as `not_found`, when the closer look scores them all at -3 or lower. On practice pages that emptied no answerable question and 78 of 547 unanswerable ones. With the search models installed, the separate ranking by meaning through Ollama is not used. `QUACK_SEARCH=off` turns it off. It gets at most 6 seconds, and the word order stands if it fails. The reply then has the gap `search_incomplete` and is not kept for repeats. A caller that stops waiting does not stop the worker, so a slow first loading finishes and serves the next request. Vectors are kept in memory by content while the worker lives, for up to five idle minutes, and are not written to disk.
+
+Measured with the real engine on 161 answerable and 60 unanswerable questions about papers kept out of tuning and fitting:
+
+| | Before (`189c0ee`) | Now |
+|---|---:|---:|
+| Right quote is a candidate | 17/161 | 39/161 |
+| Another quote is a candidate | 32/161 | 37/161 |
+| Answering paragraph is in the reply | 70/161 | 111/161 |
+| Exact answer text is in the reply, where it is marked | 33/95 | 58/95 |
+| Unanswerable question given a candidate | 3/60 | 2/60 |
+| Time per question, median on an M5 | 1.27 s | 0.86 s |
+
+This is practice data from the same collection as the tuning papers, not a blind test.
 
 ## Wording check in Verify, experimental
 
-Off unless `QUACK_MEANING=on` and the request sets `neural: true`. For a claim the rules leave as `INSUFFICIENT_EVIDENCE`, [nli-deberta-v3-base](https://huggingface.co/cross-encoder/nli-deberta-v3-base) (Apache-2.0) reads the closest sentences, and fixed checks compare numbers, units, names, roles, conditions, certainty, obligation, quantity words and cause. The result is a separate `reading` on the verdict: `supports`, `contradicts` or `unclear`, with the quote and, when a check held it back, the difference. **The verdict itself never changes.**
+Off unless `QUACK_MEANING=on` and the request sets `neural: true`. For a claim the rules leave as `INSUFFICIENT_EVIDENCE`, [nli-deberta-v3-base](https://huggingface.co/cross-encoder/nli-deberta-v3-base) (Apache-2.0) reads the closest sentences, and fixed checks compare numbers, units, names, roles, conditions, certainty, obligation, quantity words and cause. The result is a separate `reading` on the verdict: `supports`, `contradicts` or `unclear`, with the quote and, when a check held it back, the difference. A sentence that has the same words in another order is held back, because a model often misses a swap of two names. **The verdict itself never changes.**
 
 ```sh
 .venv/bin/python scripts/neural-install.py meaning
 QUACK_MEANING=on node --import tsx bench/real/claims.ts
 ```
 
-On 75 claims written by the engine's author for development: 23 of 24 reworded true claims read as support, against 0 by the rules alone, and 0 of 51 changed claims did. The checks were written while looking at these claims, so this shows only that the path works. The model alone passed 8 of 45 changed claims at the 0.9 mark, which is why it does not decide.
+On 75 claims written by the engine's author for development: 9 of 24 reworded true claims read as support, against 0 by the rules alone, and 0 of 51 changed claims did. Without the word order check it was 23 of 24, but on public pairs that version also passed 85 of 403 changed claims. The checks were written while looking at these claims, so this shows only that the path works. The model alone passed 8 of 45 changed claims at the 0.9 mark, which is why it does not decide.
+
+On public pairs of true and changed claims, the check still passes some changed claims: 3 of 197 in the held-back third, with 32 of 94 true rewordings recognized. So it stays off.
+
+The rules themselves recognize a few more rewordings as SUPPORTED, without any model: the same words in the same order, where only small words, a spelling or the place of one date differ. `QUACK_REWORDED=off` turns only this rule off. In the held-back third that recognized 5 of 94 true rewordings and passed 0 of 197 wrong claims. In the two thirds used to write it, 16 of 206 and 0 of 403. Before, it was 9 of 206 and 1 of 403. Most free rewordings still end as INSUFFICIENT_EVIDENCE with the closest lines beside them.

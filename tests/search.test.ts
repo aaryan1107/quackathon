@@ -64,17 +64,15 @@ test("text that gives orders stays out, however high the search models put it", 
 });
 
 test("the two readers and the search step weigh in together, and none of them decides alone", () => {
-  assert(together(8, 9, 8, 0) >= 5);
-  assert(together(8, 9, undefined, 0) >= 5, "without the search step the readers still can");
-  assert(together(14, -8, 8, 0) < 5);
-  assert(together(-8, 14, 0, 0) < 5);
-  assert(together(-4, 11, 9, 0) >= 5, "a very sure larger reader makes up for some doubt");
-  assert(together(-4, 8, 9, 0) < 5);
-  assert(together(-7, 14, 10, 0) < 5);
-  assert(together(-6, -6, 10, 0) < 5, "a good place in the order is not an answer");
-  assert(together(5, 6, 5, 0) > together(5, 6, 5, 4));
-  assert(together(5, 6, 5, 0) > together(5, 6, -5, 0));
-  assert.equal(together(99, 99, 99, 0), together(14, 14, 10, 0), "one extreme score cannot run away");
+  assert(together(8, 9, 4) >= 5);
+  assert(together(8, 9, undefined) >= 5, "without the search step the readers still can");
+  assert(together(14, -8, 6) < 5, "the larger reader sees no answer");
+  assert(together(-8, 14, -3) < 5);
+  assert(together(8, 9, -6) < 5, "the closer look finds the passage is about something else");
+  assert(together(-4, 11, 5) >= 5, "a very sure larger reader makes up for some doubt");
+  assert(together(-6, -6, 6) < 5, "a good place in the order is not an answer");
+  assert(together(5, 6, 5) > together(5, 6, -5));
+  assert.equal(together(99, 99, 99), together(14, 14, 6), "one extreme score cannot run away");
 });
 
 test("a page about something else stays not found, whatever the search models put first", async () => {
@@ -115,4 +113,26 @@ for await (const line of createInterface({ input: process.stdin })) console.log(
   early.warm([]);
   await new Promise((r) => setTimeout(r, 1500));
   assert.deepEqual(await early([], { n: 6 }, z.object({ n: z.number() }), 1000, AbortSignal.timeout(400)), { n: 6 }, "already loaded");
+});
+
+test("a question may bring its background along, and one that is far too long is still refused", async () => {
+  const long = `${"Our team reads court records and wants to train a tagger of its own. ".repeat(8)}What data was the tagging model trained on?`;
+  assert(long.length > 500);
+  const request = (question: string) => ({ query: "Kestrel tagging", questions: [question], inputs: [{ kind: "markdown", url: "https://k.example/p", content: PAPER }], budget: { maxCalls: 0 } }) as any;
+  assert.match(quoted(await research(request(long))), /4,120 sentences/);
+  await assert.rejects(() => research(request("a ".repeat(600))), /1 to 1000 characters/);
+});
+
+test("with the search models, related lines stand beside a candidate and come from different places", async () => {
+  setSearcher(async (_q, passages) => passages.map((_, i) => ({ score: 1 - i / 100, closer: 3 })));
+  setReader(async (_q, passages) => passages.map((_, i) => (i ? 1 : 9)));
+  const page = Array.from({ length: 6 }, (_, i) => `## Part ${i + 1}\n\nThe pump of type ${i + 1} needs ${i + 2}0 volts to start. It is painted green. It stands in hall ${i + 1}.`).join("\n\n");
+  const map = await research({ query: "Pump", questions: ["How many volts does the pump need to start?"], inputs: [{ kind: "markdown", url: "https://v.example/p", content: page }], budget: { maxCalls: 0, localModel: true } } as any);
+  const [q] = map.questions;
+  assert.equal(q.answer, "candidate");
+  assert(q.near?.length, "the candidate may be the wrong line");
+  const near = map.evidence.filter((e: any) => q.near!.includes(e.id));
+  assert.equal(new Set(near.map((e: any) => JSON.stringify(e.path ?? e.section ?? e.quote))).size, near.length);
+  setSearcher(null);
+  setReader(null);
 });

@@ -192,8 +192,10 @@ const searchModel: Searcher = async (question, passages, words, signal, count) =
 let customSearch: Searcher | null = null;
 /** Tests swap the models out here. */
 export const setSearcher = (s: Searcher | null) => void (customSearch = s);
-export const searcher = (): Searcher | null =>
-  customSearch ?? (process.env.QUACK_SEARCH !== "off" && existsSync(python) && searchModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`)) ? searchModel : null);
+export const searcher = (): Searcher | null => customSearch ?? (process.env.QUACK_SEARCH !== "off" && existsSync(python) && searchInstalled() ? searchModel : null);
+const searchInstalled = () => searchModels.every(({ revision }) => existsSync(`.cache/pairs/${revision}/model.safetensors`));
+/** The readers are here and the search models are not, as after an update. A reply has to say so. */
+export const searchMissing = () => !customSearch && !custom && process.env.QUACK_SEARCH !== "off" && readerHealth().installed && !searchInstalled();
 
 // ------------------------------------------------------------------------------------------- readers
 
@@ -211,15 +213,16 @@ let turn: Promise<unknown> = Promise.resolve();
 
 /** How sure the two readers are together, given what the search step made of a passage. Above 5 it may be a candidate.
  * Logistic weights, fitted on the practice pages listed in docs/NEURAL.md and checked on pages left out of the fit. */
-export function together(first: number, second: number, closer: number | undefined, place: number): number {
+export function together(first: number, second: number, closer: number | undefined): number {
   const part = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x)) / 5;
   const [a, b] = [part(first, -12, 14), part(second, -12, 14)];
-  const over = closer === undefined
-    ? 0.7553 * a + 0.6562 * b - 2.3902 + 0.5
-    : 0.4709 * a + 0.5858 * b + 0.7207 * part(closer, -12, 10) + 1.5585 / (1 + place) - 3.3741 + 0.55;
-  // Neither reader can be outvoted: each must at least lean towards an answer. The larger one may make up for some doubt in the smaller.
-  return second < 3 || first < (second >= 9 ? -6 : -2) ? Math.min(0, 5 + 5 * over) : 5 + 5 * over;
+  // The closer look was tuned with its neighbours shown, so its score says more than the place it led to.
+  if (closer !== undefined) return atMost(second < 1, 5 + 5 * (0.5723 * a + 0.5753 * b + 2.9643 * part(closer, -8, 6) - 1.1578 + 0.45));
+  // Without the search step neither reader can be outvoted. The larger one may make up for some doubt in the smaller.
+  return atMost(second < 3 || first < (second >= 9 ? -6 : -2), 5 + 5 * (0.7553 * a + 0.6562 * b - 2.3902 + 0.5));
 }
+/** A reader that sees no answer keeps a passage from becoming a candidate. */
+const atMost = (doubted: boolean, score: number) => (doubted ? Math.min(0, score) : score);
 const twoReaders: Reader = async (question, passages, signal, count) => {
   // Requests wait for each other, so a busy moment does not change an answer.
   const mine = turn.then(() => {
@@ -230,7 +233,7 @@ const twoReaders: Reader = async (question, passages, signal, count) => {
   const { scores, tokens } = await mine;
   count?.(tokens);
   if (scores.length !== passages.length) throw new Error("Reader score count mismatch");
-  return scores.map(([first, second], i) => together(first, second, passages[i].closer, i));
+  return scores.map(([first, second], i) => together(first, second, passages[i].closer));
 };
 
 let custom: Reader | null = null;

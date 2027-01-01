@@ -2,7 +2,7 @@ import { givesOrders, sentencesOf } from "./evidence.js";
 import { z } from "zod";
 import { isNegated, queryTerms, words } from "./rank.js";
 import { closeness, disputes } from "./closest.js";
-import { bearing, type Bearing } from "./meaning.js";
+import { bearing, otherForm, sameTelling, type Bearing } from "./meaning.js";
 import type { MeaningModel } from "./neural.js";
 
 export const passage = z.strictObject({
@@ -77,7 +77,10 @@ function* parts(list: Token[]): Generator<Token[]> {
   if (list.length > 60) return;
   const loses = (from: number, to: number) => list.slice(from, to).some((t) => LIMITS.has(t.raw.toLowerCase()));
   const joints = list.flatMap((t, i) => (t.key === "&" ? [i] : []));
+  const listed = joints.some((i) => /^and$/i.test(list[i].raw));
   for (const [at, t] of list.entries()) {
+    // "Niigata Prefecture, Japan is ..." names one place. It is not a list, and Japan alone is another subject.
+    if (!listed && t.raw === "," && named(list[at - 1]) && named(list[at + 1]) && at === joints[0] && list.slice(0, at).every(named)) continue;
     if (t.key !== "&" || LIMITS.has(list[at + 1]?.raw.toLowerCase())) continue;
     for (let i = 0; i < at; i++) if (!loses(Math.max(0, i - 1), at)) yield [...list.slice(0, i), ...list.slice(at + 1)];
     for (let j = at + 2; j <= list.length; j++) if (!loses(at, j)) yield [...list.slice(0, at), ...list.slice(j)];
@@ -122,8 +125,10 @@ function relate(claim: string, sentence: string): Relation | null {
   const found = a === b && a ? "support"
     : (a.includes(" must ") && b === a.replace(" must ", " need not ")) ||
       (b.includes(" must ") && a === b.replace(" must ", " need not ")) ? "against"
+    : process.env.QUACK_REWORDED !== "off" && sameTelling(claim, sentence) ? "support"
     : compare(claim, sentence);
   if (!found || found === "against") return found;
+  if (a !== b && otherForm(claim, sentence)) return null;
   if (DOUBTED.test(sentence) && !DOUBTED.test(claim)) return null;
   return SAID.test(sentence) && !SAID.test(claim) && !DOCUMENT.test(sentence) ? "partial" : found;
 }

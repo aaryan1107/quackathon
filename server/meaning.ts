@@ -63,12 +63,86 @@ export function differs(claim: string, sentence: string, around = ""): string | 
   }
 }
 
+/** The words both sentences use once, apart from dates, come in the same order. A swap of two names changes who did what, and a model often misses it. */
+export function sameOrder(claim: string, sentence: string): boolean {
+  const [mine, theirs] = [told(claim), told(sentence)].map((list) => list.filter((t) => !t.when).map((t) => t.key));
+  const once = (list: string[], k: string) => list.indexOf(k) === list.lastIndexOf(k);
+  const places = mine.filter((k) => theirs.includes(k) && once(mine, k) && once(theirs, k)).map((k) => theirs.indexOf(k));
+  return places.every((n, i) => !i || n > places[i - 1]);
+}
+
+// --- The same words in the same order, whatever small words join them ---
+/** Words that carry no news of their own. The ones that say who did what to whom, and when, are compared below. */
+const SMALL = new Set("a an the of in on at to for by with from is was were are as has have had also located situated".split(" "));
+const MONTH = /^(?:january|february|march|april|may|june|july|august|september|october|november|december)$/i;
+const isWhen = (w: string) => MONTH.test(w) || /^(?:\d{1,2}|1\d{3}|20\d\d)$/.test(w);
+/** "Visited by Ann" and "visited Ann" differ in nothing else. Neither do "in the box" and "on the box". */
+const TOWARDS = /^(?:by|from|to|for|with|as|in|on|at|of)$/i;
+const MARKS = /[%$€£₹°#&/]/g;
+/** Spellings of one word, and a few words that always mean the same. */
+const ALIKE: Record<string, string> = { centre: "center", theatre: "theater", metre: "meter", litre: "liter", programme: "program", grey: "gray", movie: "film", commence: "start", begin: "start", began: "started", commenced: "started", purchase: "buy", purchased: "bought", precisely: "exactly" };
+const spelling = (w: string) => ALIKE[w] ?? w.replace(/is(e|ed|es|ing|ation|ations)$/, "iz$1").replace(/([a-z]{2}[lbvn])our/, "$1or");
+interface Told { key: string; towards: string; when: boolean }
+function told(text: string): Told[] {
+  const list: Told[] = [];
+  let towards = "";
+  for (const w of text.replace(/['’]s\b/g, " owns").match(/\d[\d.,]*\d|\d|\p{L}[\p{L}'’]*/gu) ?? []) {
+    const low = w.toLowerCase();
+    if (TOWARDS.test(w)) towards = low;
+    if (SMALL.has(low)) continue;
+    const key = spelling(low);
+    const when = isWhen(w);
+    // "Manages" and "managed" have one stem. So have "5 MB" and "5 Mb".
+    const ending = /(?:ed|ing)$/.exec(key)?.[0] ?? "";
+    const unit = !when && /^\d/.test(list.at(-1)?.key ?? "") && w.length <= 3 ? w : "";
+    list.push({ key: (words(key).join("") || key) + ending + unit, towards: when && /^(?:in|on|at|of)$/.test(towards) ? "" : towards, when });
+    towards = "";
+  }
+  return list;
+}
+/** Two words with one stem that say different things: "manages" and "managed", "5 MB" and "5 Mb". */
+export function otherForm(claim: string, sentence: string): boolean {
+  const forms = (text: string) => {
+    const map = new Map<string, Set<string>>();
+    for (const w of text.match(/\p{L}+/gu) ?? []) {
+      const key = words(w).join("");
+      if (key) map.set(key, (map.get(key) ?? new Set()).add(/ed$/i.test(w) ? "past" : "other"));
+    }
+    return map;
+  };
+  const units = (text: string) => [...text.matchAll(/\d\s?([kKmMgGtT]?[bB])\b/g)].map((m) => m[1]);
+  const [mine, theirs] = [forms(claim), forms(sentence)];
+  const [a, b] = [units(claim), units(sentence)];
+  return [...mine].some(([key, set]) => theirs.has(key) && ![...set].some((f) => theirs.get(key)!.has(f))) || a.some((u) => !b.includes(u) && b.some((v) => v.toLowerCase() === u.toLowerCase()));
+}
+const tense = (text: string) => [/\b(?:is|are)\b/i, /\b(?:was|were|had)\b/i, /\b(?:has|have)\b/i].map((r) => r.test(text)).join();
+/** Whether two sentences tell the same things in the same order, so that only small words, a spelling or the place of one date differ.
+ * Every other change holds the claim back. Swapping two names keeps all the words and changes who did what. */
+export function sameTelling(claim: string, sentence: string): boolean {
+  if (/[?<>≤≥≠±]|\b(?:few|little)\b/i.test(claim + sentence) || [claim, sentence].some((t) => /^(?:is|are|was|were|has|have|had)\b/i.test(t)) || tense(claim) !== tense(sentence)) return false;
+  if (claim.match(MARKS)?.join() !== sentence.match(MARKS)?.join()) return false;
+  const [mine, theirs] = [told(claim), told(sentence)];
+  if (mine.length < 3 || mine.length !== theirs.length) return false;
+  const line = (list: Told[]) => list.map((t) => `${t.towards} ${t.key}`).join("|");
+  /** Day, month and year in one order, and one date at the front moved to the end. */
+  const settle = (list: Told[]) => {
+    const out: Told[][] = [];
+    for (const t of list) t.when && out.at(-1)?.[0].when ? out.at(-1)!.push(t) : out.push([t]);
+    // "3-2" is a score, not a date.
+    for (const g of out) if (g.some((t) => MONTH.test(t.key))) g.sort((a, b) => a.key.localeCompare(b.key));
+    // "In 1990 he left the club that he joined" says something else with the year at the end.
+    if (!/\b(?:and|or|but|who|whom|which|that|where|when|while|after|before|until|since)\b/i.test(claim + " " + sentence) && out[0][0].when && out.filter((g) => g[0].when).length === 1) out.push(out.shift()!);
+    return out.flat();
+  };
+  return line(settle(mine)) === line(settle(theirs));
+}
+
 export type Bearing = "supports" | "contradicts" | "unclear";
 const SURE = 0.95;
 /** The model has to be sure, and the fixed checks have to agree. Everything else stays unclear. */
 export function bearing(claim: string, sentence: string, around: string, scores: { support: number; against: number }): { relation: Bearing; held?: string } {
   if (scores.support >= SURE) {
-    const held = differs(claim, sentence, around);
+    const held = differs(claim, sentence, around) ?? (sameOrder(claim, sentence) ? undefined : "word order");
     return held ? { relation: "unclear", held } : { relation: "supports" };
   }
   if (scores.against >= SURE) {
