@@ -8,9 +8,9 @@ const ORIGIN = process.env.QUACK_API_ORIGIN || "http://127.0.0.1:3001";
 const project = process.env.QUACK_PROJECT || "default";
 
 /** What an agent acts on. The plan and the rest of the trace stay in the HTTP reply, for the workbench and the tests. */
-function forAgent({ evidence, questions, verdicts, reviews, context, gaps, trace }: Record<string, any>) {
+function forAgent({ evidence, questions, connections, verdicts, derived, reviews, context, gaps, trace }: Record<string, any>) {
   const { calls, reused, failures } = trace ?? {};
-  const kept = { evidence, questions, verdicts, reviews, context, gaps, failures };
+  const kept = { evidence, questions, connections, verdicts, derived, reviews, context, gaps, failures };
   return { ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v?.length)), calls, ...(reused ? { reused } : {}) };
 }
 async function post(path: string, body: unknown) {
