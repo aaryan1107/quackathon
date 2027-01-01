@@ -7,7 +7,7 @@ import { appNeed } from "../../server/apps.ts";
 import { cacheKey, projectDir } from "../../server/cache.ts";
 import { namespaceOf } from "../../server/research.ts";
 import { FIND_APPS } from "../../server/produck-apps.ts";
-import { discoveryOnly, fields } from "./discovery.mjs";
+import { discoveryOnly, fields, completeReading } from "./discovery.mjs";
 
 const [arm, name, trial] = process.argv.slice(2);
 const prompts = {
@@ -70,6 +70,7 @@ try {
     assert.deepEqual(steps.filter(s => s.cached).map(s => s.route), arm === "reuse" ? [FIND_APPS] : []);
     assert(steps.some(s => s.ok && s.route.includes(":app:") && !s.cached));
     assert(opened.some(o => o.content.includes(o.quote) && map.sources.some(s => s.live && s.url === o.url)));
+    assert(completeReading(name, map.sources, citations), "The opened app row lacks requested fields. No lookup saved.");
     if (arm === "cold") {
       // Save after timing and checking the cold result. Never copy the quote or task.
       const lookup = JSON.parse(await readFile(file, "utf8"));

@@ -5,6 +5,7 @@ import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness }
 import { isNegated, queryTerms, words } from "./rank.js";
 import { orderedLines, type Doc, type DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
+import { isPoint } from "./charts.js";
 import { MATCHED } from "./layout.js";
 import { givesOrders, LEFT_OUT, ordersIn, withoutOrders } from "./orders.js";
 
@@ -116,9 +117,11 @@ const counts = (text: string, question: string) => {
   // "30 days" is a number of days, not of exports.
   return number.test(without(kept, DATE, REFERENCE, ...(/\bhow many\b/i.test(question) && !new RegExp(`\\b${PERIODS}\\b`, "i").test(question) ? [SPAN] : [])));
 };
+const askedCount = (question: string) =>
+  question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
 /** "How many jobs" is not answered by "each job can contain 250 rows": when the thing is named, it must be what is counted. */
 function countsThese(text: string, question: string): boolean {
-  const asked = question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
+  const asked = askedCount(question);
   const head = asked && words(asked).at(-1);
   if (!head) return true;
   if (head === "time") return /\b(once|twice|thrice|times?)\b/i.test(text);
@@ -166,6 +169,11 @@ interface Asks {
   /** Question words that a stated value makes good, even when the passage words it differently. */
   words: Set<string>;
 }
+/** "AAPL: $189" or "closed at $134.85", not "opened after a $400M order". */
+function sharePrice(text: string): boolean {
+  const rest = text.replace(/[$€£₹¥]?\s?\d[\d,.]*\s?(k|m|mn|bn?|tn?|thousand|million|billion|trillion)\b/gi, " ");
+  return /\d/.test(rest) && (/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(rest) || /^\S+( \S+){0,3}:? [$€£₹¥]\s?\d[\d,.]*$/.test(rest.trim()));
+}
 const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
 const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
@@ -176,7 +184,7 @@ const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
+    stated: (t, q) => (!/\b(stock|share) price\b/i.test(q) || sharePrice(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
     column: PRICE, words: new Set(),
   },
   {
@@ -223,13 +231,18 @@ for (const [i, list] of ["price prices pricing cost costs fee fees charge pay mu
   ASKS[i].words = new Set(words(list));
 
 const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+/** What the question itself asks for. Words it quotes, such as a search phrase, ask nothing: rankings for "where is the suez canal" want no place. */
+const asksOf = (question: string) => {
+  const own = question.replace(/["“][^"”]{2,300}["”]/g, " ");
+  return ASKS.filter((a) => a.asked.test(own));
+};
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
-  ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
+  ASKS.flatMap((a, i) => (asksOf(question).includes(a) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
 
 // For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
 export function hasRequestedValue(question: string, text: string) {
-  const asks = ASKS.filter((a) => a.asked.test(question));
+  const asks = asksOf(question);
   return asks.length > 0 && asks.every((a) => a.stated(text, question) ||
     (a.column === PRICE && /\b\d+(?:\.\d+)? pounds\b/i.test(text)));
 }
@@ -278,8 +291,8 @@ export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot
 
 /** "monthly" and "per month" should meet. */
 const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "day", yearly: "year", annual: "year", annually: "year", weekly: "week", hourly: "hour" };
-/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. */
-const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
+/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. An industrial average is no industry. */
+const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|(?<!i)al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
 const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? root(w));
 export const termsOf = (text: string) => new Set(normal(words(text)));
 /** Column names the page wrote. The heading over matched chart values is ours, so "value" in it answers nothing. */
@@ -398,7 +411,8 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       }
       if (i === 0 && line === slice.path.at(-1)) return; // the heading itself
       const text = line.replace(/^- /, "");
-      const sentences = sentencesOf(text);
+      // "Noida, 72. Orders." is one point of a chart, and its last words say what the number is.
+      const sentences = slice.kind === "figure" && isPoint(text) ? [text] : sentencesOf(text);
       const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !ordered(sentences[n]) ? sentences[n] : undefined);
       sentences.forEach((sentence, n) => {
         const [before, after] = [beside(n - 1) ?? (n === 0 ? message(i - 1) : undefined), beside(n + 1) ?? (n === sentences.length - 1 ? message(i + 1) : undefined)];
@@ -481,11 +495,106 @@ export const LOOSE = new Set(normal(words("type kind name called known people pe
 export const REFERS_BACK = /^(it|they|this|these|those|he|she|his|her|their|its|such)\b/i;
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
 
-const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim());
 /** Does the row say no under a column the question is about? */
 function deniedCell(unit: Unit, terms: string[]): boolean {
   const cells = cellsOf(unit.text);
   return cellsOf(unit.columns!).some((name, i) => i > 0 && NO_CELL.test(cells[i] ?? "") && [...termsOf(name)].some((t) => terms.includes(t)));
+}
+/** Column names and the question come back for every row of a table. */
+const remembered = new Map<string, Set<string>>();
+function termsOnce(text: string): Set<string> {
+  const known = remembered.get(text);
+  if (known) return known;
+  if (remembered.size >= 500) remembered.clear();
+  const terms = termsOf(text);
+  remembered.set(text, terms);
+  return terms;
+}
+/** Nothing stands in the cell. Its value may be drawn with a style sheet, so this is neither a zero nor a no. */
+const EMPTY = /^(\(nothing read\))?$/i;
+/** A mark that stands in for a value. It can still answer whether there is one. */
+const NO_VALUE = /^([-–—]+|n\/?a|n\.a\.|tb[ac]|\?+|\.{2,}|…|not (available|applicable))$/i;
+const COMPARES = /\b(more|less|fewer|above|below|over|under|at least|at most|exceed\w*|(high|low|great|larg|small)er)\b/i;
+const ASKS_ABSENCE = /\b(blank|empty|missing|unavailable|n\/a)\b/i;
+/** Does the row leave open what is asked, because that cell is blank or the row holds nothing besides its label? */
+export function leavesBlank(unit: Unit, question: string): boolean {
+  if (!unit.text.startsWith("|")) return false;
+  const row = unit.full ?? unit.text;
+  const cells = cellsOf(row);
+  const marked = ASKS_ABSENCE.test(question) || isNegated(question) || (YES_NO.test(question) && !COMPARES.test(question));
+  const blank = (cell = "") => EMPTY.test(cell) || (!marked && NO_VALUE.test(cell));
+  // A heading inside the table is the same text across it, or the column names once more.
+  const label = new Set(cells).size === 1 && cells[0].split(/\s+/).length <= 4 && (cells.length > 2 || /^\d+$/.test(cells[0]));
+  if (cells.length > 1 && (label || row === unit.columns || cells.slice(1).every(blank))) return true;
+  const asked = termsOnce(question);
+  const names = cellsOf(pageNames(unit.columns)).map((name, i) => ({ terms: [...termsOnce(name)], blank: blank(cells[i]), key: i === 0 }));
+  const fit = ({ terms }: { terms: string[] }) => terms.filter((t) => asked.has(t)).length / (terms.length || 1);
+  const filled = names.filter((n) => !n.blank);
+  const named = filled.some((n) => !n.key && n.terms.some((t) => asked.has(t) && !LOOSE.has(t)));
+  // A word of the question that only a blank column has, or has as its whole name, asks for that column.
+  return names.some((n) => n.blank && n.terms.some((t) =>
+    asked.has(t) && !(named && LOOSE.has(t)) && !filled.some((f) => f.terms.includes(t) && fit(f) >= fit(n))));
+}
+/** What a question wants counted: "how many seats", "the number of seats", "the seat count". */
+const thingCounted = (question: string) =>
+  askedCount(question) ?? question.match(/\bnumber of (\p{L}+)/iu)?.[1] ?? question.match(/\b(?!(?:the|a|an|what|which|total)\b)(\p{L}+) count\b/iu)?.[1];
+const COUNT = /\b(counts?|numbers?|totals?|limits?|quotas?|max|maximum|cap|rates?|per)\b/gi;
+const SCALED = /\b(hundreds|thousands|millions|billions|lakhs?|crores?|(?<!\d[ ,.]?)000s?|percent(age)?|share|index|average)\b|%/i;
+/** "Orders by city" heads numbers of orders. "Returned orders" and "Revenue per order" head something else. */
+function headsCount(title: string, head: string, asked: Set<string>): boolean {
+  const [what] = title.replace(/\b(number|count|total) of\b/i, "").split(/[,:;(|–—]|\s-\s|\b(?:by|per|for|in|from|of|and|with|vs|over|across|at|on)\b/i);
+  const named = questionTerms(what.replace(COUNT, " "), "").filter((t) => !isNumber(t));
+  return named.at(-1) === head && named.every((t) => asked.has(t));
+}
+/** A count in a row is of what its column or label names. A view count says nothing about subscribers, which the table may not hold. */
+function countsAsked(unit: Unit, question: string): boolean {
+  if (!unit.columns && unit.slice.kind !== "figure") return true;
+  const thing = thingCounted(question);
+  const head = thing && [...termsOnce(thing)].at(-1);
+  if (!head || head === "time") return true;
+  const asked = termsOnce(question);
+  // "Orders (thousands)" makes 72 another number, and a share is no count.
+  const above = !SCALED.test(unit.slice.text) && headsCount(unit.slice.title, head, asked);
+  // A point such as "Noida: 72" counts what its chart is about, unless it names something else.
+  if (!unit.columns) return unit.terms.has(head) || (above && [...unit.terms].every((t) => asked.has(t) || /\d/.test(t)));
+  const cells = cellsOf(unit.full ?? unit.text);
+  const states = (text: string) => /\bunlimited\b|\bnone\b|^(no|zero)$|\bno (\p{L}+ )?limit/iu.test(text) || counts(text, question);
+  return cellsOf(unit.columns!).some((name, i) => {
+    const cell = cells[i] ?? "";
+    if (termsOf(cell).has(head)) return countsThese(cell, question);
+    if (i === 0 || !states(cell)) return false;
+    const label = VALUE_COLUMN.test(name) || MATCHED.includes(name) ? cells[0] : name;
+    if (termsOf(label).has(head)) return true;
+    // "Limit per hour" names nothing else that it could count. Under "Seats by plan", neither does a bare number.
+    const other = [...termsOf(label.replace(COUNT, " "))].some((t) => !asked.has(t) && !LOOSE.has(t));
+    return !other && (label.match(COUNT) !== null || (above && /^\D{0,2}\d[\d.,\s]*\p{L}{0,3}$/u.test(cell)));
+  });
+}
+/** A chart's labels in no known order do not say which number belongs to which name. Only one label by itself can. */
+function looseLabels(unit: Unit, terms: string[], asks: Asks[], question: string): boolean {
+  if (unit.slice.kind !== "figure" || !unit.text.startsWith("Chart labels: ")) return false;
+  const thing = thingCounted(question);
+  const head = thing && [...termsOf(thing)].at(-1);
+  return !unit.text.slice(14).split("; ").some((label) => {
+    const held = termsOf(label);
+    return terms.every((t) => held.has(t) || !unit.terms.has(t)) && (!head || held.has(head)) && [...held].some((t) => !terms.includes(t)) && asks.every((a) => a.stated(label, question));
+  });
+}
+/** The words of every point of a chart, worked out once. */
+const chartPoints = new WeakMap<DocSlice, Array<Set<string>>>();
+function pointsOf(slice: DocSlice): Array<Set<string>> {
+  const points = chartPoints.get(slice) ?? slice.text.split("\n").filter(isPoint).map(termsOf);
+  chartPoints.set(slice, points);
+  return points;
+}
+/** A point that states one number for what the question names, when no other point of the chart is about the same. */
+function onlyPoint(unit: Unit, terms: string[]): boolean {
+  if (unit.slice.kind !== "figure" || unit.columns) return false;
+  const named = terms.filter((t) => unit.terms.has(t));
+  if (!named.length || !isPoint(unit.text)) return false;
+  const fresh = unit.text.split("; ").filter((p) => [...termsOf(p)].some((t) => /\d/.test(t) && !terms.includes(t)));
+  return fresh.length === 1 && pointsOf(unit.slice).filter((held) => named.every((t) => held.has(t))).length === 1;
 }
 const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
 /** A value in a row belongs to its column: unlimited seats say nothing about exports. */
@@ -495,7 +604,7 @@ function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): b
   return cellsOf(unit.columns!).some((name, i) => {
     if (i === 0) return false;
     // In a list of settings the row's own label names the value.
-    const label = VALUE_COLUMN.test(name) ? cells[0] : name;
+    const label = VALUE_COLUMN.test(name) || (ask.words.has("many") && MATCHED.includes(name)) ? cells[0] : name;
     return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`, question);
   });
 }
@@ -623,7 +732,7 @@ export class Pool {
       const spoken = all.filter((t) => !STAGING.has(t));
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
-      const asks = ASKS.filter(({ asked }) => asked.test(question.text));
+      const asks = asksOf(question.text);
       const questionNames = namesIn(question.text);
       const names = questionNames.map((n) => [...termsOf(n)]);
       // Token overlap loses the ordering of symbolic names such as X-Y-Z.
@@ -667,19 +776,20 @@ export class Pool {
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         const about = termsOf(`${doc.title} ${doc.url} ${said}`);
         // A row of a chart need not repeat the words that only point at the chart.
-        const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (isMatched(unit) && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
-        const asked = terms.length - (isMatched(unit) ? pointing.length : 0);
+        const point = isMatched(unit) || (terms.some((t) => CHART.has(t)) && onlyPoint(unit, terms));
+        const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (point && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
+        const asked = terms.length - (point ? pointing.length : 0);
         // The page speaks of "contractors" in another line, so a line without them is about someone else.
         const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && !pointing.includes(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
         const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
         // Partial matches spread across separate list items can invent a relation.
-        const splitMatch = !unit.columns && parts.length <= 1 && near + titled.length < terms.length &&
+        const splitMatch = !unit.columns && !(unit.slice.kind === "figure" && isPoint(unit.text)) && parts.length <= 1 && near + titled.length < terms.length &&
           own.length >= 2 && unit.text.includes(";") && unit.text.split(";").every((item) => {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const same = !otherVersion &&
+        const same = !otherVersion && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =

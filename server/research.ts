@@ -12,13 +12,14 @@ import { isHiddenService, refuseHidden, refuseQuestion } from "./guard.js";
 import { appsEnabled, NOTHING_OFFERED } from "./produck-apps.js";
 import { find, normalize, pageId, type AgentRole, type FindSource, type Freshness } from "./engine.js";
 import { LEFT_OUT } from "./orders.js";
-import { givesOrders, missingValue, Pool, questionTerms, shownText, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
+import { givesOrders, leavesBlank, missingValue, Pool, questionTerms, shownText, versionIn, SPEAKER, VISUAL, type Omitted, type Question as Plain, type Ranking, type Unit } from "./evidence.js";
 import { queryTerms } from "./rank.js";
 import { compare } from "./check.js";
 import { allFacts, docsOf, factKey, factsFrom, forget, isLive, publicUrl, recall, remember, reworded, validFact, type Fact } from "./memory.js";
 import { asText, graphView, lookup, relatedTo } from "./links.js";
 import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
+import { isPoint } from "./charts.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
 import { fromSpecialist, fromUpload, LOCAL_COPY, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
@@ -626,6 +627,7 @@ async function askPublicApi(ns: string, state: State, meter: Meter, need: ApiNee
     const limited = err instanceof CallError && (err.status === 403 || err.status === 429);
     const reason = limited ? "rate_limited" : meter.note(err);
     state.steps.push({ step: "source", route: need.api, ok: false, reason });
+    if (limited) state.failures.push({ reason: "site_rate_limited", url: need.api === "github" ? "https://api.github.com/" : "https://api.stackexchange.com/" });
     if (reason === "call_budget" || reason === "deadline") state.done = state.done.filter((d) => d !== "api");
   }
 }
@@ -658,7 +660,9 @@ async function search(state: State, meter: Meter, engine: "exa" | "tavily", open
     const fresh = reachable.filter(
       (r) => !state.read.includes(pageId(r.url)) && !state.leads.some((l) => pageId(l.url) === pageId(r.url)),
     );
-    state.leads.push(...fresh.map((r) => ({ url: r.url, title: r.title })));
+    // The search service lists pages of its own that only answer "too many requests". They are read if there is nothing else.
+    const others = fresh.filter((r) => !/^https?:\/\/(www\.)?exa\.ai\/library\//i.test(r.url));
+    state.leads.push(...(others.length ? others : fresh).map((r) => ({ url: r.url, title: r.title })));
     state.leadsRead = 0;
   } catch (err) {
     const reason = meter.note((err as Error).cause ?? err);
@@ -720,7 +724,11 @@ async function recallFacts(ns: string, state: State, meter: Meter, open: Questio
 /** A question as the caller put it, and the earlier one that stood for it. */
 const inTheirWords = ({ asked, ...q }: State["questions"][number]) => (asked ? { ...q, text: asked, savedAs: q.text } : q);
 
-async function readLeads(ns: string, state: State, meter: Meter): Promise<true> {
+async function readLeads(ns: string, state: State, meter: Meter): Promise<boolean> {
+  // A site that asked us to slow down is not asked for its other pages.
+  const host = (url?: string) => URL.parse(url ?? "")?.hostname;
+  const limiting = new Set(state.failures.flatMap((f) => (f.reason === "site_rate_limited" ? [host(f.url)] : [])));
+  state.leads = state.leads.filter((l) => !limiting.has(host(l.url)));
   const batch = state.leads.splice(0, 2);
   state.leadsRead += batch.length;
   await Promise.all(batch.filter((l) => !state.read.includes(pageId(l.url))).map((l) => readPage(ns, state, meter, l.url, () => state.leads.unshift(l))));
@@ -920,16 +928,20 @@ const leftUnread = ({ docs, failures, pending, leads, notes, chains }: State) =>
 
 /** Words about colour, looks or what is on a screen. Only looking answers these, whatever the text says. */
 const LOOKS = /\bcolou?r|\b(red|orange|yellow|green|blue|purple|pink|black|white|gr[ae]y)\b|\blook(s|ed|ing)?\b|\b(on[- ]?screen|screen|screenshot|slide|frame|image|picture|video|webinar|recording|demo|tour|clip|episode|talk|podcast|shape|arrow|icon|logo)s?\b|\b(dashed|dotted|shaded|highlighted)\b/i;
-/** A chart library's description of one point, such as "plan: Team; sales: 55". */
-const isPoint = (line: string) => {
-  const parts = line.split("; ");
-  return !/^(Image|Chart labels):/.test(line) && parts.every((p) => /^[^:]{1,40}: [^:]{1,60}$/.test(p)) && parts.some((p) => /: [-−]?[$€£¥₹]?\d[\d,.]*( ?(%|\p{L}{1,12}))?\.?$/u.test(p));
-};
 /** A value read from the chart itself: a matched row or a stated point. A table beside a chart may be about something else. */
 function statedValue({ slice, text, columns }: Unit): boolean {
   if (columns) return slice.kind === "figure" && text.startsWith("|");
   // A chart states at least two points. A single such line, or the chart's title, is only a description of it.
   return slice.kind === "figure" && text.slice(0, 120) !== slice.title && isPoint(text) && slice.text.split("\n").some((line) => line !== text && line.slice(0, 120) !== slice.title && isPoint(line));
+}
+
+/** Rows of one live reply fit the question alike, so they keep the app's own order: position 1 or the newest price first. */
+function inOrder<T extends { candidates: Unit[] }>(result: T, docs: State["docs"]): T {
+  const [first] = result.candidates;
+  const live = first && docs[first.doc]?.live && result.candidates.every((u) => u.doc === first.doc && u.columns) ? docs[first.doc] : null;
+  if (!live) return result;
+  const at = (u: Unit) => live.slices.findIndex((s) => s.id === u.slice.id) * 1e6 + u.slice.text.indexOf(u.text);
+  return { ...result, candidates: [...result.candidates].sort((a, b) => at(a) - at(b)) };
 }
 
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
@@ -946,7 +958,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   };
 
   // The best new evidence for every question comes before a second quote for any of them.
-  const results = state.questions.map((q) => ranking.questions.get(q.id)!);
+  const results = state.questions.map((q) => inOrder(ranking.questions.get(q.id)!, docs));
   const order: Unit[] = [];
   // A line already quoted as part of its list is not quoted again.
   const queue = (unit?: Unit) => unit && !order.some((o) => o === unit || (o.slice === unit.slice && o.text.includes(`\n`) && o.text.includes(unit.text))) && order.push(unit);
@@ -985,7 +997,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       const missing = missingValue(q.text, results[i].near.map((u) => u.text));
       gaps.push({
         question: q.id,
-        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.length ? "weak_match" : "missing_evidence",
+        reason: noVersion ? "version_unavailable" : SPEAKER.test(q.text) && !spoken ? "speech_unavailable" : results[i].near.some((u) => leavesBlank(u, q.text) && questionTerms(q.text, "").some((t) => u.terms.has(t))) ? "blank_cell" : results[i].near.length ? "weak_match" : "missing_evidence",
         ...(missing ? { missing } : {}),
         reading: unread ? "incomplete" : "complete",
       });

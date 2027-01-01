@@ -92,7 +92,7 @@ async function readImage(image: Buffer) {
  * Labels on a chart are small and stand alone, so they are read again enlarged and in black and white.
  * A single digit read wrongly would look like a fact, so a second reading has to give exactly the same chart.
  */
-async function addChart(found: Awaited<ReturnType<typeof readImage>>, image: Buffer): Promise<boolean> {
+async function addChart(found: Awaited<ReturnType<typeof readImage>>, image: Buffer, still = false): Promise<boolean> {
   const { words } = found;
   if (!REBUILD || tables(words).length || words.length > 150 || !words.some((w) => /\d|\[unclear\]/.test(w.text))) return false;
   const start = Date.now();
@@ -101,8 +101,14 @@ async function addChart(found: Awaited<ReturnType<typeof readImage>>, image: Buf
   try {
     const read = async (filter: string) =>
       (await ocr(await command("ffmpeg", ["-nostdin", "-v", "error", "-i", "pipe:0", "-vf", filter, "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "pipe:1"], image, until), ["--psm", "11"], until)).words;
-    const chart = chartText(await read("scale=iw*3:-1:flags=lanczos,format=gray,lutyuv=y='if(gt(val,110),255,0)'"));
-    if (chart && chart === chartText(await read("scale=iw*2:-1:flags=lanczos,format=gray"))) found.text = [found.text, chart].filter(Boolean).join("\n\n");
+    let chart = chartText(await read("scale=iw*3:-1:flags=lanczos,format=gray,lutyuv=y='if(gt(val,110),255,0)'"));
+    let confirm = "scale=iw*2:-1:flags=lanczos,format=gray";
+    // Enlarging a high-resolution still can lose digits. Never retry a disagreement.
+    if (!chart && still) {
+      chart = chartText(await read("format=gray"));
+      confirm = "scale=iw*1.5:-1:flags=lanczos,format=gray";
+    }
+    if (chart && chart === chartText(await read(confirm))) found.text = [found.text, chart].filter(Boolean).join("\n\n");
     return false;
   } catch (error) {
     // Without FFmpeg, or out of time, the plain text still stands.
@@ -399,7 +405,7 @@ async function convert() {
     content = pages.map((p) => p.text || "\u2060").join("\f");
   } else if (image) {
     const read = await readImage(bytes);
-    const chartSkippedForTime = (await addChart(read, bytes)) || undefined;
+    const chartSkippedForTime = (await addChart(read, bytes, true)) || undefined;
     pages.push({ page: 1, method: "ocr", lines: read.words, text: read.text, chartSkippedForTime });
     content = read.text;
   } else content = new TextDecoder("utf8", { fatal: true }).decode(bytes);

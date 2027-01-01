@@ -58,6 +58,7 @@ export const GAP_TEXT: Record<string, string> = {
   file_missing: "There is no such file.",
   file_unsupported: "This kind of file cannot be read.",
   snapshot_unavailable: "That saved copy does not exist in this project.",
+  blank_cell: "The row for this was found, but its value is blank.",
   unreadable_input: "This pasted text could not be read. Check that its format matches the one you chose.",
 };
 
