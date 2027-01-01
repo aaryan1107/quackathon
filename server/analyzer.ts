@@ -11,7 +11,8 @@ export interface WarningItem {
     | "blank_shell"| "too_complex"
     | "http_error"
     | "empty_page"
-    | "partial_page"
+    | "partial_page" | "list_cut"
+    | "needs_script"
     | "video_unextracted";
   severity: "high" | "medium" | "low";
   message: string;
@@ -19,7 +20,7 @@ export interface WarningItem {
 
 export interface MediaSlice {
   id: string;
-  kind: "instagram_reel" | "youtube" | "tiktok" | "video_embed" | "twitter_video";
+  kind: "instagram_reel" | "youtube" | "tiktok" | "video_embed" | "twitter_video" | "audio";
   url: string;
   title: string;
 }
@@ -32,11 +33,13 @@ export function isDirectVideoOrSocialUrl(url: string): boolean {
   );
 }
 
+const AUDIO = /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac)(\?|$)/i;
 export function classifyMediaKind(url: string): MediaSlice["kind"] {
   if (/instagram\.com/i.test(url)) return "instagram_reel";
   if (/youtube\.com|youtu\.be/i.test(url)) return "youtube";
   if (/tiktok\.com/i.test(url)) return "tiktok";
   if (/x\.com|twitter\.com/i.test(url)) return "twitter_video";
+  if (AUDIO.test(url)) return "audio";
   return "video_embed";
 }
 
@@ -45,7 +48,7 @@ export function classifyMediaKind(url: string): MediaSlice["kind"] {
 const WALLS: { code: "bot_check" | "cookie_wall" | "paywall"; says: RegExp; message: string }[] = [
   {
     code: "bot_check",
-    says: /\b(verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|(confirm|prove) (that )?you('re| are) (not a (ro)?bot|(a )?human)|i'?m not a robot|checking (your browser|if the site connection is secure)|complete the (captcha|security check)|unusual traffic from your|(enable|turn on) javascript and cookies to continue|press (and|&) hold to confirm)\b|^\W*just a moment\b/i,
+    says: /\b(verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|(confirm|prove) (that )?you('re| are) (not a (ro)?bot|(a )?human)|i'?m not a robot|checking (your browser|if the site connection is secure)|complete the (captcha|security check)|unusual traffic from your|(enable|turn on) javascript and cookies to continue|press (and|&) hold to confirm|pardon our interruption|(sorry, )?you have been blocked|request unsuccessful\. incapsula|client challenge|attention required! \| cloudflare|you don't have permission to access .{1,200} on this server)\b|^\W*just a moment\b/i,
     message: "The site answered with a check for bots instead of the page.",
   },
   {
@@ -95,6 +98,10 @@ export function detectAuthWall(status: number, text: string, html: string): Warn
       message: `Page is gated behind a login wall ("${matched}"), not an empty page.`,
     };
   }
+  // The whole page is a request to switch scripts on.
+  if (text.trim().length < 400 && /\b(?:enable|turn on|activate|requires?|need) javascript\b|\bjavascript (?:is |must be |has to be )?(?:disabled|required|enabled|turned off|not enabled)\b/i.test(text)) {
+    return { code: "blank_shell", severity: "medium", message: "The page needs JavaScript; its content never rendered." };
+  }
   if (text.trim().length < 80 && /<div[^>]+id=["'](?:root|app|__next)["']/i.test(html)) {
     return {
       code: "blank_shell",
@@ -105,24 +112,41 @@ export function detectAuthWall(status: number, text: string, html: string): Warn
   return null;
 }
 
-export function extractPublishedDate($: cheerio.CheerioAPI, html: string): string | null {
-  const metaSelectors = [
-    'meta[property="article:published_time"]',
-    'meta[property="article:modified_time"]',
-    'meta[name="date"]',
-    'meta[name="pubdate"]',
-    'meta[itemprop="datePublished"]',
-    "time[datetime]",
-  ];
-  for (const sel of metaSelectors) {
-    const val = $(sel).first().attr("content") || $(sel).first().attr("datetime");
-    if (val) {
-      const m = val.match(/\d{4}-\d{2}-\d{2}/);
-      if (m) return m[0];
-    }
-  }
-  const jsonLdMatch = html.match(/"date(?:Published|Modified)"\s*:\s*"(\d{4}-\d{2}-\d{2})/i);
-  return jsonLdMatch ? jsonLdMatch[1] : null;
+export interface Picture {
+  url: string;
+  /** What the page says it shows. */
+  label: string;
+}
+/** Pictures the page presents as content. Its words may be worth reading when a question is about a picture. */
+export function detectPictures($: cheerio.CheerioAPI, pageUrl: string): Picture[] {
+  const found = new Map<string, Picture>();
+  $("figure img, main img, article img, img[alt]").each((_, el) => {
+    const img = $(el);
+    if (Number(img.attr("width")) < 200 && !img.attr("srcset")) return; // an icon
+    const sizes = (img.attr("srcset") ?? "").split(/,\s+/).map((s) => s.trim().split(/\s+/)).filter(([u, size]) => u && /^[\d.]+[wx]$/.test(size ?? ""));
+    // Small copies are hard to read, so the largest one is taken.
+    const largest = sizes.sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]))[0]?.[0];
+    const url = URL.parse(largest || img.attr("src") || img.attr("data-src") || "", pageUrl);
+    if (!url || url.protocol !== "https:" || !/\.(png|jpe?g|webp|gif)$/i.test(url.pathname)) return;
+    const label = [img.attr("alt"), img.closest("figure").find("figcaption").first().text(), url.pathname.split("/").at(-1)!.replace(/(%[0-9a-f]{2}|[-_.])+/gi, " ")]
+      .filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!found.has(url.href)) found.set(url.href, { url: url.href, label });
+  });
+  return [...found.values()].slice(0, 20);
+}
+
+const TRANSCRIPT = /^\W*(?:(?:read|view|see|open|download|get|show|the|a|full|complete|episode|video|audio|podcast|interview|text|english) )*transcript\b(?! (?:request|service|fee|order))/i;
+/** What the page itself wrote down of its recordings: caption files and links to a transcript. Better than any listening. */
+export function detectTranscripts($: cheerio.CheerioAPI, pageUrl: string): string[] {
+  const tracks = $("video track[src], audio track[src]").toArray().filter((t) => /^(captions|subtitles)?$/i.test($(t).attr("kind") ?? ""));
+  const english = tracks.filter((t) => /^en\b/i.test($(t).attr("srclang") ?? ""));
+  const links = $("a[href]").toArray().filter((a) => /\.(vtt|srt)$/i.test(URL.parse($(a).attr("href")!, pageUrl)?.pathname ?? "") || TRANSCRIPT.test($(a).text()));
+  const here = pageUrl.split("#")[0];
+  const found = [...(english.length ? english : tracks.slice(0, 1)).map((t) => $(t).attr("src")!), ...links.map((a) => $(a).attr("href")!)]
+    .map((href) => URL.parse(href, pageUrl))
+    .filter((url) => url?.protocol === "https:" && url.href.split("#")[0] !== here)
+    .map((url) => url!.href.split("#")[0]);
+  return [...new Set(found)].slice(0, 8);
 }
 
 export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): MediaSlice[] {
@@ -136,7 +160,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
       id: mediaId(url),
       kind: classifyMediaKind(url),
       url,
-      title: title || `Embedded video (${classifyMediaKind(url)})`,
+      title: title || (classifyMediaKind(url) === "audio" ? "Embedded audio" : `Embedded video (${classifyMediaKind(url)})`),
     });
   };
 
@@ -148,7 +172,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
   const ogVideo = $('meta[property="og:video"]').attr("content") || $('meta[property="og:video:url"]').attr("content");
   if (ogVideo) pushEmbed(ogVideo, "OpenGraph Video");
 
-  $("iframe[src], video source[src], video[src], a[href]").each((_, el) => {
+  $("iframe[src], video source[src], video[src], audio source[src], audio[src], a[href]").each((_, el) => {
     const raw = $(el).attr("src") || $(el).attr("href") || "";
     if (!raw) return;
     let abs = raw;
@@ -157,7 +181,7 @@ export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): Media
     } catch {
       return;
     }
-    if (isDirectVideoOrSocialUrl(abs) || /\.(mp4|webm|m3u8)(\?|$)/i.test(abs)) {
+    if (isDirectVideoOrSocialUrl(abs) || /\.(mp4|webm|m3u8)(\?|$)/i.test(abs) || AUDIO.test(abs)) {
       const label = $(el).attr("title") || $(el).text().trim() || classifyMediaKind(abs);
       pushEmbed(abs, label.slice(0, 80));
     }

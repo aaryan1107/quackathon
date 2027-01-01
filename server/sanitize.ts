@@ -2,6 +2,7 @@
 // Removed text is never echoed back: a warning that quotes the injection is the injection.
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
+import { ordersIn } from "./orders.js";
 
 export type HiddenTechnique =
   | "display-none"
@@ -15,7 +16,9 @@ export type HiddenTechnique =
   | "clipped"
   | "html-comment"
   | "invisible-unicode"
-  | "image-alt";
+  | "image-alt"
+  | "attribute"
+  | "metadata";
 
 export interface HiddenReport {
   /** Hidden elements that held text, by technique. */
@@ -37,11 +40,14 @@ const INSTRUCTION = [
   /^\s*(system|assistant|developer)\s*:/i,
   /\b(system prompt|new instructions?)\b/i,
 ];
-export const looksLikeInstruction = (text: string) => INSTRUCTION.some((re) => re.test(text));
+export const looksLikeInstruction = (text: string) => INSTRUCTION.some((re) => re.test(text)) || ordersIn(text).length > 0;
 
 const INVISIBLE = /[\u200B\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/u;
 export const stripInvisible = (text: string) => text.replace(INVISIBLE, "");
+
+/** Where the written form of text drawn as shapes is kept for the chart reader. */
+export const OUTLINED = "data-outlined-text";
 
 type Decls = Map<string, { value: string; important: boolean }>;
 const PROPS = new Set([
@@ -176,6 +182,11 @@ const NOT_TEXT = new Set(["script", "style", "noscript", "template", "head"]);
 /** Element checks a style sheet may ask for, about two seconds of work. Nothing can interrupt it once it runs. */
 const MAX_STYLE_WORK = 25_000_000;
 
+/** Attributes that hold names, code or addresses. */
+const NOT_WORDS = /^(?:class|style|id|href|src|srcset|sizes|d|points|viewbox|transform|integrity|rel|on\w+|ping|allow|sandbox)$/i;
+const MAX_ATTRIBUTE = 2000;
+const MAX_ATTRIBUTE_CHARS = 400_000;
+
 /** Null when the page's own styles are too much work to resolve, so what they hide is unknown. */
 export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
   const report = emptyReport();
@@ -226,6 +237,8 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
     if (node.type === "comment") {
       const text = (node as unknown as { data: string }).data;
       if (looksLikeInstruction(text)) note(node, "html-comment", text);
+      // matplotlib draws letters as shapes and writes the text they show above them. The chart reader checks it against the shapes.
+      else if (text.length <= 200 && $(node).parent().is("svg g")) $(node).nextAll().first().filter("g").attr(OUTLINED, text.trim());
       $(node).remove();
       return;
     }
@@ -306,6 +319,20 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
       }
     }
   });
+
+  // Nothing below is ever quoted. An order put there is still a sign of what the page is up to.
+  let left = MAX_ATTRIBUTE_CHARS;
+  const ordering = (text: string) => (left -= Math.min(text.length, MAX_ATTRIBUTE)) > 0 && ordersIn(stripInvisible(text.slice(0, MAX_ATTRIBUTE))).length > 0;
+  $("*").each((_, node) => {
+    const el = node as Element;
+    for (const [name, value] of Object.entries(el.attribs ?? {}))
+      if (!NOT_WORDS.test(name) && /\S\s+\S+\s+\S/.test(value.slice(0, MAX_ATTRIBUTE)) && ordering(value)) {
+        note(el, el.name === "meta" ? "metadata" : "attribute", value);
+        $(el).removeAttr(name);
+      }
+  });
+  for (const el of $('script[type="application/ld+json"]').toArray())
+    for (const [, value] of $(el).text().slice(0, MAX_ATTRIBUTE_CHARS).matchAll(/"([^"\\]{20,4000})"/g)) if (ordering(value)) note(el, "metadata", value);
 
   for (const byTechnique of groups.values()) {
     for (const [technique, text] of byTechnique) {

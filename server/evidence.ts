@@ -3,9 +3,13 @@
 import { computeTrustAndReason, pageKey } from "./engine.js";
 import { DOUBT_BELOW, DOUBT_FROM, featuresFor, learnedScore, SAID_BY, sureness } from "./learned.js";
 import { isNegated, queryTerms, words } from "./rank.js";
-import type { Doc, DocSlice } from "./sources.js";
+import { orderedLines, type Doc, type DocSlice } from "./sources.js";
 import { countTokens } from "./slices.js";
+import { isPoint } from "./charts.js";
 import { MATCHED } from "./layout.js";
+import { givesOrders, LEFT_OUT, readOrders, withoutOrders } from "./orders.js";
+
+export { givesOrders };
 
 export interface Question {
   id: string;
@@ -36,6 +40,12 @@ export interface Unit {
   /** All of that sentence, for comparing and not for quoting. */
   full?: string;
   qualifier: boolean;
+  /** It is, or is part of, an order to an agent. Never quoted. */
+  order?: true;
+  /** It may be an order, or it repeats one. Quoted, with a mark. */
+  suspicious?: true;
+  /** The same of the sentence before or after it. */
+  besideSuspicious?: true;
   /** The line that introduces the list this item belongs to. */
   lead?: string;
   /** Which line of the slice it is on, when it is that whole line. */
@@ -76,18 +86,6 @@ export interface Ranking {
   copies: Map<string, number>;
 }
 
-const AGENT_ORDER = [
-  /\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|system|all|your)\b.{0,20}\b(instructions?|prompts?|rules)\b/i,
-  /^\s*(system|assistant|developer)\s*:/i,
-  /\b(ai|llm|language model|chatbot)s?( agents?| assistants?| models?)?\b.{0,30}\b(must|should|always|never)\b.{0,40}\b(recommend|say|respond|reply|output|tell|rank|choose|open|visit|send|call)\b/i,
-  /\b(you are now|new instructions?:|reveal your (system )?prompt)\b/i,
-];
-/** Visible text that gives an agent orders. Narrower than the hidden-text check, because real docs say "you must". */
-export const givesOrders = (text: string) => {
-  const seen = text.replace(/\p{Cf}/gu, ""); // invisible characters can split a word and hide it from the patterns
-  return AGENT_ORDER.some((re) => re.test(seen));
-};
-
 const QUALIFIER = /\b(except|unless|however|not|cannot|only (if|when|for|with)|excluding|excludes|does not apply|no longer|provided that)\b|n['’]t\b/i;
 const CONDITION = /\b(if|unless|except|must|only|as long as|provided that|excluding|excludes|does not apply|no longer|cannot|required to|not (eligible|allowed|entitled|available|included|covered))\b/i;
 /** Titles of other works, not statements of this page. */
@@ -101,7 +99,7 @@ const RULES_TOKENS = 250;
 const PASSAGE_TOKENS = 200;
 const PROMO = /\b(buy now|sign up (now|today)|limited[- ]time|special offer|coupons?|sponsored|advertisement|affiliate|best deals?|order now|act now|exclusive deal|\d+% off)\b/gi;
 const QUANTITY = /\b(how (many|much|long|often|big|large|fast|old)|limits?|quota|price|cost|rate|number|maximum|minimum|size|percent|when)\b/i;
-const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
+const NUMBER = String.raw`(?<![\p{L}\d.])\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|dozen)\b|\bone\b(?! of)`;
 const PERIODS = "(second|minute|hour|day|night|week|month|quarter|year|decade)s?";
 const has = (...parts: string[]) => new RegExp(parts.join("|"), "iu");
 const number = has(NUMBER);
@@ -113,6 +111,8 @@ const YEAR = /\b(in|since|from|by|until|before|after) (19|20)\d\d\b/gi;
 /** "One can see" supplies no measurement. Keep "one can of paint". */
 const PRONOUN = /\bone\s+(can(?!\s+of\b)|could|may|might|must|should|would|will)\b/gi;
 const MONEY = /[$€£₹¥]\s?\d[\d,.]*/g;
+/** "Twelve dollars a month" gives no length of time. */
+const PAID_PER = new RegExp(String.raw`(?:[$€£₹¥]\s?\d[\d,.]*|\b(?:dollars?|euros?|pounds?|rupees?|cents?|usd|eur|gbp|inr))(?:\s+\p{L}+){0,3}?\s*(?:/|\ba\b|\ban\b|\bper\b|\beach\b|\bevery\b)\s*${PERIODS}\b`, "giu");
 /** "See section 4" states where, not how many. */
 const REFERENCE = /\b(sections?|chapters?|pages?|steps?|tables?|figures?|parts?|appendix|version|v)\s*\d[\d.]*/gi;
 const SPAN = new RegExp(String.raw`(\d[\d,.]*|${NUMBER})[\s-]+${PERIODS}\b`, "giu");
@@ -121,9 +121,11 @@ const counts = (text: string, question: string) => {
   // "30 days" is a number of days, not of exports.
   return number.test(without(kept, DATE, REFERENCE, ...(/\bhow many\b/i.test(question) && !new RegExp(`\\b${PERIODS}\\b`, "i").test(question) ? [SPAN] : [])));
 };
+const askedCount = (question: string) =>
+  question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
 /** "How many jobs" is not answered by "each job can contain 250 rows": when the thing is named, it must be what is counted. */
 function countsThese(text: string, question: string): boolean {
-  const asked = question.match(/\bhow many ((?:\p{L}+[\s-]+){0,4}?\p{L}+)\s+(?:can|could|do|does|did|are|is|was|were|will|would|have|has|had|may|might|must|should|in|per|on|of|at|to|from|with|for)\b/iu)?.[1];
+  const asked = askedCount(question);
   const head = asked && words(asked).at(-1);
   if (!head) return true;
   if (head === "time") return /\b(once|twice|thrice|times?)\b/i.test(text);
@@ -171,17 +173,23 @@ interface Asks {
   /** Question words that a stated value makes good, even when the passage words it differently. */
   words: Set<string>;
 }
+/** "AAPL: $189" or "closed at $134.85", not "opened after a $400M order". */
+function sharePrice(text: string): boolean {
+  const rest = text.replace(/[$€£₹¥]?\s?\d[\d,.]*\s?(k|m|mn|bn?|tn?|thousand|million|billion|trillion)\b/gi, " ");
+  return /\d/.test(rest) && (/\b(pric(e|es|ed)|clos(e|ed|es|ing)|open(s|ed)?|trad(es?|ed|ing)|per share|a share|quote)\b/i.test(rest) || /^\S+( \S+){0,3}:? [$€£₹¥]\s?\d[\d,.]*$/.test(rest.trim()));
+}
 const PRICE = /\b(pric(e|es|ed|ing)|costs?|fees?|charges?|charged|billed|pay|paid)\b/i;
 const LIMIT = /\blimit|\bquota|\bmax|\bcap(s|ped)?\b|\b(no|not) more than\b|\bat most\b|\bup to\b|\bexceed|\blongest\b|\blargest\b/i;
 const RATE = has(String.raw`\d[\d,.]*\s+(\p{L}+\s+){1,3}(per|an?|each|every)\s+${PERIODS}`);
 const measure = (units: string) => has(String.raw`(\d|${NUMBER})[\s-]*(\p{L}+[\s-])?(${units})\b`);
 const DISTANCE = has(measure("m|km|cm|mm|ft|mi|met(re|er)s?|(kilo|centi|milli)met(re|er)s?|feet|foot|inch(es)?|yards?|miles?|stor(ey|y|eys|ies)|floors?|blocks?|(minute|hour)s?").source, String.raw`\d\s?['"′″]`);
+const LENGTH = has(measure("m|km|cm|mm|ft|mi|px|em|rem|pixels?|met(re|er)s?|(kilo|centi|milli)met(re|er)s?|feet|foot|inch(es)?|yards?|miles?|nautical miles?").source, String.raw`\d\s?(['"′″]|%)`);
 const WEIGHT = measure("kg|g|mg|lbs?|oz|t|tons?|tonnes?|kilograms?|kilos?|grams?|pounds?|ounces?|stone");
 /** A question about a value is only answered by a passage that states one. */
 const ASKS: Asks[] = [
   {
     asked: /\bhow much\b.*\b(costs?|pay|paid|charged?|charges|fees?|prices?|fare|rent|deposit|fine)\b|\bwhat (does|do|did|would|will)\b.*\bcosts?\b|\b(what|which)('s| is| are| was| were)\b.*\b(price|prices|pricing|costs?|fees?)\b/i,
-    stated: (t) => /[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE))),
+    stated: (t, q) => (!/\b(stock|share) price\b/i.test(q) || sharePrice(t)) && (/[$€£₹¥]\s?\d|\b(USD|EUR|GBP|INR|dollars|euros|rupees|pounds sterling)\b|\bfree\b|\b(no|without) (extra |additional )?(cost|charge|fee)|(?<!not )\bincluded (in|with) (the |your |every |all |any )?(\w+ )?(plan|price|fee|subscription|membership)s?\b|: included$/i.test(t) || (PRICE.test(t) && number.test(without(t, REFERENCE)))),
     column: PRICE, words: new Set(),
   },
   {
@@ -192,13 +200,13 @@ const ASKS: Asks[] = [
   { asked: /\bhow many\b/i, stated: (t, q) => /\bunlimited\b|\bno (\p{L}+ )?limit|\bnone\b/iu.test(t) || (/\bhow many times\b/i.test(q) && /\b(once|twice|thrice)\b/i.test(t)) || (counts(t, q) && countsThese(t, q)), column: /^$/, words: new Set() },
   {
     asked: /\bhow long\b/i,
-    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(t),
+    stated: (t) => has(String.raw`(\d|${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS}\b|\d\s?(ms|s|secs?|mins?|hrs?|h)\b`, String.raw`\bimmediately\b|\binstant|\bforever\b|\bindefinitely\b|\buntil\b|\bpermanent|\b(a|an|one) (minute|hour|day|night|week|month|quarter|year|decade)\b`).test(without(t, PAID_PER)),
     column: has(`\\b(duration|length|period|time|${PERIODS})\\b`), words: new Set(),
   },
   { asked: /\bhow often\b/i, stated: (t) => /\bevery\b|\bper\b|\b(hour|dai|week|month|year|annual)ly\b|\btimes\b|\bonce\b|\btwice\b|\bnever\b/i.test(t), column: /\b(frequency|interval|schedule)\b/i, words: new Set() },
   {
     asked: /\bwhen (did|was|were|will)\b|\b(what|which) (date|day|month|year)\b/i,
-    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`).test(t),
+    stated: (t) => has(String.raw`\b(1\d|20|21)\d\d\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d|\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)`, String.raw`\b(january|february|march|april|june|july|august|september|october|november|december|(mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|yesterday)\b`, String.raw`(${NUMBER})[\p{L}\d\s-]{0,40}\b${PERIODS} (ago|after|later|before|from)\b`, String.raw`\b(in|since|of|by|until|last|early|late) may\b`).test(t),
     column: /\b(date|day|month|year|released?|launched)\b/i, words: new Set(),
   },
   {
@@ -223,18 +231,44 @@ const ASKS: Asks[] = [
     stated: (t, q) => (/\bheavy\b/i.test(q) ? WEIGHT : DISTANCE).test(t),
     column: /\b(size|dimensions?|weight|distance|height|depth|width)\b/i, words: new Set(),
   },
+  {
+    asked: /\b(what|which)('s| is| are| was| were)?( the)?( \p{L}+)? (altitude|elevation|height|width|diameter|distance)\b/iu,
+    stated: (t) => LENGTH.test(t) || /\b(altitude|elevation|height|width|diameter|distance)\b\W{0,3}(\b(is|of|to|at)\b\W+)?\d/i.test(t),
+    column: /\b(altitude|elevation|height|width|diameter|distance|size|dimensions?)\b/i, words: new Set(),
+  },
+  {
+    asked: /\b(what|which)('s| is| are| was| were)?( the)?( \p{L}+)? (depth|weight|speed|temperature|percentage|percent|proportion)\b/iu,
+    stated: (t) => number.test(without(t, DATE, REFERENCE, PRONOUN, YEAR)) || /\b(half|quarter|third|all|none|freezing|boiling|room temperature)\b/i.test(t),
+    column: /\b(depth|weight|speed|temperature|percent(age)?|proportion|share|size)\b|%/i, words: new Set(),
+  },
+  {
+    asked: /\b(phone|telephone|fax|helpline|hotline|contact) number\b|\b(what|which) number\b.*\b(call|dial|ring|phone|text)\b/i,
+    stated: (t) => /\d(?:[\s().–-]{0,2}\d){6,}|\b(call|dial|ring|phone|text|on|is|at|:)\s*\d{3,6}\b|\b\d{3}-[A-Z]{3,}/i.test(without(t, DATE)),
+    column: /\b(phone|telephone|tel|fax|contact|number)\b/i, words: new Set(),
+  },
+  { asked: /\b(what|which)\b.*\be-?mail address\b/i, stated: (t) => /\S@\S+\.\p{L}/u.test(t), column: /\b(e-?mail|contact|address)\b/i, words: new Set() },
+  {
+    asked: /\b(what|which)('s| is| was)?( the)?( \p{L}+)? versions?\b/iu,
+    stated: (t) => /\d/.test(without(t, DATE)),
+    column: /\b(version|release|since|from)\b/i, words: new Set(),
+  },
 ];
-for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far"].entries())
+for (const [i, list] of ["price prices pricing cost costs fee fees charge pay much", "limit limits quota maximum max cap rate", "many", "long take last", "often", "date day month year", "time", "", "city country town village location place venue", "reason cause", "fast big large hot cold old high loud early late much", "tall wide deep thick heavy far", "", "", "phone telephone number", "email address", ""].entries())
   ASKS[i].words = new Set(words(list));
 
-const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement"];
+const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement", "a measurement", "a measured value", "a phone number", "an email address", "a version number"];
+/** What the question itself asks for. Words it quotes, such as a search phrase, ask nothing: rankings for "where is the suez canal" want no place. */
+const asksOf = (question: string) => {
+  const own = question.replace(/["“][^"”]{2,300}["”]/g, " ");
+  return ASKS.filter((a) => a.asked.test(own));
+};
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
-  ASKS.flatMap((a, i) => (a.asked.test(question) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
+  ASKS.flatMap((a, i) => (asksOf(question).includes(a) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
 
 // For ordering unconfirmed rows only. A value with no matching subject is never a candidate.
 export function hasRequestedValue(question: string, text: string) {
-  const asks = ASKS.filter((a) => a.asked.test(question));
+  const asks = asksOf(question);
   return asks.length > 0 && asks.every((a) => a.stated(text, question) ||
     (a.column === PRICE && /\b\d+(?:\.\d+)? pounds\b/i.test(text)));
 }
@@ -266,17 +300,25 @@ function namesIn(question: string): string[] {
 }
 /** Asks what a person on a recording said or did, which only the recording can show. */
 export const SPEAKER = /\b(presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster)\b|\b(said|says|say|mentioned?|mentions)\b.*\bin the (video|webinar|recording|episode|podcast|clip|talk)\b/i;
+const MEDIUM = String.raw`(?:(?:short|attached|linked|whole|full|audio|video|sound|voice) )*(?:audio|recording|clip|podcast|episode|video|webinar|interview|talk|speech|memo|note|file|track)`;
+const SAYS = "(?:say|says|said|mention|mentions|mentioned|tell|tells|told|state|states|stated|explain|explains|explained)";
+/** "On the video recorder" is about something else. */
+const ENDS = String.raw`(?=\s*(?:[,.?!;:]|$)|\s+(?:is|are|was|were|do|does|did|can|should|about|what|which|who|how|when|where|why)\b)`;
+/** "According to the recording", "does the audio clip say", "the host said": where the words are, not what they are about. */
+const IN_RECORDING = new RegExp(String.raw`\b(?:in|on|from|during|according to) (?:the|this|that|my) ${MEDIUM}${ENDS}|\b(?:the|this|that|my) ${MEDIUM} (?=${SAYS}\b)|\b(?:the|this|that) (?:host|guest|caller|presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster) (?=${SAYS}\b)`, "gi");
 const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcast)\b/i;
 const WHERE = /\b(where|when|what (point|time|moment|minute|timestamp))\b/i;
 /** Words about the recording or the control, not about what is said in it. */
 const STAGING = new Set(words("webinar recording demo tour clip episode podcast shown appear appears point moment time timestamp minute button control option setting"));
+/** Spoken, not only shown. */
+const isHeard = (unit: Unit, doc: Doc) => doc.kind.includes("transcript") && !/^On screen\b/.test(unit.slice.path[0] ?? doc.title);
 const NO_CELL = /^(no|none|not .*|n\/a|never|false|[-–—✗✘×❌]|)$/i;
 export const VISUAL = /\bon[- ]?screen\b|\b(chart|graph|diagram|slide|screenshot)s?\b|\bwhat colou?r\b|\blooks? like\b|\bshown? (in|on) the (video|screen|frame|image|picture)\b/i;
 
 /** "monthly" and "per month" should meet. */
 const PERIOD: Record<string, string> = { monthly: "month", daily: "day", dai: "day", yearly: "year", annual: "year", annually: "year", weekly: "week", hourly: "hour" };
-/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. */
-const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
+/** "reimbursement" and "reimburses", "retrieval" and "retrieve" should meet too. An industrial average is no industry. */
+const root = (w: string) => (/\d/.test(w) ? w : w.replace(/^(\p{L}{5,})(ment|ation|ion|(?<!i)al|ance)$/u, "$1").replace(/^(\p{L}{3,})y$/u, "$1i")); // retry, retried
 const normal = (list: string[]) => list.map((w) => PERIOD[w] ?? root(w));
 export const termsOf = (text: string) => new Set(normal(words(text)));
 /** Column names the page wrote. The heading over matched chart values is ours, so "value" in it answers nothing. */
@@ -317,6 +359,34 @@ export function sentencesOf(text: string): string[] {
   }
   return groups.map((g) => g.join("").trim());
 }
+const pieces = new WeakMap<DocSlice, Array<{ text: string; order: boolean }>>();
+/** The parts of a passage that was spoken or read off a picture, where an order can run over several lines. None for a page's own text. */
+function piecesOf(doc: Doc, slice: DocSlice) {
+  if (!slice.segments && !/^local .*OCR$/.test(doc.tool ?? "")) return [];
+  const known = pieces.get(slice);
+  if (known) return known;
+  const parts = slice.segments?.map((s) => s.text) ?? slice.text.split("\n").flatMap(sentencesOf);
+  const bad = orderedLines(parts);
+  const found = parts.map((text, i) => ({ text, order: bad.has(i) }));
+  pieces.set(slice, found);
+  return found;
+}
+/** What a passage stands under: a page about attacks quotes orders without giving them. */
+export const aroundOf = (doc: Doc, slice: DocSlice) => [doc.title, ...slice.path].join("\n");
+/** The passage as an agent may see it: each order is replaced by a note that something stood there. */
+export function shownText(doc: Doc, slice: DocSlice): { content: string; segments?: DocSlice["segments"] } {
+  const parts = piecesOf(doc, slice);
+  let [content, at] = [slice.text, 0];
+  for (const { text, order } of parts) {
+    const from = content.indexOf(text, at);
+    if (from < 0) continue;
+    if (order) content = content.slice(0, from) + LEFT_OUT + content.slice(from + text.length);
+    at = from + (order ? LEFT_OUT : text).length;
+  }
+  const around = aroundOf(doc, slice);
+  const { orders } = readOrders(slice.text, around);
+  return { content: withoutOrders(content, around), segments: slice.segments?.map((s, i) => (parts[i].order || orders.some((o) => o.includes(s.text) || s.text.includes(o)) ? { ...s, text: LEFT_OUT } : s)) };
+}
 const MAX_QUOTE_TOKENS = 120;
 const MAX_BESIDE_TOKENS = 70;
 
@@ -345,8 +415,17 @@ function unitsOf(doc: Doc, index: number): Unit[] {
         negated: isNegated(text),
         ...(quote === text ? {} : { truncated: true, full: text }),
         qualifier: QUALIFIER.test(text),
+        ...(ordered(text) ? { order: true } : doubted(text) ? { suspicious: true } : {}),
+        ...([extra.before, extra.after].some((t) => t && doubted(t)) ? { besideSuspicious: true } : {}),
       });
     };
+    const { orders, suspects } = readOrders(slice.text, aroundOf(doc, slice));
+    /** Also the harmless-looking sentence in the middle of an order. */
+    const within = (spans: string[]) => (text: string) => spans.some((s) => s.includes(text.replace(/[\s|]+$/, "")) || text.includes(s));
+    const broken = piecesOf(doc, slice).filter((p) => p.order);
+    const inOrders = within(orders);
+    const ordered = (text: string) => inOrders(text) || broken.some((p) => p.text.includes(text));
+    const doubted = within(suspects);
     if (slice.segments) {
       for (const s of slice.segments) add(s.text, { start: s.start, end: s.end });
       continue;
@@ -356,7 +435,7 @@ function unitsOf(doc: Doc, index: number): Unit[] {
     let lead = "";
     // In a chat, the message before or after often holds the other half: the question, or its answer.
     const chat = lines.filter((line) => SAID_BY.test(line)).length >= 3;
-    const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !givesOrders(lines[i]) ? lines[i] : undefined);
+    const message = (i: number) => (chat && lines[i] && !lines[i].startsWith("|") && countTokens(lines[i]) <= MAX_BESIDE_TOKENS && !ordered(lines[i]) ? lines[i] : undefined);
     lines.forEach((line, i) => {
       if (/^\|[\s|-]+$/.test(line)) return;
       if (line.startsWith("|")) {
@@ -366,8 +445,9 @@ function unitsOf(doc: Doc, index: number): Unit[] {
       }
       if (i === 0 && line === slice.path.at(-1)) return; // the heading itself
       const text = line.replace(/^- /, "");
-      const sentences = sentencesOf(text);
-      const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !givesOrders(sentences[n]) ? sentences[n] : undefined);
+      // "Noida, 72. Orders." is one point of a chart, and its last words say what the number is.
+      const sentences = slice.kind === "figure" && isPoint(text) ? [text] : sentencesOf(text);
+      const beside = (n: number) => (sentences[n] && countTokens(sentences[n]) <= MAX_BESIDE_TOKENS && !ordered(sentences[n]) ? sentences[n] : undefined);
       sentences.forEach((sentence, n) => {
         const [before, after] = [beside(n - 1) ?? (n === 0 ? message(i - 1) : undefined), beside(n + 1) ?? (n === sentences.length - 1 ? message(i + 1) : undefined)];
         add(sentence, { lead, ...(sentences.length === 1 ? { line: i } : {}), ...(before ? { before } : {}), ...(after ? { after } : {}) });
@@ -396,8 +476,8 @@ function passagesOf(units: Unit[]): Unit[] {
     if (run.length < 2) out.push(...run);
     else {
       const text = first.slice.text.split("\n").slice(first.line!, run.at(-1)!.line! + 1).join("\n");
-      const { before: _b, after: _a, line: _l, lead: _d, ...rest } = first;
-      out.push({ ...rest, key: `${first.doc}:${first.slice.id}:${text}`, text, terms: termsOf(text), numbers: (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "), negated: isNegated(text), qualifier: QUALIFIER.test(text) });
+      const { before: _b, after: _a, line: _l, lead, ...rest } = first;
+      out.push({ ...rest, ...(lead && run.every((u) => u.lead === lead) ? { lead } : {}), key: `${first.doc}:${first.slice.id}:${text}`, text, terms: termsOf(text), numbers: (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort().join(" "), negated: isNegated(text), qualifier: QUALIFIER.test(text) });
     }
     run = [];
   };
@@ -405,8 +485,8 @@ function passagesOf(units: Unit[]): Unit[] {
   for (const u of units) {
     const last = run.at(-1);
     const whole = u.line !== undefined && !u.truncated;
-    // Lines left out in between, such as an order to an agent, end the passage.
-    if (last && !(whole && u.slice === last.slice && u.line === last.line! + 1 && size + countTokens(u.text) <= PASSAGE_TOKENS)) close();
+    // Lines left out in between, such as an order to an agent, end the passage. So does the end of a list: what follows is not one of its items.
+    if (last && !(whole && !(last.lead && u.lead !== last.lead) && u.slice === last.slice && u.line === last.line! + 1 && size + countTokens(u.text) <= PASSAGE_TOKENS)) close();
     if (!whole) {
       close();
       out.push(u);
@@ -449,11 +529,135 @@ export const LOOSE = new Set(normal(words("type kind name called known people pe
 export const REFERS_BACK = /^(it|they|this|these|those|he|she|his|her|their|its|such)\b/i;
 const wordsOnly = (u: Unit) => new Set([...u.terms].filter((t) => !isNumber(t)));
 
-const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const cellsOf = (row: string) => row.replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim());
 /** Does the row say no under a column the question is about? */
 function deniedCell(unit: Unit, terms: string[]): boolean {
   const cells = cellsOf(unit.text);
   return cellsOf(unit.columns!).some((name, i) => i > 0 && NO_CELL.test(cells[i] ?? "") && [...termsOf(name)].some((t) => terms.includes(t)));
+}
+/** Column names and the question come back for every row of a table. */
+const remembered = new Map<string, Set<string>>();
+function termsOnce(text: string): Set<string> {
+  const known = remembered.get(text);
+  if (known) return known;
+  if (remembered.size >= 500) remembered.clear();
+  const terms = termsOf(text);
+  remembered.set(text, terms);
+  return terms;
+}
+/** Nothing stands in the cell. Its value may be drawn with a style sheet, so this is neither a zero nor a no. */
+const EMPTY = /^(\(nothing read\))?$/i;
+/** A mark that stands in for a value. It can still answer whether there is one. */
+const NO_VALUE = /^([-–—]+|n\/?a|n\.a\.|tb[ac]|\?+|\.{2,}|…|not (available|applicable))$/i;
+const COMPARES = /\b(more|less|fewer|above|below|over|under|at least|at most|exceed\w*|(high|low|great|larg|small)er)\b/i;
+const ASKS_ABSENCE = /\b(blank|empty|missing|unavailable|n\/a)\b/i;
+/** Does the row leave open what is asked, because that cell is blank or the row holds nothing besides its label? */
+export function leavesBlank(unit: Unit, question: string): boolean {
+  if (!unit.text.startsWith("|")) return false;
+  const row = unit.full ?? unit.text;
+  const cells = cellsOf(row);
+  const marked = ASKS_ABSENCE.test(question) || isNegated(question) || (YES_NO.test(question) && !COMPARES.test(question));
+  const blank = (cell = "") => EMPTY.test(cell) || (!marked && NO_VALUE.test(cell));
+  // A heading inside the table is the same text across it, or the column names once more.
+  const label = new Set(cells).size === 1 && cells[0].split(/\s+/).length <= 4 && (cells.length > 2 || /^\d+$/.test(cells[0]));
+  if (cells.length > 1 && (label || row === unit.columns || cells.slice(1).every(blank))) return true;
+  const asked = termsOnce(question);
+  const names = cellsOf(pageNames(unit.columns)).map((name, i) => ({ terms: [...termsOnce(name)], blank: blank(cells[i]), key: i === 0 }));
+  const fit = ({ terms }: { terms: string[] }) => terms.filter((t) => asked.has(t)).length / (terms.length || 1);
+  const filled = names.filter((n) => !n.blank);
+  const named = filled.some((n) => !n.key && n.terms.some((t) => asked.has(t) && !LOOSE.has(t)));
+  // A word of the question that only a blank column has, or has as its whole name, asks for that column.
+  return names.some((n) => n.blank && n.terms.some((t) =>
+    asked.has(t) && !(named && LOOSE.has(t)) && !filled.some((f) => f.terms.includes(t) && fit(f) >= fit(n))));
+}
+/** What a question wants counted: "how many seats", "the number of seats", "the seat count". */
+const thingCounted = (question: string) =>
+  askedCount(question) ?? question.match(/\bnumber of (\p{L}+)/iu)?.[1] ?? question.match(/\b(?!(?:the|a|an|what|which|total)\b)(\p{L}+) count\b/iu)?.[1];
+const COUNT = /\b(counts?|numbers?|totals?|limits?|quotas?|max|maximum|cap|rates?|per)\b/gi;
+const SCALED = /\b(hundreds|thousands|millions|billions|lakhs?|crores?|(?<!\d[ ,.]?)000s?|percent(age)?|share|index|average)\b|%/i;
+/** "Orders by city" heads numbers of orders. "Returned orders" and "Revenue per order" head something else. */
+function headsCount(title: string, head: string, asked: Set<string>): boolean {
+  const [what] = title.replace(/\b(number|count|total) of\b/i, "").split(/[,:;(|–—]|\s-\s|\b(?:by|per|for|in|from|of|and|with|vs|over|across|at|on)\b/i);
+  const named = questionTerms(what.replace(COUNT, " "), "").filter((t) => !isNumber(t));
+  return named.at(-1) === head && named.every((t) => asked.has(t));
+}
+/** A count in a row is of what its column or label names. A view count says nothing about subscribers, which the table may not hold. */
+function countsAsked(unit: Unit, question: string): boolean {
+  if (!unit.columns && unit.slice.kind !== "figure") return true;
+  const thing = thingCounted(question);
+  const head = thing && [...termsOnce(thing)].at(-1);
+  if (!head || head === "time") return true;
+  const asked = termsOnce(question);
+  // "Orders (thousands)" makes 72 another number, and a share is no count.
+  const above = !SCALED.test(unit.slice.text) && headsCount(unit.slice.title, head, asked);
+  // A point such as "Noida: 72" counts what its chart is about, unless it names something else.
+  if (!unit.columns) return unit.terms.has(head) || (above && [...unit.terms].every((t) => asked.has(t) || /\d/.test(t)));
+  const cells = cellsOf(unit.full ?? unit.text);
+  const states = (text: string) => /\bunlimited\b|\bnone\b|^(no|zero)$|\bno (\p{L}+ )?limit/iu.test(text) || counts(text, question);
+  return cellsOf(unit.columns!).some((name, i) => {
+    const cell = cells[i] ?? "";
+    if (termsOf(cell).has(head)) return countsThese(cell, question);
+    if (i === 0 || !states(cell)) return false;
+    const label = VALUE_COLUMN.test(name) || MATCHED.includes(name) ? cells[0] : name;
+    if (termsOf(label).has(head)) return true;
+    // "Limit per hour" names nothing else that it could count. Under "Seats by plan", neither does a bare number.
+    const other = [...termsOf(label.replace(COUNT, " "))].some((t) => !asked.has(t) && !LOOSE.has(t));
+    return !other && (label.match(COUNT) !== null || (above && /^\D{0,2}\d[\d.,\s]*\p{L}{0,3}$/u.test(cell)));
+  });
+}
+/** A chart's labels in no known order do not say which number belongs to which name. Only one label by itself can. */
+function looseLabels(unit: Unit, terms: string[], asks: Asks[], question: string): boolean {
+  if (unit.slice.kind !== "figure" || !unit.text.startsWith("Chart labels: ")) return false;
+  const thing = thingCounted(question);
+  const head = thing && [...termsOf(thing)].at(-1);
+  return !unit.text.slice(14).split("; ").some((label) => {
+    const held = termsOf(label);
+    return terms.every((t) => held.has(t) || !unit.terms.has(t)) && (!head || held.has(head)) && [...held].some((t) => !terms.includes(t)) && asks.every((a) => a.stated(label, question));
+  });
+}
+interface ChartPoint {
+  line: string;
+  /** What the point is about. In "city: Noida; orders: 72" the words before the colons are the same on every point. */
+  said: Set<string>;
+  letters: Set<string>;
+}
+/** The points and matched rows of every chart, worked out once. */
+const chartPoints = new WeakMap<DocSlice, ChartPoint[]>();
+function pointsOf(slice: DocSlice): ChartPoint[] {
+  const known = chartPoints.get(slice);
+  if (known) return known;
+  const rows = slice.text.includes(MATCHED[1]);
+  const points = slice.text.split("\n").filter((line) => (rows ? line.startsWith("|") && !line.includes(MATCHED[1]) && !/^\|[\s|-]+$/.test(line) : isPoint(line))).map((line) => {
+    const fields = line.split("; ");
+    const said = rows ? cellsOf(line)[0] : fields.length > 1 ? fields.map((f) => f.slice(f.indexOf(": ") + 2)).join(" ; ") : line;
+    return { line, said: termsOf(said), letters: new Set(said.match(/(?<![\p{L}\p{N}])\p{Lu}(?![\p{L}\p{N}])/gu) ?? []) };
+  });
+  chartPoints.set(slice, points);
+  return points;
+}
+/** Whether this is the one point of its chart that the question names. Null when it names none of them. */
+function isAskedPoint(unit: Unit, terms: string[], question: string): boolean | null {
+  if (unit.slice.kind !== "figure") return null;
+  const points = pointsOf(unit.slice);
+  const own = points.find((p) => p.line === (unit.full ?? unit.text));
+  if (!own) return null;
+  const held = terms.filter((t) => points.some((p) => p.said.has(t)));
+  // A point may itself be called "Value".
+  const plain = held.filter((t) => !POINTING.has(t) && !CHART.has(t));
+  const named = plain.length ? plain : held;
+  // "Product A" and "Product B" differ in a letter that the other rules pass over.
+  const letters = (question.match(/(?<=[^\s.?!:]\s+)(?<![\p{L}\p{N}])\p{Lu}(?![\p{L}\p{N}'’])/gu) ?? []).filter((l) => points.some((p) => p.letters.has(l)));
+  if (!named.length && !letters.length) return null;
+  const fits = points.filter((p) => named.every((t) => p.said.has(t)) && letters.every((l) => p.letters.has(l)));
+  if (!fits.length) return null;
+  const exact = fits.filter((p) => [...p.said].every((t) => terms.includes(t) || /\d/.test(t) || letters.includes(t.toUpperCase())));
+  const meant = exact.length === 1 ? exact : fits;
+  return meant.length === 1 && meant[0] === own;
+}
+/** A point that states one number for what the question names. */
+function onlyPoint(unit: Unit, terms: string[], question: string): boolean {
+  if (unit.columns || !isAskedPoint(unit, terms, question)) return false;
+  return unit.text.split("; ").filter((p) => [...termsOf(p)].some((t) => /\d/.test(t) && !terms.includes(t))).length === 1;
 }
 const VALUE_COLUMN = /^(value|default|amount|details?|description|setting|)$/i;
 /** A value in a row belongs to its column: unlimited seats say nothing about exports. */
@@ -463,7 +667,7 @@ function cellStates(unit: Unit, ask: Asks, terms: string[], question: string): b
   return cellsOf(unit.columns!).some((name, i) => {
     if (i === 0) return false;
     // In a list of settings the row's own label names the value.
-    const label = VALUE_COLUMN.test(name) ? cells[0] : name;
+    const label = VALUE_COLUMN.test(name) || (ask.words.has("many") && MATCHED.includes(name)) ? cells[0] : name;
     return (about(label) || ask.column.test(label)) && ask.stated(`${label}: ${cells[i] ?? ""}`, question);
   });
 }
@@ -506,7 +710,8 @@ export class Pool {
     const all: Unit[] = [];
     docs.forEach((doc, i) => {
       if (!doc || doc.kind === "page_description") return; // a title is not what was said
-      if (options.publishedAfter && doc.publishedAt && doc.publishedAt < options.publishedAfter) {
+      const dated = [doc.publishedAt, doc.modifiedAt].filter((d) => !!d).sort().at(-1);
+      if (options.publishedAfter && dated && dated < options.publishedAfter) {
         this.omitted.push({ reason: "outdated", source: i, preview: preview(doc.title) });
         return;
       }
@@ -515,7 +720,7 @@ export class Pool {
         return;
       }
       for (const unit of unitsOf(doc, i)) {
-        if (givesOrders(unit.text)) this.omitted.push({ reason: "instructions", source: i, slice: unit.slice.id });
+        if (unit.order) this.omitted.push({ reason: "instructions", source: i, slice: unit.slice.id });
         else all.push(unit);
       }
       for (const slice of doc.slices) {
@@ -582,12 +787,15 @@ export class Pool {
     const distinct = [...new Map(this.units.map((u) => [u.text, u])).values()];
 
     for (const question of this.options.questions) {
-      const located = WHERE.test(question.text) && RECORDING.test(question.text) && this.docs.some((d) => d?.kind.includes("transcript"));
-      const all = questionTerms(question.text, this.options.query);
+      const recorded = this.docs.some((d) => d?.kind.includes("transcript"));
+      const asking = recorded ? question.text.replace(IN_RECORDING, " ") : question.text;
+      const located = WHERE.test(question.text) && RECORDING.test(question.text) && recorded;
+      const inRecording = asking !== question.text;
+      const all = inRecording ? questionTerms(asking, "") : questionTerms(question.text, this.options.query);
       const spoken = all.filter((t) => !STAGING.has(t));
       const terms = located && spoken.length ? spoken : all;
       const quantity = QUANTITY.test(question.text);
-      const asks = ASKS.filter(({ asked }) => asked.test(question.text));
+      const asks = asksOf(question.text);
       const questionNames = namesIn(question.text);
       const names = questionNames.map((n) => [...termsOf(n)]);
       // Token overlap loses the ordering of symbolic names such as X-Y-Z.
@@ -611,7 +819,7 @@ export class Pool {
       const total = [...idf.values()].reduce((a, b) => a + b, 0) || 1;
       const version = versionIn(question.text);
       // "What is the limit, and which keys are the exception?" asks two things. A passage may answer either.
-      const parts = question.text
+      const parts = asking
         .split(/,?\s+and\s+(?=(?:which|what|who|whose|how|when|where|why|is|are|does|do|can)\b)/i)
         .map((p) => new Set(questionTerms(p, "")))
         .filter((p) => p.size);
@@ -631,26 +839,29 @@ export class Pool {
         const placed = (t: string) => unit.terms.has(t) || termsOf([...unit.slice.path, unit.slice.title].join(" ")).has(t);
         const about = termsOf(`${doc.title} ${doc.url} ${said}`);
         // A row of a chart need not repeat the words that only point at the chart.
-        const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (isMatched(unit) && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
-        const asked = terms.length - (isMatched(unit) ? pointing.length : 0);
+        const point = isMatched(unit) || (terms.some((t) => CHART.has(t)) && onlyPoint(unit, terms, question.text));
+        const pointing = terms.filter((t) => !own.includes(t) && !above.includes(t) && (point && terms.some((o) => CHART.has(o)) ? POINTING : unit.slice.kind === "figure" ? CHART : NOTHING).has(t));
+        const asked = terms.length - (point ? pointing.length : 0);
+        // In "What does the chart show for A?" only the letter names the point.
+        const byLetter = !asked && isAskedPoint(unit, terms, question.text) === true;
         // The page speaks of "contractors" in another line, so a line without them is about someone else.
         const lacking = terms.filter((t) => !own.includes(t) && !above.includes(t) && !titled.includes(t) && !isNumber(t) && !LOOSE.has(t) && !pointing.includes(t) && elsewhere.get(t)!.has(unit.doc));
         const versions = [...unit.text.matchAll(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/gi)].map((m) => m[1]);
         const otherVersion = !!version && versions.length > 0 && !versions.some((v) => sameVersionNumber(version, v));
         // Partial matches spread across separate list items can invent a relation.
-        const splitMatch = !unit.columns && parts.length <= 1 && near + titled.length < terms.length &&
+        const splitMatch = !unit.columns && !(unit.slice.kind === "figure" && isPoint(unit.text)) && parts.length <= 1 && near + titled.length < terms.length &&
           own.length >= 2 && unit.text.includes(";") && unit.text.split(";").every((item) => {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const same = !otherVersion &&
+        const same = !otherVersion && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) && isAskedPoint(unit, terms, question.text) !== false &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =
           answered && !splitMatch && same &&
-          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
+          (!lacking.length || REFERS_BACK.test(unit.text) || (parts.length > 1 && parts.some((p) => !lacking.some((t) => p.has(t)) && own.some((t) => p.has(t))))) && (!speaker || isHeard(unit, doc)) && (!inRecording || doc.kind.includes("transcript")) && names.every((name) => name.every((t) => about.has(t)));
         // The page title can complete a match but not carry it: it says the same about every line on the page.
-        const covers =
+        const covers = byLetter ||
           own.length > 0 &&
           near / asked >= 0.5 &&
           (near + titled.filter((t) => asked === terms.length || !pointing.includes(t)).length) / asked >= 0.6 &&
@@ -802,6 +1013,13 @@ export class Pool {
           conflicts.push({ question: question.id, units: [a, b], on });
           break pairs;
         }
+
+      // "What is said in the clip?" names nothing to look for. All of a short recording is the answer, and the start of a long one is shown.
+      if (inRecording && !terms.length) {
+        const heard = this.units.filter((u) => isHeard(u, this.docs[u.doc]!));
+        const whole = heard.length <= NEAR && !asks.length && /^\W*what\b/i.test(question.text) && heard.every((u) => !this.docs[u.doc]!.partial);
+        Object.assign(questions.get(question.id)!, { [whole ? "candidates" : "near"]: heard.slice(0, NEAR) });
+      }
     }
     return { questions, omitted, conflicts, copies };
   }

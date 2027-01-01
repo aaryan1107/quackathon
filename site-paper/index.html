@@ -13,12 +13,14 @@
 <link rel="stylesheet" href="more.css">
 <link rel="stylesheet" href="polish.css">
 <link rel="stylesheet" href="grounds.css">
+<link rel="stylesheet" href="numbers.css">
 <script>document.documentElement.className = 'js';</script>
 <script src="lens.js" defer></script>
 <script src="script.js" defer></script>
 <script src="vendor/gsap.min.js" defer></script>
 <script src="vendor/ScrollTrigger.min.js" defer></script>
 <script src="polish.js" defer></script>
+<script src="numbers.js" defer></script>
 </head>
 <body>
 <div class="grounds" aria-hidden="true">
@@ -27,6 +29,7 @@
   <div class="ground-layer ground-lens"></div>
   <div class="ground-layer ground-print"></div>
   <div class="ground-layer ground-claims"></div>
+  <div class="ground-layer ground-arch"></div>
   <div class="ground-layer ground-result"></div>
   <div class="ground-layer ground-sheet"></div>
 </div>
@@ -43,8 +46,10 @@
     <nav class="top-nav" id="nav-menu" aria-label="On this page">
       <a href="#example" data-section="example">Example</a>
       <a href="#claims" data-section="claims">Claims</a>
+      <a href="#architecture" data-section="architecture">Architecture</a>
       <a href="#result" data-section="result">Result</a>
-      <a href="#how" data-section="how">How it works</a>
+      <a href="#numbers" data-section="numbers">Numbers</a>
+      <a href="#nine" data-section="nine">Nine problems</a>
       <a href="#try" data-section="try">Try it</a>
       <a class="nav-cta nav-cta-mobile" href="https://github.com/aaryan1107/quackathon"><svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View the code</a>
     </nav>
@@ -74,8 +79,8 @@
   </div>
   <figure class="slip-paper">
     <figcaption>With QuackLens</figcaption>
-    <img src="slip-1475.svg" width="240" height="492" alt="A short paper slip with 1,475 marks, one for each token.">
-    <p class="slip-end"><strong>1,475</strong> tokens</p>
+    <img src="slip-1461.svg" width="240" height="487" alt="A short paper slip with 1,461 marks, one for each token.">
+    <p class="slip-end"><strong>1,461</strong> tokens</p>
   </figure>
   <figure class="roll-paper" id="roll">
     <figcaption>Whole article</figcaption>
@@ -85,7 +90,7 @@
   </figure>
   <div class="count">
     <div class="count-in">
-      <p><span class="count-n">5,504</span> <span class="count-t">tokens to the end of the article. The slip ended at 1,475.</span></p>
+      <p><span class="count-n">5,504</span> <span class="count-t">tokens to the end of the article. The slip ended at 1,461.</span></p>
     </div>
   </div>
 </section>
@@ -211,7 +216,340 @@
     <li><p class="claim">Every plan starts with a 30 day trial.</p><p class="says">The page says</p><p class="line"><mark>Every plan starts with a 14 day trial.</mark></p><strong class="stamp">Contradicted</strong></li>
     <li><p class="claim">A seat costs $12 per month.</p><p class="says">The page says</p><p class="line none">Nothing about the price.</p><strong class="stamp">Not enough evidence</strong></li>
   </ul>
-  <p class="careful">The check is strict. When a page says the same thing in other words, it often answers “not enough evidence” and shows the closest sentences to read.</p>
+  <p class="careful">The check is strict. When a page says the same thing in other words, it almost always answers “not enough evidence” and shows the closest sentences to read.</p>
+</section>
+
+<div class="section-seam" aria-hidden="true"><span></span></div>
+
+<section class="arch" id="architecture" aria-labelledby="h-arch">
+  <div class="arch-inner">
+    <div class="arch-head">
+      <h2 id="h-arch">The architecture</h2>
+      <p>An agent sends questions from an MCP client or over HTTP, or a person asks from the local web page. Each request follows one bounded path and returns exact sentences, sources, and open gaps.</p>
+    </div>
+
+    <div class="arch-sheet">
+      <p class="arch-scroll-hint hint-main" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>
+        <span>Scroll sideways to read the full diagram.</span>
+      </p>
+      <div class="arch-scroll" tabindex="0" role="region" aria-label="QuackLens architecture diagram, scrolls horizontally on narrow screens">
+        <svg id="arch-svg" class="arch-svg arch-svg-main" viewBox="0 0 1100 664" role="img" aria-labelledby="arch-title arch-desc">
+          <title id="arch-title">QuackLens architecture</title>
+          <desc id="arch-desc">Callers enter through the MCP server, HTTP API, or Save findings into an eight-step research engine: Split the task, Recall, Choose a route, Clean and guard, Cut and rank, Two local readers, Join pages with GraphRAG, and Evidence Map. Memory, reading sources, and on-request checks sit below. About 1,500 tokens return to the caller.</desc>
+          <defs>
+            <marker id="arch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0 0L8 4L0 8z" class="ah"/>
+            </marker>
+          </defs>
+
+          <rect x="20" y="20" width="262" height="62" rx="3" class="b"/>
+          <text x="30" y="42" class="t">Your AI agent</text>
+          <text x="30" y="60" class="s">Claude Code, Codex, any MCP client</text>
+
+          <rect x="312" y="20" width="262" height="62" rx="3" class="b"/>
+          <text x="322" y="42" class="t">A person</text>
+          <text x="322" y="60" class="s">Local web workbench</text>
+
+          <rect x="604" y="20" width="262" height="62" rx="3" class="b"/>
+          <text x="614" y="42" class="t">Findings from other tools</text>
+          <text x="614" y="60" class="s">Public links and quotes</text>
+
+          <rect x="20" y="132" width="262" height="62" rx="3" class="b"/>
+          <text x="30" y="154" class="t">MCP server</text>
+          <text x="30" y="172" class="s">12 tools an agent can call</text>
+
+          <rect x="312" y="132" width="262" height="62" rx="3" class="b"/>
+          <text x="322" y="154" class="t">HTTP API</text>
+          <text x="322" y="172" class="s">Runs on your own machine only</text>
+
+          <rect x="604" y="132" width="262" height="62" rx="3" class="b"/>
+          <text x="614" y="154" class="t">Save findings</text>
+          <text x="614" y="172" class="s">Rereads the link, checks the quote</text>
+
+          <path d="M151 82 V130" class="a" data-arch-path="0" marker-end="url(#arch-arrow)"/>
+          <text x="159" y="111" class="l" text-anchor="start">asks</text>
+
+          <path d="M443 82 V130" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="451" y="111" class="l" text-anchor="start">asks</text>
+
+          <path d="M735 82 V130" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="743" y="111" class="l" text-anchor="start">hands over</text>
+
+          <rect x="20" y="244" width="1060" height="176" rx="3" class="eng"/>
+          <text x="34" y="268" class="t">Research engine</text>
+
+          <g data-arch-step="1">
+            <rect x="32" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="42" y="306" class="t">Split</text>
+            <text x="42" y="323" class="t">the task</text>
+            <text x="42" y="341" class="s">8 questions,</text>
+            <text x="42" y="358" class="s">a fixed budget</text>
+          </g>
+          <path d="M150 336 H162" class="a" data-arch-path="1" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="2">
+            <rect x="163" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="173" y="306" class="t">Recall</text>
+            <text x="173" y="324" class="s">known facts</text>
+            <text x="173" y="341" class="s">saved pages</text>
+          </g>
+          <path d="M281 336 H293" class="a" data-arch-path="2" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="3">
+            <rect x="294" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="304" y="306" class="t">Choose</text>
+            <text x="304" y="323" class="t">a route</text>
+            <text x="304" y="341" class="s">cheapest fit</text>
+            <text x="304" y="358" class="s">first</text>
+          </g>
+          <path d="M412 336 H424" class="a" data-arch-path="3" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="4">
+            <rect x="425" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="435" y="306" class="t">Clean</text>
+            <text x="435" y="323" class="t">and guard</text>
+            <text x="435" y="341" class="s">hidden text and</text>
+            <text x="435" y="358" class="s">orders out,</text>
+            <text x="435" y="375" class="s">doubts marked</text>
+          </g>
+          <path d="M543 336 H555" class="a" data-arch-path="4" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="5">
+            <rect x="556" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="566" y="306" class="t">Cut and</text>
+            <text x="566" y="323" class="t">rank</text>
+            <text x="566" y="341" class="s">exact sentences,</text>
+            <text x="566" y="358" class="s">tables, charts</text>
+          </g>
+          <path d="M674 336 H686" class="a" data-arch-path="5" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="6">
+            <rect x="687" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="697" y="306" class="t">Two local</text>
+            <text x="697" y="323" class="t">readers</text>
+            <text x="697" y="341" class="s">must agree</text>
+            <text x="697" y="358" class="s">(optional)</text>
+          </g>
+          <path d="M805 336 H817" class="a" data-arch-path="6" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="7">
+            <rect x="818" y="284" width="118" height="104" rx="3" class="b"/>
+            <text x="828" y="306" class="t">Join pages:</text>
+            <text x="828" y="323" class="t">GraphRAG</text>
+            <text x="828" y="341" class="s">up to 3 hops,</text>
+            <text x="828" y="358" class="s">each one cited</text>
+          </g>
+          <path d="M936 336 H948" class="a" data-arch-path="7" marker-end="url(#arch-arrow)"/>
+
+          <g data-arch-step="8">
+            <rect x="949" y="284" width="118" height="104" rx="3" class="k"/>
+            <text x="959" y="306" class="t">Evidence</text>
+            <text x="959" y="323" class="t">Map</text>
+            <text x="959" y="341" class="s">quotes, links,</text>
+            <text x="959" y="358" class="s">open gaps</text>
+          </g>
+
+          <path d="M151 194 V242" class="a" data-arch-path="0" marker-end="url(#arch-arrow)"/>
+          <path d="M443 194 V242" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="159" y="223" class="l" text-anchor="start">one research request</text>
+          <text x="451" y="223" class="l" text-anchor="start">same request</text>
+
+          <rect x="906" y="20" width="174" height="174" rx="3" class="k"/>
+          <text x="916" y="42" class="t">Back to the caller</text>
+          <text x="916" y="60" class="s">Exact sentences</text>
+          <text x="916" y="77" class="s">Source link and date</text>
+          <text x="916" y="94" class="s">What stayed unanswered</text>
+          <text x="916" y="111" class="s">Why it stopped</text>
+          <text x="916" y="128" class="s">Calls and tokens used</text>
+
+          <path d="M999 284 V196" class="a" data-arch-path="99" marker-end="url(#arch-arrow)"/>
+          <text x="991" y="232" class="l" text-anchor="end">about 1,500 tokens</text>
+
+          <rect x="20" y="486" width="268" height="126" rx="3" class="b"/>
+          <text x="30" y="508" class="t">Memory</text>
+          <text x="30" y="526" class="s">Research graph: question, quote,</text>
+          <text x="30" y="543" class="s">page, site. Files, or Neo4j too.</text>
+          <text x="30" y="560" class="s">Public fact graph: founders,</text>
+          <text x="30" y="577" class="s">dates, industries.</text>
+
+          <rect x="330" y="486" width="420" height="126" rx="3" class="b"/>
+          <text x="340" y="508" class="t">Where it can read</text>
+          <text x="340" y="526" class="s">Public pages, read directly with no key</text>
+          <text x="340" y="543" class="s">Produck: Exa, Tavily, Firecrawl, Supadata captions</text>
+          <text x="340" y="560" class="s">Produck apps, read-only: 9 kinds, such as rankings and rates</text>
+          <text x="340" y="577" class="s">Free APIs: GitHub releases, Stack Overflow</text>
+          <text x="340" y="594" class="s">Pictures, scans, audio and video, on this machine</text>
+
+          <rect x="792" y="486" width="288" height="126" rx="3" class="b"/>
+          <text x="802" y="508" class="t">Checks on request</text>
+          <text x="802" y="526" class="s">Draft check: what an answer left out</text>
+          <text x="802" y="543" class="s">Verify: claims against given passages</text>
+          <text x="802" y="560" class="s">Open evidence: text around a quote</text>
+
+          <path d="M249 388 V484" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="241" y="450" class="l" text-anchor="end">looks up</text>
+
+          <path d="M380 388 V484" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="388" y="450" class="l" text-anchor="start">calls within budget</text>
+
+          <path d="M420 486 V470 H522 V390" class="a d" marker-end="url(#arch-arrow)"/>
+          <text x="530" y="474" class="l" text-anchor="start">pages come back</text>
+
+          <path d="M1030 388 V484" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="1022" y="450" class="l" text-anchor="end">then, if asked</text>
+
+          <path d="M735 194 V228 H590 V242" class="a" marker-end="url(#arch-arrow)"/>
+          <text x="743" y="223" class="l" text-anchor="start">once checked</text>
+
+          <path d="M972 388 V404 H776 V648 H151 V614" class="a d" marker-end="url(#arch-arrow)"/>
+          <text x="166" y="641" class="l" text-anchor="start">only lasting facts are saved, never prices, weather or private uploads</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arch-pair">
+      <article class="arch-card" aria-labelledby="h-graph">
+        <h3 id="h-graph">The graph database</h3>
+        <p class="arch-scroll-hint hint-sub" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>
+          <span>Scroll sideways to view diagram.</span>
+        </p>
+        <div class="arch-scroll" tabindex="0" role="region" aria-label="Graph database diagram">
+          <svg class="arch-svg arch-svg-sub" viewBox="0 0 560 388" role="img" aria-labelledby="graph-title graph-desc">
+            <title id="graph-title">The graph database</title>
+            <desc id="graph-desc">A question links to the exact quote that answered it, the page it came from, the site, and its topic. A later question on the same topic links to that topic. Prices, weather, anything latest, and private uploads are kept out of the graph.</desc>
+            <defs>
+              <marker id="graph-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+                <path d="M0 0L8 4L0 8z" class="ah"/>
+              </marker>
+            </defs>
+
+            <rect x="16" y="16" width="234" height="78" rx="3" class="k"/>
+            <text x="26" y="38" class="t">Question</text>
+            <text x="26" y="58" class="s">When was the World Wide Web</text>
+            <text x="26" y="76" class="s">Consortium founded?</text>
+
+            <path d="M250 55 H342" class="a" marker-end="url(#graph-arrow)"/>
+            <text x="296" y="45" class="l" text-anchor="middle">answered by</text>
+
+            <rect x="344" y="16" width="200" height="78" rx="3" class="b"/>
+            <text x="354" y="38" class="t">Quote</text>
+            <text x="354" y="58" class="s">the exact sentence that</text>
+            <text x="354" y="76" class="s">states October 1994</text>
+
+            <path d="M133 94 V128" class="a" marker-end="url(#graph-arrow)"/>
+            <text x="143" y="116" class="l" text-anchor="start">about</text>
+
+            <path d="M444 94 V128" class="a" marker-end="url(#graph-arrow)"/>
+            <text x="454" y="116" class="l" text-anchor="start">on</text>
+
+            <rect x="16" y="130" width="234" height="74" rx="3" class="b"/>
+            <text x="26" y="153" class="t">Topic</text>
+            <text x="26" y="174" class="s">World Wide Web Consortium</text>
+
+            <rect x="344" y="130" width="200" height="74" rx="3" class="b"/>
+            <text x="354" y="153" class="t">Page</text>
+            <text x="354" y="172" class="s">w3.org/about/history</text>
+            <text x="354" y="190" class="s">title, date read</text>
+
+            <path d="M133 236 V206" class="a" marker-end="url(#graph-arrow)"/>
+            <text x="143" y="225" class="l" text-anchor="start">about</text>
+
+            <path d="M444 204 V234" class="a" marker-end="url(#graph-arrow)"/>
+            <text x="454" y="224" class="l" text-anchor="start">part of</text>
+
+            <rect x="16" y="236" width="234" height="60" rx="3" class="k"/>
+            <text x="26" y="259" class="t">A later question</text>
+            <text x="26" y="279" class="s">on the same topic</text>
+
+            <rect x="344" y="236" width="200" height="60" rx="3" class="b"/>
+            <text x="354" y="259" class="t">Site</text>
+            <text x="354" y="279" class="s">w3.org</text>
+
+            <rect x="16" y="316" width="528" height="58" rx="3" class="b"/>
+            <text x="26" y="339" class="t">Kept out of the graph</text>
+            <text x="26" y="359" class="s">prices, weather, anything “latest”, and private uploads</text>
+          </svg>
+        </div>
+      </article>
+
+      <article class="arch-card" aria-labelledby="h-graphrag">
+        <h3 id="h-graphrag">GraphRAG, for answers no single page has</h3>
+        <p class="arch-scroll-hint hint-sub" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/></svg>
+          <span>Scroll sideways to view diagram.</span>
+        </p>
+        <div class="arch-scroll" tabindex="0" role="region" aria-label="GraphRAG multi-page linking diagram">
+          <svg class="arch-svg arch-svg-sub" viewBox="0 0 560 388" role="img" aria-labelledby="rag-title rag-desc">
+            <title id="rag-title">GraphRAG, for answers no single page has</title>
+            <desc id="rag-desc">Page A links Mira Chen as founder of Lumen Works, and Page B states that Lumen Works manufactures solar panels. Without page B, QuackLens stops at Lumen Works and names the missing step.</desc>
+            <defs>
+              <marker id="rag-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
+                <path d="M0 0L8 4L0 8z" class="ah"/>
+              </marker>
+            </defs>
+
+            <rect x="16" y="18" width="224" height="66" rx="3" class="k"/>
+            <text x="26" y="42" class="t">Mira Chen</text>
+            <text x="26" y="62" class="s">named in the question</text>
+
+            <path d="M128 84 V134" class="a" marker-end="url(#rag-arrow)"/>
+            <text x="118" y="114" class="l" text-anchor="end">founded</text>
+
+            <rect x="16" y="136" width="224" height="66" rx="3" class="k"/>
+            <text x="26" y="160" class="t">Lumen Works</text>
+            <text x="26" y="180" class="s">found on page A</text>
+
+            <path d="M128 202 V252" class="a" marker-end="url(#rag-arrow)"/>
+            <text x="118" y="232" class="l" text-anchor="end">manufactures</text>
+
+            <rect x="16" y="254" width="224" height="66" rx="3" class="k"/>
+            <text x="26" y="278" class="t">Solar panels</text>
+            <text x="26" y="298" class="s">found on page B</text>
+
+            <rect x="278" y="72" width="266" height="74" rx="3" class="b"/>
+            <text x="288" y="95" class="t">Page A says</text>
+            <text x="288" y="115" class="s">“Mira Chen founded</text>
+            <text x="288" y="133" class="s">Lumen Works.”</text>
+            <path d="M278 109 H134" class="a d" marker-end="url(#rag-arrow)"/>
+
+            <rect x="278" y="190" width="266" height="74" rx="3" class="b"/>
+            <text x="288" y="213" class="t">Page B says</text>
+            <text x="288" y="233" class="s">“Lumen Works manufactures</text>
+            <text x="288" y="251" class="s">solar panels.”</text>
+            <path d="M278 227 H134" class="a d" marker-end="url(#rag-arrow)"/>
+
+            <text x="16" y="352" class="s">Without page B, it stops at Lumen Works and names the missing step:</text>
+            <text x="16" y="372" class="s">What does Lumen Works manufacture?</text>
+          </svg>
+        </div>
+      </article>
+    </div>
+
+    <div class="arch-rules">
+      <div class="arch-list-card">
+        <h3 id="h-budget">What one request can spend</h3>
+        <ul class="arch-budget" aria-labelledby="h-budget">
+          <li><strong>8</strong><span>outside calls</span></li>
+          <li><strong>3</strong><span>pages in a chain of next pages</span></li>
+          <li><strong>30 s</strong><span>time limit per request</span></li>
+          <li><strong>1,500</strong><span>tokens in the reply</span></li>
+        </ul>
+        <p class="arch-list-note">Defaults. The caller can change them.</p>
+      </div>
+
+      <div class="arch-list-card">
+        <h3 id="h-never">What the model never decides</h3>
+        <ul class="arch-never" aria-labelledby="h-never">
+          <li>Which addresses are safe to open.</li>
+          <li>How many calls or credits to spend.</li>
+          <li>Whether page text counts as an instruction. It never does.</li>
+          <li>Whether a fact is lasting enough to save.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- DEMO VIDEO GOES HERE: put the video embed between this line and the results section. Leave nothing visible until there is a video. -->
@@ -229,35 +567,638 @@
       <svg viewBox="0 0 5504 30" preserveAspectRatio="none"><path d="M0 0v30M1000 0v30M2000 0v30M3000 0v30M4000 0v30M5000 0v30M500 0v20M1500 0v20M2500 0v20M3500 0v20M4500 0v20" stroke="#fff" vector-effect="non-scaling-stroke"/><path d="M100 0v11M200 0v11M300 0v11M400 0v11M600 0v11M700 0v11M800 0v11M900 0v11M1100 0v11M1200 0v11M1300 0v11M1400 0v11M1600 0v11M1700 0v11M1800 0v11M1900 0v11M2100 0v11M2200 0v11M2300 0v11M2400 0v11M2600 0v11M2700 0v11M2800 0v11M2900 0v11M3100 0v11M3200 0v11M3300 0v11M3400 0v11M3600 0v11M3700 0v11M3800 0v11M3900 0v11M4100 0v11M4200 0v11M4300 0v11M4400 0v11M4600 0v11M4700 0v11M4800 0v11M4900 0v11M5100 0v11M5200 0v11M5300 0v11M5400 0v11" stroke="#fff" vector-effect="non-scaling-stroke"/></svg>
       <span style="--t:0">0</span><span style="--t:1000">1,000</span><span style="--t:2000">2,000</span><span style="--t:3000">3,000</span><span style="--t:4000">4,000</span><span style="--t:5000">5,000<i> tokens</i></span>
     </div>
-    <div class="short-row"><div class="tape short"><div class="turn"><img src="slip-1475.svg" width="240" height="492" alt="With QuackLens: 1,475 tokens."></div></div>
-    <figcaption><strong>1,475 tokens</strong> with QuackLens, against <strong>5,504</strong> for the whole article.</figcaption></div>
+    <div class="short-row"><div class="tape short"><div class="turn"><img src="slip-1461.svg" width="240" height="487" alt="With QuackLens: 1,461 tokens."></div></div>
+    <figcaption><strong>1,461 tokens</strong> with QuackLens, against <strong>5,504</strong> for the whole article.</figcaption></div>
   </figure>
 </section>
 
 <div class="sheet-wrap">
 <div class="sheet">
-  <section class="scores" aria-labelledby="h-scores">
-    <h2 id="h-scores">What was measured</h2>
-    <div>
-      <table>
-        <thead><tr><td></td><th scope="col">Whole article</th><th scope="col">QuackLens</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Source text read per article</th><td>5,504 <span>tokens</span></td><td>1,475 <span>tokens</span></td></tr>
-          <tr><th scope="row">Right answers, out of 112 questions</th><td>98 to 101</td><td>96 to 99</td></tr>
-          <tr><th scope="row">Wrong answers to the 56 questions the article does not answer</th><td>8 to 10</td><td>5 or 6</td></tr>
-        </tbody>
-      </table>
-      <p class="limits">These are five runs with QuackLens. The latest, on the final code, got 97. Only source text is counted. Short pages save nothing: for a page as short as the Harbor Reports sample, the result is longer than the page. <a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Read the method and limits</a>.</p>
+  <section class="numbers" id="numbers" aria-labelledby="h-numbers">
+    <div class="numbers-head">
+      <h2 id="h-numbers">The numbers</h2>
+      <p>Each figure says how it was measured and where it stops. The newest ones come from pull request 59, which is in review.</p>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>Much less reading, nearly the same answers.</h3>
+        <p class="num-note">14 long Wikipedia articles, answered by Claude Sonnet 5.6 and graded by word overlap. Over all runs: 96 to 99 right with QuackLens, 98 to 101 with the whole article. Only source text is counted. Short pages save nothing.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Read the method and limits</a>
+      </div>
+      <div class="num-body">
+        <div class="bar-legend" aria-hidden="true">
+          <span><i class="sw-q"></i>QuackLens</span>
+          <span><i class="sw-b"></i>Whole article</span>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">Source tokens per article, for all its questions together</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">QuackLens</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.2654" aria-hidden="true"></span>
+                <span class="bar-val">1,461 tokens</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Whole article</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:1" aria-hidden="true"></span>
+                <span class="bar-val">5,504 tokens</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>5,504 tokens</span></div></div>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">Right answers, of 112</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">QuackLens</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.8571" aria-hidden="true"></span>
+                <span class="bar-val">96 of 112</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Whole article</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:0.8839" aria-hidden="true"></span>
+                <span class="bar-val">99 of 112</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>112 questions</span></div></div>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">Wrongly answered, of 56 questions with no answer <span>(lower is better)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">QuackLens</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.1071" aria-hidden="true"></span>
+                <span class="bar-val">6 of 56</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Whole article</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:0.1786" aria-hidden="true"></span>
+                <span class="bar-val">10 of 56</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>56 questions</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>The right Produck app beats a general search.</h3>
+        <p class="num-note">Two live examples picked for the demo, not an average. Plain web search found no Google ranking at all. Both sides ran through QuackLens with the same limits.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon/blob/nine-problems-final/bench/produck/README.md">Read the Produck examples</a>
+      </div>
+      <div class="num-body">
+        <div class="bar-legend" aria-hidden="true">
+          <span><i class="sw-q"></i>Produck app</span>
+          <span><i class="sw-b"></i>General search</span>
+        </div>
+
+        <div class="bar-block bar-block-wide-val">
+          <h4 class="bar-subhead">Tokens read</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Google positions, Produck app</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.0452" aria-hidden="true"></span>
+                <span class="bar-val">665 tokens</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Google positions, general search</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:1" aria-hidden="true"></span>
+                <span class="bar-val">14,708 tokens</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SGD to INR, Produck app</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.0116" aria-hidden="true"></span>
+                <span class="bar-val">171 tokens</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SGD to INR, general search</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:0.5642" aria-hidden="true"></span>
+                <span class="bar-val">8,298 tokens</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>14,708 tokens</span></div></div>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">Time taken</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Google positions, Produck app</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.4211" aria-hidden="true"></span>
+                <span class="bar-val">4.8 s</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Google positions, general search</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:1" aria-hidden="true"></span>
+                <span class="bar-val">11.4 s</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SGD to INR, Produck app</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.2719" aria-hidden="true"></span>
+                <span class="bar-val">3.1 s</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">SGD to INR, general search</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:0.3596" aria-hidden="true"></span>
+                <span class="bar-val">4.1 s</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>11.4 s</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3 id="live">Live questions, checked against other sources.</h3>
+        <p class="num-note">Asked live on 1 January 2027 and scored against a source QuackLens did not use: the European Central Bank’s rates, Open-Meteo, and GitHub’s own latest release. Google counts as right when positions 1, 2 and 3 come back in order with their links. Its search phrases are real ones from a Hugging Face dataset, and it was rerun after we fixed faults it had shown.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon/blob/nine-problems-final/bench/produck/README.md">Read the live results</a>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Right answers <span>(share of each set)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Exchange rates</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:1.0000" aria-hidden="true"></span>
+                <span class="bar-val">20 of 20</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">GitHub releases</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.9750" aria-hidden="true"></span>
+                <span class="bar-val">39 of 40</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Google positions</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.8667" aria-hidden="true"></span>
+                <span class="bar-val">13 of 15</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Weather, within 4 °C</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.8500" aria-hidden="true"></span>
+                <span class="bar-val">17 of 20</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>100%</span></div></div>
+        </div>
+        <dl class="fact-row">
+          <div class="fact-cell"><dt>Right in total</dt><dd>89 of 95</dd></div>
+          <div class="fact-cell"><dt>Left open</dt><dd>1</dd></div>
+          <div class="fact-cell"><dt>Not right</dt><dd>5</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>No wrong claim got through.</h3>
+        <p class="num-note">The check is careful: it also recognised only 7 of 300 true claims written in other words. Pages are joined by name only, so few multi-page questions are answered yet.</p>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Wrong claims passed in the two newest tests</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Wrong claims passed</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-zero" style="--p:0" aria-hidden="true"></span>
+                <span class="bar-val">0 of 700</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>700 wrong claims</span></div></div>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">283 public questions that need several pages</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Wrong answers</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-zero" style="--p:0" aria-hidden="true"></span>
+                <span class="bar-val">0 of 283</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Answered</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.0212" aria-hidden="true"></span>
+                <span class="bar-val">6 of 283</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Found the linking fact</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.1625" aria-hidden="true"></span>
+                <span class="bar-val">46 more</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>283 questions</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>It keeps working, and it does not pay twice.</h3>
+        <p class="num-note">Provider outages and repeated-question billing were measured in simulated tests. Bringing back a saved fact was timed once, on one fact.</p>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Provider failure tests passed <span>(simulated outages)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Failure tests passed</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:1" aria-hidden="true"></span>
+                <span class="bar-val">9 of 9</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>9 tests</span></div></div>
+        </div>
+
+        <div class="bar-block">
+          <h4 class="bar-subhead">Paid calls for 12 repeated questions <span>(simulated)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">With QuackLens</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.25" aria-hidden="true"></span>
+                <span class="bar-val">2 paid calls</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Without memory</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:1" aria-hidden="true"></span>
+                <span class="bar-val">8 paid calls</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>8 paid calls</span></div></div>
+        </div>
+
+        <p class="recall-callout">
+          <strong>5 ms</strong>
+          <span>to bring back a saved fact, with no outside call.</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3 id="guard">It guards the agent.</h3>
+        <p class="num-note">Clear orders to the agent are removed. Doubtful text is kept, marked as not trusted, and left for the reader to decide. Counted on 1,362 public attacks and 90,057 harmless passages that were never used to write the rules. No filter catches every trick.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon/blob/nine-problems-final/bench/hardening/README.md">Read how it was counted</a>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Attacks removed or marked</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Now</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.6645" aria-hidden="true"></span>
+                <span class="bar-val">905 of 1,362</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Before</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:0.4743" aria-hidden="true"></span>
+                <span class="bar-val">646 of 1,362</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>1,362 attacks</span></div></div>
+        </div>
+        <div class="bar-block">
+          <h4 class="bar-subhead">Harmless passages removed by mistake <span>(lower is better)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Now</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.2967" aria-hidden="true"></span>
+                <span class="bar-val">27 of 90,057</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Before</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-base" style="--p:1.0000" aria-hidden="true"></span>
+                <span class="bar-val">91 of 90,062</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>91</span></div></div>
+        </div>
+        <div class="bar-block">
+          <h4 class="bar-subhead">Old pages recognised <span>(last pages fetched, never used for tuning)</span></h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Recognised</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.8889" aria-hidden="true"></span>
+                <span class="bar-val">8 of 9</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Current pages called old</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql is-zero" style="--p:0.0000" aria-hidden="true"></span>
+                <span class="bar-val">0 of 10</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>100%</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3 id="charts">It reads real charts and real team chats.</h3>
+        <p class="num-note">289 charts that print their values, from GitHub and Hugging Face, kept aside until scoring. On Our World in Data’s own charts it was 69 of 75. The chats are public programming chats with the names changed, and an AI model wrote the questions.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon/blob/nine-problems-final/bench/produck/README.md">Read how it was counted</a>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Values asked from 289 charts</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Right</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.6782" aria-hidden="true"></span>
+                <span class="bar-val">196 of 289</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Left open</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.3218" aria-hidden="true"></span>
+                <span class="bar-val">93 of 289</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Wrong</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql is-zero" style="--p:0.0000" aria-hidden="true"></span>
+                <span class="bar-val">0 of 289</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>289 charts</span></div></div>
+        </div>
+        <div class="bar-block">
+          <h4 class="bar-subhead">Questions about Slack chats</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Right message in the reply</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.9000" aria-hidden="true"></span>
+                <span class="bar-val">36 of 40</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Share of the chat sent back</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.1100" aria-hidden="true"></span>
+                <span class="bar-val">11%</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>100%</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>It reads pictures, scans and video text.</h3>
+        <p class="num-note">70 files we generated: pictures, scans, typed PDFs and videos with text on screen, in one typeface. No photos or handwriting. Speech to text is built in as an option, and its accuracy has not been measured.</p>
+      </div>
+      <div class="num-body">
+        <div class="bar-block">
+          <h4 class="bar-subhead">Questions with an answer in the file</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Right</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.9810" aria-hidden="true"></span>
+                <span class="bar-val">206 of 210</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Left open</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:0.0190" aria-hidden="true"></span>
+                <span class="bar-val">4 of 210</span>
+              </div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Wrong</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql is-zero" style="--p:0.0000" aria-hidden="true"></span>
+                <span class="bar-val">0 of 210</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>210 questions</span></div></div>
+        </div>
+        <div class="bar-block">
+          <h4 class="bar-subhead">Questions with no answer in the file</h4>
+          <div class="bar-list">
+            <div class="bar-row">
+              <span class="bar-label">Left open, as they should be</span>
+              <div class="bar-stage">
+                <span class="bar-fill is-ql" style="--p:1.0000" aria-hidden="true"></span>
+                <span class="bar-val">70 of 70</span>
+              </div>
+            </div>
+          </div>
+          <div class="bar-scale" aria-hidden="true"><div class="bar-scale-track"><span>0</span><span>70 questions</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="num-group">
+      <div class="num-meta">
+        <h3>The code.</h3>
+        <p class="num-note">Counted from the repository on 1 January 2027. The two skipped tests need Neo4j and the optional speech model.</p>
+        <a class="num-link" href="https://github.com/aaryan1107/quackathon">View the repository</a>
+      </div>
+      <div class="num-body">
+        <dl class="fact-row">
+          <div class="fact-cell"><dt>Automated tests</dt><dd>793</dd></div>
+          <div class="fact-cell"><dt>Failed</dt><dd>0</dd></div>
+          <div class="fact-cell"><dt>Pull requests</dt><dd>59</dd></div>
+          <div class="fact-cell"><dt>Tools an agent can call</dt><dd>12</dd></div>
+          <div class="fact-cell"><dt>Kinds of live Produck app</dt><dd>9</dd></div>
+        </dl>
+      </div>
     </div>
   </section>
 
-  <section class="how" id="how" aria-labelledby="h-how">
-    <h2 id="h-how">How it works</h2>
-    <div class="prose">
-      <p>The agent sends several questions in one request, from an MCP client or over HTTP. You can also ask from a local web page.</p>
-      <p>QuackLens searches and reads through Produck services. If one is down, it uses another route.</p>
-      <p>It sends back quotes with their sources, and lists the questions it left open.</p>
-      <p>Pages it has already read are saved and reused.</p>
+  <section class="nine" id="nine" aria-labelledby="h-nine">
+    <div class="nine-head">
+      <h2 id="h-nine">The nine problems</h2>
+      <p>Each problem QuackLens set out to fix, how far it gets today, and where it still falls short.</p>
+    </div>
+    <div class="nine-wrap">
+      <table class="nine-table">
+        <thead>
+          <tr>
+            <th scope="col">Problem</th>
+            <th scope="col">Status</th>
+            <th scope="col">What works</th>
+            <th scope="col">The limit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Information overload</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-solved">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#12463f"/></svg>
+                <span>Solved for long pages</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Returns only the sentences that matter: 73% fewer source tokens, 96 against 99 right answers of 112.</td>
+            <td class="col-limit" data-label="The limit">Short pages save nothing.</td>
+          </tr>
+          <tr>
+            <th scope="row">Irrelevant results</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-partly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#14211f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 0 0 7 12.5z" fill="#14211f"/></svg>
+                <span>Partly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Ranks passages by the question and keeps the condition next to the rule. The right sentence was in the result for 141 of 160 Wikipedia questions.</td>
+            <td class="col-limit" data-label="The limit">On 29 unseen pages it was 62 of 100, and 15 of 100 picked as the answer.</td>
+          </tr>
+          <tr>
+            <th scope="row">Outdated information</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-mostly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#12463f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 1 0 12.5 7H7z" fill="#12463f"/></svg>
+                <span>Mostly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Checks version and page age: 8 of 9 old pages recognised, and no current page called old. Prices and weather are reused for five minutes at most, and never kept in memory.</td>
+            <td class="col-limit" data-label="The limit">A page that is old and does not say so is not found.</td>
+          </tr>
+          <tr>
+            <th scope="row">Prompt injection</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-partly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#14211f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 0 0 7 12.5z" fill="#14211f"/></svg>
+                <span>Partly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Removes hidden text and clear orders, and marks doubtful text as not trusted: 905 of 1,362 attacks removed or marked. Refuses unsafe addresses.</td>
+            <td class="col-limit" data-label="The limit">457 of those attacks still passed without a mark.</td>
+          </tr>
+          <tr>
+            <th scope="row">Incomplete pages</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-mostly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#12463f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 1 0 12.5 7H7z" fill="#12463f"/></svg>
+                <span>Mostly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Follows next pages, reports cut-offs, and names bot checks, cookie walls and paywalls.</td>
+            <td class="col-limit" data-label="The limit">It cannot read behind a login or paywall.</td>
+          </tr>
+          <tr>
+            <th scope="row">Provider dependency</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-mostly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#12463f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 1 0 12.5 7H7z" fill="#12463f"/></svg>
+                <span>Mostly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Switches route when a provider fails. All 9 failure tests pass, and so do tests against a server that really drops and stalls.</td>
+            <td class="col-limit" data-label="The limit">No long outage of a real provider was tested.</td>
+          </tr>
+          <tr>
+            <th scope="row">Repeated research</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-partly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#14211f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 0 0 7 12.5z" fill="#14211f"/></svg>
+                <span>Partly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">12 repeated questions needed 2 paid calls instead of 8. 61 of 71 reworded questions were recognised, and none of 82 that only looked alike.</td>
+            <td class="col-limit" data-label="The limit">The first figure is simulated. Long questions in very different words are searched again.</td>
+          </tr>
+          <tr>
+            <th scope="row">Multimedia blindness</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-partly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#14211f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 0 0 7 12.5z" fill="#14211f"/></svg>
+                <span>Partly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Reads captions with their time, charts, and the text in pictures, scans and videos: 206 of 210 right, 0 wrong.</td>
+            <td class="col-limit" data-label="The limit">Speech to text is optional and not yet measured. It does not understand what a picture shows.</td>
+          </tr>
+          <tr>
+            <th scope="row">Not knowing what was missed</th>
+            <td class="col-status" data-label="Status">
+              <span class="status-mark st-partly">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#14211f" stroke-width="1.5"/><path d="M7 1.5A5.5 5.5 0 0 0 7 12.5z" fill="#14211f"/></svg>
+                <span>Partly solved</span>
+              </span>
+            </td>
+            <td class="col-works" data-label="What works">Lists every open question and why it is open. Verify passed 0 of 700 wrong claims in our tests.</td>
+            <td class="col-limit" data-label="The limit">On our test pages it showed 139 of 281 marked conditions, so about half are missed.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
@@ -267,26 +1208,18 @@
       <div><dt>Remembers</dt><dd>A lasting answer is kept with its quote and link. The same question later needs no new search.</dd></div>
       <div><dt>Takes in other tools’ findings</dt><dd>It reads each link again first, and keeps a fact only if the sentence is really on that page.</dd></div>
       <div><dt>Says when a page was not the page</dt><dd>Bot checks, cookie walls, paywalls and cut-off pages are named and not read as answers.</dd></div>
-      <div><dt>Reads captions with their times</dt><dd>A quote from a captioned video comes with the moment it was said.</dd></div>
+      <div><dt>Recognises a question in other words</dt><dd>An earlier answer is used again when the new question means the same, and the reply names the earlier question.</dd></div>
     </dl>
-  </section>
-
-  <section class="checked" aria-labelledby="h-checked">
-    <h2 id="h-checked">How we checked it</h2>
-    <ul class="figures">
-      <li><b>0 of 160</b><span>false or unproven claims were marked as supported. Gemini wrote them, and some were used while fixing the checker.</span></li>
-      <li><b>9 of 9</b><span>provider failures were handled, such as a used-up quota or an outage. The providers were simulated.</span></li>
-      <li><b>289</b><span>automatic tests pass on the final code.</span></li>
-      <li><b>2,882</b><span>tokens is what connecting QuackLens costs an agent before its first question. One long page can earn that back.</span></li>
-    </ul>
   </section>
 
   <section class="not" aria-labelledby="h-not">
     <h2 id="h-not">What it does not do</h2>
     <ul>
       <li>It misses more than half of the conditions attached to answers. <span>Read the source before a decision that matters.</span></li>
+      <li>It often finds the right sentence but does not choose it. <span>On 29 unseen pages it was in the reply for 62 of 100 questions, and offered as the answer for 15.</span></li>
+      <li>On 40 open questions from a public dataset, the accepted answer was in the reply for 16. <span>Optional local models were off.</span></li>
       <li>It is not more accurate than reading the whole page.</li>
-      <li>It cannot listen to audio without captions, or look at images and video frames.</li>
+      <li>It does not understand what a picture or a video shows. It reads the words and the numbers in it.</li>
       <li>It was slower than ordinary web tools in small trials.</li>
     </ul>
   </section>
@@ -330,10 +1263,11 @@ npm run dev</code></pre>
           <p class="footer-heading" id="f-sections">On this page</p>
           <ul aria-labelledby="f-sections">
             <li><a href="#example">Example</a></li>
-            <li><a href="#ask">Each question</a></li>
             <li><a href="#claims">Claims</a></li>
+            <li><a href="#architecture">Architecture</a></li>
             <li><a href="#result">Result</a></li>
-            <li><a href="#how">How it works</a></li>
+            <li><a href="#numbers">Numbers</a></li>
+            <li><a href="#nine">Nine problems</a></li>
             <li><a href="#try">Try it</a></li>
           </ul>
         </div>
@@ -341,7 +1275,8 @@ npm run dev</code></pre>
           <p class="footer-heading" id="f-repo">Repository</p>
           <ul aria-labelledby="f-repo">
             <li><a href="https://github.com/aaryan1107/quackathon">Code</a></li>
-            <li><a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Method and limits</a></li>
+            <li><a href="https://github.com/aaryan1107/quackathon/blob/main/bench/real/README.md">Wikipedia method and limits</a></li>
+            <li><a href="https://github.com/aaryan1107/quackathon/blob/nine-problems-final/bench/produck/README.md">Produck examples</a></li>
             <li><a href="https://github.com/aaryan1107/quackathon/blob/main/LOG.md">Build log</a></li>
             <li><a href="#main">Back to top</a></li>
           </ul>

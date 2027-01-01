@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, CircleHelp, LoaderCircle, Plus, X } from "lucide-react";
 import type { checkDraft, Evidence, EvidenceMap, Gap, openEvidence, readTrace, Source } from "../server/research";
+import { cells, liveTables, labelOnly, hasBlankAnswer } from "./liveTables";
 import { count, hostOf, plural, post, webLink } from "./api";
-import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, type Example } from "./copy";
+import { EXAMPLES, GAP_TEXT, READING_TEXT, OMITTED_TEXT, STEP_REASON, SUSPICIOUS_TEXT, type Example } from "./copy";
 
 type Passage = Awaited<ReturnType<typeof openEvidence>>;
 type Trace = Awaited<ReturnType<typeof readTrace>>;
@@ -20,7 +21,9 @@ const STATUS = {
   not_found: "No candidate passage was found.",
 };
 
-const cells = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+function summary(map: EvidenceMap) {
+  return map.status === "found" && hasBlankAnswer(map) ? "A row was found without its value." : STATUS[map.status];
+}
 
 // Warn before submission without truncating a question or silently dropping conditions.
 const trimmedLines = (text: string) => text.split("\n").map((l) => l.trim());
@@ -59,6 +62,10 @@ export function Research() {
     try {
       const next = await post<EvidenceMap>("/api/research", request);
       setMap(next);
+      if (next.sources.some(s => s.live)) {
+        void liveTables(next, id => post<Passage>("/api/research/open", { task: next.trace, project: settings.project, id }))
+          .then(view => setMap(current => current === next ? view : current));
+      }
       setRan(settings);
       requestAnimationFrame(() => {
         result.current?.scrollIntoView({ block: "start" }); // a second run starts at the top again
@@ -188,7 +195,7 @@ export function Research() {
       </form>
 
       <div ref={result} tabIndex={-1} aria-busy={busy} className="min-w-0 scroll-mt-4 p-4 outline-none sm:p-6 lg:px-10 lg:py-8">
-        <p role="status" className="sr-only">{busy ? "Researching…" : map ? STATUS[map.status] : ""}</p>
+        <p role="status" className="sr-only">{busy ? "Researching…" : map ? summary(map) : ""}</p>
         {error && (
           <p role="alert" className="mb-6 max-w-3xl rounded-md bg-gap-bg px-4 py-3 text-gap">{error}</p>
         )}
@@ -276,7 +283,7 @@ export function Result({ map, project, onMore, busy }: { map: EvidenceMap; proje
   }
   return (
     <div className="max-w-3xl">
-      <h2 className="text-2xl font-semibold tracking-tight">{STATUS[map.status]}</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">{summary(map)}</h2>
       {map.usage.simulated && <p className="mt-2 font-medium text-gap">Produck was switched off for this run as a simulation.</p>}
       <Reading usage={map.usage} />
 
@@ -492,7 +499,7 @@ function sourceNotes(s: Source): string {
 
 function SourceLink({ source, href, full }: { source: Source; href?: string; full?: boolean }) {
   const link = webLink(href ?? source.url);
-  const text = full ? source.title ?? source.url : hostOf(source.url);
+  const text = full || source.live ? source.title ?? source.url : hostOf(source.url);
   if (!link) return <span className="break-words">{text}</span>;
   return (
     <a className="textlink break-words" href={link} target="_blank" rel="noreferrer noopener">
@@ -516,12 +523,14 @@ function Quote({ evidence: e, source, note, shown, toggle, passage }: {
   return (
     <li>
       {note && <p className="mb-1 text-sm text-soft">{note}</p>}
+      {labelOnly(e) && <p className="mb-1 text-sm text-gap">Only the row label was read. The value is unknown.</p>}
+      {e.suspicious && <p className="mb-1 text-sm font-medium text-gap">{SUSPICIOUS_TEXT}</p>}
       {heads.length ? (
-        <dl className="grid gap-x-4 gap-y-1 font-serif text-lg leading-snug grid-cols-[minmax(5rem,auto)_minmax(0,1fr)]">
+        <dl className="grid gap-x-4 gap-y-1 font-serif text-lg leading-snug grid-cols-[minmax(5rem,40%)_minmax(0,1fr)]">
           {cells(e.quote).map((cell, i) => (
             <div key={i} className="contents">
-              <dt className="text-soft">{heads[i] || "Row"}</dt>
-              <dd className="min-w-0 break-words"><mark>{cell || "empty"}</mark></dd>
+              <dt className="break-words text-soft" title={heads[i]}>{(source.live ? heads[i]?.replace(/^realtime currency exchange rate \d+ /i, "") : heads[i]) || "Row"}</dt>
+              <dd className="min-w-0 break-words">{cell ? <mark>{cell}</mark> : <span className="text-soft">No text</span>}</dd>
             </div>
           ))}
         </dl>
@@ -555,6 +564,7 @@ function Around({ passage: p }: { passage: Passage }) {
   const at = p.content.indexOf(p.quote);
   return (
     <>
+      {p.suspicious && <p className="mb-2 text-sm font-medium text-gap">{SUSPICIOUS_TEXT}</p>}
       {p.superseded && <p className="mb-2 text-sm text-gap">The page has changed since this was quoted. This is the version that was cited.</p>}
       <div tabIndex={0} role="region" aria-label="Surrounding text" className="max-h-80 overflow-auto font-serif leading-relaxed break-words whitespace-pre-wrap">
         {at < 0 ? p.content : (

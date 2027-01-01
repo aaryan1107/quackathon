@@ -80,7 +80,38 @@ export interface DirectResponse {
   body: { html?: string; text?: string; type?: string; truncated?: boolean };
 }
 
+/** The character set the site names, in the header or at the top of the page. Most pages are UTF-8 and say nothing. */
+export function decode(bytes: Buffer, contentType = ""): string {
+  const named = contentType.match(/charset=["']?([\w-]+)/i)?.[1] ?? bytes.subarray(0, 2048).toString("latin1").match(/<meta[^>]{0,200}charset=["']?([\w-]+)/i)?.[1];
+  try {
+    return new TextDecoder(named || "utf-8").decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes); // a name nobody knows
+  }
+}
+
+const BRIEF = new Set(["ECONNRESET", "EPIPE", "EAI_AGAIN", "ECONNREFUSED"]);
+/** A dropped connection or an overloaded gateway often works a moment later. One more try, and only for those. */
+export async function twice<T extends { status: number }>(attempt: () => Promise<T>, wait = 400, signal?: AbortSignal): Promise<T> {
+  const pause = () => new Promise((done) => setTimeout(done, wait));
+  let first: T;
+  try {
+    first = await attempt();
+  } catch (err) {
+    if (signal?.aborted || !BRIEF.has((err as NodeJS.ErrnoException)?.code ?? "")) throw err;
+    await pause();
+    return attempt();
+  }
+  if (signal?.aborted || ![502, 503, 504].includes(first.status)) return first;
+  await pause();
+  return attempt().catch(() => first);
+}
+
 export function fetchDirect(url: string, signal?: AbortSignal): Promise<DirectResponse> {
+  return twice(() => fetchOnce(url, signal), 400, signal);
+}
+
+function fetchOnce(url: string, signal?: AbortSignal): Promise<DirectResponse> {
   if (!canReadDirectly(url)) return Promise.reject(new Error("Direct read is not allowed for this address"));
   return new Promise((resolve, reject) => {
     const req = get(
@@ -106,7 +137,7 @@ export function fetchDirect(url: string, signal?: AbortSignal): Promise<DirectRe
           res.destroy();
           return resolve({ status, body: { html: "" } });
         }
-        if (!/html|^text\/(plain|markdown)$|json$/.test(type)) {
+        if (!/html|^text\/(plain|markdown|vtt)$|json$/.test(type) && !/\.(vtt|srt)$/i.test(new URL(url).pathname)) {
           res.destroy();
           return resolve({ status, body: { type } });
         }
@@ -123,7 +154,7 @@ export function fetchDirect(url: string, signal?: AbortSignal): Promise<DirectRe
               : encoding === "br" ? brotliDecompressSync(raw, options)
               : encoding === "deflate" ? inflateSync(raw, options)
               : raw;
-            const text = new TextDecoder().decode(plain);
+            const text = decode(plain, String(res.headers["content-type"] ?? ""));
             resolve({ status, body: /html/.test(type) ? { html: text, truncated } : { text, type, truncated } });
           } catch {
             reject(new Error("Unreadable response"));

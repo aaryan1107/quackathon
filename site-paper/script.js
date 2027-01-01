@@ -22,17 +22,17 @@
     const y = scrollY;
     if (y < g.rollTop + g.rollLen + 200) {
       const line = countIn.getBoundingClientRect().bottom + y;
-      const target = clamp(y + g.vh * .95 - g.rollTop, 0, g.rollLen), start = g.rollLen * 1475 / 5504 * .5;
+      const target = clamp(y + g.vh * .95 - g.rollTop, 0, g.rollLen), start = g.rollLen * 1461 / 5504 * .5;
       const head = start + (target - start) * intro, rest = 1 - head / g.rollLen;
       ro.style.transform = `translateY(${head - g.rollLen}px)`; ri.style.transform = `translateY(${g.rollLen - head}px)`;
       rc.style.transform = `translateY(${head}px) scaleY(${rest < .002 ? 0 : Math.sqrt(rest) * .95 + .05})`;
       const n = clamp((line - g.rollTop) / g.rollLen * 5504, 0, 5504), end = n > 5500;
       countN.textContent = num(end ? 5504 : n);
-      if (end !== ended) { ended = end; countT.textContent = end ? 'tokens. The article ends here. The slip ended at 1,475.' : 'tokens of the article so far. The slip ended at 1,475.'; }
+      if (end !== ended) { ended = end; countT.textContent = end ? 'tokens. The article ends here. The slip ended at 1,461.' : 'tokens of the article so far. The slip ended at 1,461.'; }
     }
     if (y + g.vh > g.longTop - 100 && y < g.longTop + g.vh) {
       const t = clamp((y + g.vh * .86 - g.longTop) / (g.vh * .42), 0, 1);
-      const a = 1475 / 5504, head = g.longLen * (a + (1 - a) * t), rest = 1 - head / g.longLen;
+      const a = 1461 / 5504, head = g.longLen * (a + (1 - a) * t), rest = 1 - head / g.longLen;
       lo.style.transform = `translateX(${head - g.longLen}px)`; li.style.transform = `translateX(${g.longLen - head}px)`;
       lc.style.transform = `translateX(${head}px) scaleX(${rest < .002 ? 0 : (Math.sqrt(rest) * .95 + .05) * clamp(g.tapeH / 150, .3, 1)})`;
     }
@@ -60,7 +60,7 @@
     if (still.matches) {
       on = false; root.classList.remove('moving'); quackLens.off();
       for (const e of [ro, ri, rc, lo, li, lc]) e.style.transform = '';
-      piece.removeAttribute('style'); countIn.style.position = 'relative'; countIn.style.top = 'auto'; $('.count').style.cssText = 'display:flex'; countN.textContent = '5,504'; countT.textContent = 'tokens. The article ends here. The slip ended at 1,475.'; ended = null;
+      piece.removeAttribute('style'); countIn.style.position = 'relative'; countIn.style.top = 'auto'; $('.count').style.cssText = 'display:flex'; countN.textContent = '5,504'; countT.textContent = 'tokens. The article ends here. The slip ended at 1,461.'; ended = null;
       measure(); return;
     }
     on = true; root.classList.add('moving'); countIn.removeAttribute('style'); $('.count').removeAttribute('style');

@@ -13,6 +13,8 @@ export interface Label {
   /** Where the text starts and ends, when known. Names beside bars often line up at one end only. */
   left?: number;
   right?: number;
+  /** What the page prints, when text is only the number in it. */
+  printed?: string;
 }
 export interface Table {
   rows: string[][];
@@ -182,7 +184,141 @@ export function pairValues(labels: Label[], tolerance = 3): Array<[string, strin
   // Another row of names as long as this one could be the real one, with this one its legend.
   const chosen = best.names;
   const rival = (["x", "y"] as const).some((by) => lines(short.filter((l) => !chosen.includes(l)), by, tolerance).some((g) => g.length >= chosen.length));
-  return rival ? null : chosen.map((n, i) => [n.text.trim(), best!.values[i].text.trim()]);
+  return rival ? null : chosen.map((n, i) => [n.printed ?? n.text, best!.values[i].printed ?? best!.values[i].text].map((t) => t.trim()) as [string, string]);
+}
+
+/** "5 May" and "10 am" name a day and an hour. They measure nothing. */
+const MOMENT = /^([ap]\.?m\.?|(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*)$/i;
+const SCALES: Record<string, number> = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
+/**
+ * The same labels with "1,200 orders", "2.17 million" and "12 000" read as numbers, for when they are the values of a
+ * chart. The unit has to be the same on all of them: "5 apples" beside "7 pears" are two things. A year after a value
+ * says when it was so, as in "45% in 2019".
+ */
+export function measures(labels: Label[]): Label[] {
+  const read = labels.map((l) => l.text.trim().replace(/(?<=\S) (in (19|20)\d\d|\((19|20)\d\d\))$/, "").match(/^([-+−]?[$€£¥₹]?(?:\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d[\d,]*(?:\.\d+)?))(%)?(?: ?(thousand|million|billion|trillion)\b)?(?: ?(\p{L}[\p{L}²³/]{0,11}|\p{L}[^;:.!?]{11,40}))?$/u));
+  const units = new Set(read.flatMap((m, i) => (m?.[4] && !isNumber(labels[i].text) ? [m[4].toLowerCase().replace(/s$/, "")] : [])));
+  // "377 deaths per 100,000 people" is a value when the same words follow the others too.
+  const long = read.filter((m) => m?.[4] && m[4].length > 12).length;
+  if (units.size > 1 || (long > 0 && long < 3) || [...units].some((u) => MOMENT.test(u))) return labels;
+  return labels.map((l, i) => {
+    const m = read[i];
+    if (!m || isNumber(l.text)) return l;
+    const plain = m[1].replace(/ /g, "");
+    return { ...l, printed: l.text, text: m[3] ? String(Number((amount(plain) * SCALES[m[3]]).toPrecision(12))) : plain + (m[2] ?? "") };
+  });
+}
+
+/** A drawn rectangle. */
+export interface Bar {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+/** One label in every band, in the order of the bands, or null. */
+function onePerBand(labels: Label[], bands: Array<[number, number]>, along: "x" | "y", slack: number): Label[] | null {
+  const held = bands.map(([from, to]) => labels.filter((l) => l[along] >= from - 2 && l[along] <= to + slack));
+  return held.every((h) => h.length === 1) && new Set(held.flat()).size === labels.length ? held.flat() : null;
+}
+const atEnd = (l: Label, b: Bar, upright: boolean) => Math.abs(upright ? l.y - b.y : l.x - b.x - b.width) <= 20;
+/**
+ * Whether the bars speak against numbers matched by position: each stands over a bar of its own, but away from the end
+ * of some, and the bars are not as long as the numbers say. They then belong to a line drawn over the bars.
+ */
+export function barsDisagree(pairs: Array<[string, string]>, labels: Label[], bars: Bar[]): boolean {
+  const printed = (l: Label) => (l.printed ?? l.text).trim();
+  const values = pairs.map(([, value]) => labels.filter((l) => printed(l) === value));
+  if (bars.length > 400) return false;
+  return [true, false].some((upright) => {
+    const [names, feet] = [pairs.map(([name]) => labels.filter((l) => printed(l) === name)), new Map<number, Bar[]>()];
+    for (const b of bars) {
+      const foot = Math.round(upright ? b.y + b.height : b.x);
+      feet.set(foot, [...(feet.get(foot) ?? []), b]);
+    }
+    const holds = (b: Bar, l: Label) => (upright ? l.x >= b.x - 2 && l.x <= b.x + b.width + 2 : l.y >= b.y - 2 && l.y <= b.y + b.height + 4);
+    return [...feet.values()].some((row) => {
+      if (row.length !== pairs.length || names.some((n) => n.length !== 1)) return false;
+      const own = names.map(([n]) => row.filter((b) => holds(b, n)));
+      if (own.some((b) => b.length !== 1)) return false;
+      const numbers = values.map((v, i) => v.filter((l) => holds(own[i][0], l)));
+      if (numbers.some((v) => v.length !== 1)) return false;
+      const [sizes, amounts] = [own.map(([b]) => (upright ? b.height : b.width)), numbers.map(([v]) => Math.abs(amount(v.text)))];
+      const scaled = sizes.every((n, i) => Math.abs(n / Math.max(...sizes) - amounts[i] / Math.max(...amounts)) <= 0.03);
+      const level = numbers.every(([v]) => Math.abs(upright ? v.y - numbers[0][0].y : v.x - numbers[0][0].x) <= 3);
+      return !scaled && !level && !numbers.every(([v], i) => atEnd(v, own[i][0], upright));
+    });
+  });
+}
+/**
+ * The name and the value that stand at each bar, when the bars themselves show which labels go together: names under
+ * or to the left of their bars, or above lying ones, and one number for each bar. Bars that are stacked or grouped,
+ * a second row of names, and a number that no bar holds leave the chart unread.
+ */
+export function pairByBars(labels: Label[], bars: Bar[]): Array<[string, string]> | null {
+  if (labels.length > 400 || bars.length > 400) return null;
+  for (const upright of [true, false]) {
+    const along = upright ? "x" : "y";
+    const span = (b: Bar): [number, number] => (upright ? [b.x, b.x + b.width] : [b.y, b.y + b.height]);
+    const foot = (b: Bar) => (upright ? b.y + b.height : b.x);
+    const over = (a: [number, number], b: [number, number]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1;
+    for (const base of new Set(bars.map((b) => Math.round(foot(b))))) {
+      const row = bars.filter((b) => Math.abs(foot(b) - base) <= 1).sort((a, b) => span(a)[0] - span(b)[0]);
+      const bands = row.map(span);
+      if (row.length < 3 || bands.some((b, i) => i > 0 && over(b, bands[i - 1]))) continue;
+      const [first, last] = [bands[0][0], bands.at(-1)![1]];
+      // Any other rectangle behind or on several bars is the background. One on a single bar is part of a stack.
+      if (bars.some((b) => !row.includes(b) && bands.filter((band) => over(span(b), band)).length === 1)) continue;
+      const slack = upright ? 2 : 4; // text stands on its line
+      const inside = labels.filter((l) => l[along] >= first - 2 && l[along] <= last + slack);
+      const numbers = inside.filter((l) => isNumber(l.text) && !YEAR.test(l.text.trim()));
+      const words = inside.filter((l) => !numbers.includes(l));
+      const amounts = (values: Label[]) => values.map((v) => amount(v.text));
+      const length = row.map((b) => (upright ? b.height : b.width));
+      const toScale = (values: Label[]) => {
+        const n = amounts(values).map(Math.abs);
+        const most = Math.max(...n);
+        return most > 0 && new Set(n).size > 1 && n.every((v, i) => Math.abs(length[i] / Math.max(...length) - v / most) <= 0.03);
+      };
+      const onBar = (l: Label) => (upright ? l.y <= base + 1 : l.x >= base - 1);
+      let values = onePerBand(numbers.filter(onBar), bands, along, slack);
+      let names: Label[] | null = null;
+      if (upright) {
+        const rows = lines(words.filter((l) => l.y > base), "y", 3).filter((r) => r.length > 1);
+        names = rows.length === 1 ? onePerBand(rows[0], bands, along, slack) : null;
+        // Numbers under the names could be anything, unless the bars are as high as they say.
+        if (names && !numbers.some(onBar)) {
+          const under = onePerBand(numbers, bands, along, slack);
+          if (under && toScale(under)) values = under;
+        }
+      } else {
+        const left = words.filter((l) => l.x < base - 1);
+        if (left.length) names = onePerBand(left, bands, along, slack);
+        else {
+          // Each name stands just above its own bar, always as far from it, and none stands under the last one.
+          const gaps = bands.map(([from], i) => words.filter((l) => l.y <= from + 1 && (i ? l.y > bands[i - 1][1] + 1 : true)));
+          const head = labels.filter((l) => !isNumber(l.text) && l.y < first + 2);
+          gaps[0] = head.filter((l) => Math.abs(first - l.y - (bands[1][0] - (gaps[1][0]?.y ?? NaN))) <= 2 && Math.abs(l.x - (gaps[1][0]?.x ?? NaN)) <= 2);
+          const found = gaps.map((g) => g[0]);
+          const pitch = bands[1][0] - bands[0][0];
+          const even = gaps.every((g) => g.length === 1) && found.every((l, i) => Math.abs(l.x - found[0].x) <= 2 && Math.abs(bands[i][0] - l.y - (first - found[0].y)) <= 2);
+          const after = labels.some((l) => !isNumber(l.text) && l.y > last && l.y < last + pitch && even && Math.abs(l.x - found[0].x) <= 2);
+          if (even && !after && Math.abs(found[0].x - base) <= 15 && words.length === found.length - (found[0].y < first - 2 ? 1 : 0)) {
+            names = found;
+            // The value may stand on the line of the name instead of on the bar.
+            const beside = labels.filter((l) => isNumber(l.text) && found.some((n) => Math.abs(n.y - l.y) <= 1 && l.x > n.x));
+            if (beside.length === found.length && new Set(beside.map((l) => l.y)).size === found.length && numbers.every((l) => beside.includes(l)))
+              values = found.map((n) => beside.find((l) => Math.abs(n.y - l.y) <= 1)!);
+          }
+        }
+      }
+      if (!names || !values || mixed(values) || names.some((n) => isNumber(n.text) && !YEAR.test(n.text.trim()))) continue;
+      // Without bars of the right length, every number has to stand at the end of its own bar.
+      if (!toScale(values) && (!values.every((v, i) => atEnd(v, row[i], upright)) || isScale(values, along))) continue;
+      return names.map((n, i) => [n.printed ?? n.text, values[i].printed ?? values[i].text].map((t) => t.trim()) as [string, string]);
+    }
+  }
+  return null;
 }
 
 type Cell = { text: string; box: number[] };

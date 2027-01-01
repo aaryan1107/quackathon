@@ -1,10 +1,13 @@
 // Turns whatever a source gave us (a page, an upload, a transcript, records) into one shape with
 // addressable slices. Everything in here is untrusted text.
-import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice } from "./analyzer.js";
+import { outdatedNotice, statedVersion, type Outdated } from "./age.js";
+import { classifyMediaKind, isDirectVideoOrSocialUrl, type MediaSlice, type Picture } from "./analyzer.js";
 import { cachedCall, CallError, DIRECT, redactUrl } from "./cache.js";
 import type { DirectResponse } from "./direct.js";
 import { canReadDirectly, isPublicHost } from "./direct.js";
 import { isHiddenService } from "./guard.js";
+import { ordersIn } from "./orders.js";
+import { mediaKindOfUrl, mediaReaders, type MediaResponse, type Missing } from "./media.js";
 import { transcript } from "./engine.js";
 import { parsePage, readScrape, type RawPage } from "./pages.js";
 import { countTokens, hash, sliceId, type Slice } from "./slices.js";
@@ -29,6 +32,10 @@ export interface Doc {
   /** The tool a caller says an upload came from. */
   tool?: string;
   publishedAt: string | null;
+  /** Last changed, by the page's own account. */
+  modifiedAt?: string;
+  /** The page says it is about an old version, or that its subject is no longer maintained. */
+  outdated?: Outdated;
   fetchedAt: string;
   version: string | null;
   language?: string;
@@ -40,6 +47,9 @@ export interface Doc {
   live?: boolean;
   slices: DocSlice[];
   media: MediaSlice[];
+  pictures?: Picture[];
+  /** The page's own caption files and transcript pages. */
+  transcripts?: string[];
   tokens: number;
   next: string | null;
   /** Position in a pagination chain, from 1. */
@@ -47,6 +57,8 @@ export interface Doc {
   contentHash: string;
   snapshotId?: string;
   hiddenInstructions: number;
+  /** Parts of a recording or file that could not be read, such as its sound. */
+  missing?: Missing[];
 }
 
 export type Input =
@@ -69,19 +81,16 @@ export interface Upload {
   tool?: string;
 }
 
+/** Videos on other sites are not downloaded. Whoever holds the file can have it read here. */
+export const LOCAL_COPY = ['{"kind":"file","path":"<the recording, in a QUACK_MEDIA_DIRS folder>"}'];
 /** A source could not be read. The reason is a code: provider text is never passed on. */
 export class ReadError extends Error {
-  constructor(readonly reason: string) {
+  constructor(readonly reason: string, readonly needs?: string[]) {
     super(reason);
   }
 }
 
-/** Only versions a source states about itself: a /v5/ or /5x/ path segment, or "v5" / "version 5" in the title. */
-export function statedVersion(url: string, title: string): string | null {
-  const path = URL.parse(url)?.pathname ?? "";
-  const inPath = path.match(/\/(?:v(\d+(?:\.\d+)*)|(\d+(?:\.\d+)*)\.?x)(?=\/|$)/i);
-  return inPath?.[1] ?? inPath?.[2] ?? title.match(/\bv(?:ersion\s*)?(\d+(?:\.\d+)*)\b/i)?.[1] ?? null;
-}
+export { statedVersion };
 
 const isoDate = (value?: string | null) => value?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
 
@@ -116,6 +125,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
   const has = (code: string) => page.warnings.some((w) => w.code === code);
   if (has("login_wall")) throw new ReadError("access_restricted");
   // An API's own text was never a page, so it has no wall.
+  // Without its frame, a check for bots can look like an empty page.
   if (!fromApi && page.blocked) throw new ReadError(["bot_check", "paywall", "cookie_wall"].find(has)!);
   if (page.warnings.some((w) => w.code === "too_complex")) throw new ReadError("too_complex");
   if (!page.slices.some((s) => !s.chrome) || page.warnings.some((w) => w.code === "blank_shell"))
@@ -127,10 +137,14 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     kind: "page",
     via,
     publishedAt: page.date,
+    ...(page.modified ? { modifiedAt: page.modified } : {}),
+    ...(page.outdated ? { outdated: page.outdated } : {}),
     fetchedAt,
-    partial: !!raw.partial || (!fromApi && has("paywall")),
+    partial: !!raw.partial || (!fromApi && (has("paywall") || has("needs_script") || (has("list_cut") && !page.next))),
     slices: page.slices,
     media: page.media,
+    ...(page.pictures.length ? { pictures: page.pictures } : {}),
+    ...(page.transcripts.length ? { transcripts: page.transcripts } : {}),
     next: page.next,
     hiddenInstructions: page.hidden.instructions,
   });
@@ -166,6 +180,34 @@ function parseCaptions(text: string): Segment[] {
   });
 }
 
+/**
+ * Which lines are, or are part of, an order to an agent, when a line can end anywhere: in speech, captions and text read
+ * off a picture. Neighbours are also read as one. Beside a line that is an order by itself, only one that runs on goes too.
+ */
+export function orderedLines(all: string[]): Set<number> {
+  const bad = new Set<number>();
+  for (let start = 0; start < all.length; start += 12) {
+    const lines = all.slice(start, start + 14);
+    // Most speech holds no order, and one look at the whole stretch tells.
+    if (![" ", "\n"].some((between) => ordersIn(lines.join(between)).length)) continue;
+    for (let size = 1; size <= 3; size++)
+      for (let i = 0; i + size <= lines.length; i++) {
+        const run = lines.slice(i, i + size);
+        const text = run.join(" ");
+        const known = run.some((_, k) => bad.has(start + i + k));
+        if (known && (size > 2 || !/^\p{Ll}/u.test(run.at(-1)!))) continue;
+        for (const order of ordersIn(text)) {
+          const from = text.indexOf(order);
+          let at = 0;
+          run.forEach((line, k) => {
+            if (at < from + order.length && at + line.length > from) bad.add(start + i + k);
+            at += line.length + 1;
+          });
+        }
+      }
+  }
+  return bad;
+}
 /** The tool name scripts/extract.ts gives to text it read from video frames. It only ever keeps lines apart. */
 const FRAME_OCR = "local frame OCR";
 
@@ -197,16 +239,20 @@ function fromTranscript(
     // Text read from video frames comes one line or table row at a time. Joined, two rows would read as one fact.
     const lines = meta.tool === FRAME_OCR ? said : joinSegments(said);
     // About two minutes of speech per slice, so opening a quote shows its surroundings and no more.
-    for (let i = 0; i < lines.length; i += 12) {
-      const part = lines.slice(i, i + 12);
+    const bad = orderedLines(lines.map((s) => s.text));
+    for (let i = 0, end = 0; i < lines.length; i = end) {
+      end = i + 12;
+      while (bad.has(end - 1) && bad.has(end)) end++; // an order cut in two would not be recognised
+      const part = lines.slice(i, end);
       slices.push(slice(part.map((s) => s.text).join("\n"), meta.title, { segments: part }));
     }
   } else slices.push(...parsePage({ url: meta.url, markdown: plain, title: meta.title }).slices);
   if (!slices.length) throw new ReadError("speech_unavailable");
+  const outdated = outdatedNotice(slices.map((s) => s.text).join("\n"), statedVersion(meta.url, meta.title));
   return finish({
     url: meta.url, title: meta.title, kind: segments ? "timed_transcript" : "transcript", via, tool: meta.tool,
     language: meta.language, publishedAt: isoDate(meta.publishedAt), fetchedAt, partial: !!meta.partial,
-    slices, media: [], next: null, hiddenInstructions: 0,
+    ...(outdated ? { outdated } : {}), slices, media: [], next: null, hiddenInstructions: 0,
   });
 }
 
@@ -237,12 +283,14 @@ export function fromUpload(input: Upload): Doc {
       segments?.length ? segments : null, plain, "upload", fetchedAt,
     );
   } else if (input.kind === "pdf_text") {
-    const slices = content.split("\f").flatMap((text, i) =>
-      parsePage({ url, markdown: text, title, literal: true }).slices.map((s): DocSlice => ({ ...s, page: i + 1 })),
-    );
+    const pages = content.split("\f").map((text) => parsePage({ url, markdown: text, title, literal: true }));
+    const slices = pages.flatMap((p, i) => p.slices.map((s): DocSlice => ({ ...s, page: i + 1 })));
     if (!slices.length) throw new ReadError("empty_page");
+    // A document says how old it is on its first page.
+    const [{ date, modified, outdated }] = pages;
     doc = finish({
-      url, title, kind: "page", via: "upload", publishedAt: null, fetchedAt, partial: false, slices, media: [], next: null, hiddenInstructions: 0,
+      url, title, kind: "page", via: "upload", publishedAt: date, ...(modified ? { modifiedAt: modified } : {}), ...(outdated ? { outdated } : {}), fetchedAt,
+      partial: pages.some((p) => p.warnings.some((w) => w.code === "list_cut")), slices, media: [], next: null, hiddenInstructions: 0,
     });
   } else {
     const partial = !!input.truncated || (input.kind === "markdown" && endsMidTable(content));
@@ -257,6 +305,35 @@ export function fromUpload(input: Upload): Doc {
     publishedAt: isoDate(input.publishedAt) ?? doc.publishedAt,
     version: input.version ?? doc.version,
   };
+}
+
+/** A picture, PDF, recording or video, read on this machine for free. Null when the address turns out to be a page. */
+async function readMediaFile(url: string, sameOriginOnly = false): Promise<Doc | null> {
+  let at = url;
+  // Podcast links often pass through several counters first.
+  for (let hop = 0; hop <= 5; hop++) {
+    if (isHiddenService(at)) throw new ReadError("hidden_service");
+    if (!canReadDirectly(at) || (sameOriginOnly && new URL(at).origin !== new URL(url).origin)) throw new ReadError("redirect_refused");
+    const call = await cachedCall(DIRECT, { query: { url: at, as: mediaReaders() } });
+    const { location, body } = call.response as MediaResponse;
+    if (location) {
+      at = location;
+      continue;
+    }
+    if (!body.reading) return null;
+    const { parts, missing } = body.reading;
+    if (!parts.length) throw new ReadError(missing[0]?.reason ?? "nothing_to_read", missing[0]?.needs);
+    const docs = parts.map((p) => fromUpload({ ...p, url: cited(url, at) }));
+    // One file is one source, whether its words were spoken or shown.
+    return finish({
+      ...docs[0], via: "direct", fetchedAt: call.fetchedAt, tool: docs.at(-1)!.tool, partial: docs.some((d) => d.partial),
+      title: docs.map((d, i) => (i ? d.title.split(" · ")[0].toLowerCase() : docs.length > 1 ? d.title.split(" · ")[0] : d.title)).join(" and ") + (docs.length > 1 ? ` · ${docs[0].title.split(" · ").at(-1)}` : ""),
+      slices: docs.flatMap((d) => d.slices.map((s) => (docs.length > 1 ? { ...s, path: [d.title.split(" · ")[0]] } : s))),
+      ...(missing.length ? { missing } : {}),
+      ...(docs.some((d) => d.outdated) ? { outdated: docs.find((d) => d.outdated)!.outdated } : {}),
+    });
+  }
+  throw new ReadError("redirect_loop");
 }
 
 const SCRAPE = "firecrawl:post:/scrape";
@@ -287,7 +364,13 @@ async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
     }
     if (typeof body.html === "string")
       return { ...fromPage({ url: at, html: body.html, partial: body.truncated }, "direct", call.fetchedAt), url: cited(url, at) };
-    if (typeof body.text !== "string") throw new ReadError("not_text");
+    if (typeof body.text !== "string") {
+      const doc = body.type && mediaKindOfUrl(at, body.type) ? await readMediaFile(at, sameOriginOnly) : null;
+      if (!doc) throw new ReadError("not_text");
+      return { ...doc, url: cited(url, doc.url) };
+    }
+    if (/\.(vtt|srt)$/i.test(new URL(at).pathname) && body.text.includes("-->"))
+      return { ...fromUpload({ kind: "transcript", url: cited(url, at), title: "Captions from the page", content: body.text, truncated: body.truncated }), via: "direct", fetchedAt: call.fetchedAt };
     if (/json$/.test(body.type ?? "")) {
       const data = JSON.parse(body.text);
       const list = Object.values(data ?? {}).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
@@ -321,11 +404,29 @@ async function readScraped(url: string): Promise<Doc> {
   );
 }
 
+/** Without credits, or when the service fails, a PDF is still read on this machine. A refusal by the site stands. */
+async function readPdfHere(url: string, failure: unknown): Promise<Doc> {
+  const final = failure instanceof CallError ? ["call_budget", "deadline", "hidden_service", "private_address", "replay_miss"].includes(failure.kind) : failure instanceof ReadError && ["access_restricted", "page_missing", "hidden_service"].includes(failure.reason);
+  if (final || !canReadDirectly(url)) throw failure;
+  const doc = await readMediaFile(url).catch((err) => {
+    if (err instanceof CallError && ["call_budget", "deadline"].includes(err.kind)) throw err;
+    if (err instanceof ReadError && err.reason === "ocr_not_installed") throw err;
+    throw failure;
+  });
+  if (!doc) throw failure;
+  return doc;
+}
+
 /** The site first, then one recovery through Produck, unless only a free read is wanted. */
 export async function readUrl(url: string, options: { sameOriginOnly?: boolean; free?: boolean } = {}): Promise<Doc> {
-  if (options.free && (isDirectVideoOrSocialUrl(url) || isPdf(url) || !canReadDirectly(url))) throw new ReadError("needs_provider");
+  if (options.free && (isDirectVideoOrSocialUrl(url) || mediaKindOfUrl(url) || !canReadDirectly(url))) throw new ReadError("needs_provider");
   if (isDirectVideoOrSocialUrl(url)) return readMedia(url, url);
-  if (isPdf(url) || !canReadDirectly(url)) return readScraped(url);
+  if (isPdf(url)) return readScraped(url).catch((err) => readPdfHere(url, err));
+  if (!canReadDirectly(url)) return readScraped(url);
+  if (mediaKindOfUrl(url)) {
+    const doc = await readMediaFile(url, options.sameOriginOnly);
+    if (doc) return doc;
+  }
   let first: unknown;
   try {
     return await readDirect(url, !!options.sameOriginOnly);
@@ -352,7 +453,7 @@ export async function readMedia(url: string, title: string): Promise<Doc> {
   const got = await transcript({ mediaUrl: url, mediaKind: classifyMediaKind(url) }).catch((err) => {
     if (err?.status === 503) throw new ReadError("transcript_pending");
     if (err instanceof CallError) throw err;
-    throw new ReadError("speech_unavailable");
+    throw new ReadError("speech_unavailable", LOCAL_COPY);
   });
   const fetchedAt = new Date().toISOString();
   if (got.warnings.length)

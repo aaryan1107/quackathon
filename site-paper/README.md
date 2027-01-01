@@ -11,8 +11,10 @@ Local preview: `python3 -m http.server 4183 --bind 127.0.0.1`, then open http://
 - `torn.css`: the shape of the tear, used by both edges so that they match.
 - `script.js`: the unrolling paper, the token counter, the printer, the tear and the copy button.
 - `lens.js`: the reading lens (WebGL 2). Without WebGL 2, with reduced motion, or in a window under 420 px high, the page shows the full sheet and the strips instead.
-- `roll-5504.svg` and `slip-1475.svg`: the two papers. Each has exactly one mark per token, 15 to a line, on the same line spacing.
+- `roll-5504.svg` and `slip-1461.svg`: the two papers. Each has exactly one mark per token, 15 to a line, on the same line spacing.
 - `fonts/`: Instrument Sans and Source Serif 4, with their licences.
+
+- `numbers.css` and `numbers.js`: the architecture diagram, the measured numbers and the nine problems. Built by Gemini Neon through Antigravity, with the figures written and checked by Claude. Every figure comes from a report in `bench/`.
 
 ## Demo video
 

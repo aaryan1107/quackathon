@@ -125,6 +125,8 @@ const carriesSecret = (url: string) => redactUrl(url) !== url || !!URL.parse(url
 
 type Transport = (route: string, payload: ProduckPayload) => Promise<unknown>;
 const network: Transport = async (route, payload) => {
+  // A picture, a recording or a PDF is fetched the same way, and read on this machine.
+  if (route === DIRECT && payload.query?.as) return (await import("./media.js")).fetchMedia(String(payload.query.url));
   if (route === DIRECT) return fetchDirect(String(payload.query?.url));
   const target = targetOf(payload);
   if (target) await requirePublic(target);
@@ -226,6 +228,10 @@ async function run(route: string, payload: ProduckPayload, dir: string, name: st
   return { response: entry.response, fetchedAt: entry.fetchedAt, networkMs: entry.latencyMs, cached: false };
 }
 
+/** A search answers in a few seconds or not at all. Waiting to the end would leave no time to ask the other provider. */
+const IS_SEARCH = /^(?:exa|tavily):/;
+const patience = (route: string, left: number) => (IS_SEARCH.test(route) ? Math.max(8000, left * 0.4) : Infinity);
+
 /** maxAgeMs shortens how long a recording is reused, for replies that change by the minute. */
 export function cachedCall(route: string, payload: ProduckPayload, maxAgeMs = Infinity): Promise<CachedCall> {
   // Every page read passes here, one redirect at a time, before the cache or the network is asked.
@@ -256,9 +262,11 @@ export function cachedCall(route: string, payload: ProduckPayload, maxAgeMs = In
   // Past the deadline the task stops waiting. The call was already paid for, so it still lands on disk.
   let timer: NodeJS.Timeout;
   const deadline = new Promise<never>((_, reject) => {
+    const left = Math.max(0, meter.remainingMs());
+    const wait = patience(route, left);
     timer = setTimeout(
-      () => reject(new CallError("local", "deadline", "task deadline reached")),
-      Math.max(0, meter.remainingMs()),
+      () => reject(wait < left ? new CallError("provider", "failed", `${route} did not answer in time`) : new CallError("local", "deadline", "task deadline reached")),
+      Math.min(left, wait),
     );
   });
   return Promise.race([job, deadline]).finally(() => clearTimeout(timer));

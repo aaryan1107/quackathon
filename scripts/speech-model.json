@@ -1,0 +1,12 @@
+{
+  "runtime": ["sherpa-onnx==2.0.4", "numpy>=2.3.5,<3"],
+  "source": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models",
+  "recognizer": {
+    "folder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    "sha256": "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d"
+  },
+  "detector": {
+    "file": "silero_vad.onnx",
+    "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+  }
+}

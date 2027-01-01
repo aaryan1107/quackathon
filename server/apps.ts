@@ -14,6 +14,10 @@ export interface AppNeed {
   id: string;
   /** Asked before the web, because a page's copy of a live number is already old. */
   first: boolean;
+  /** Its readings keep changing, so an old one in the same reply is not the current value. */
+  moves?: true;
+  /** What a tool must name in its own title or description. Another search engine's list is not a Google ranking. */
+  only?: RegExp;
   /** What to ask the catalogue for. Fixed words, so nothing from a question or page steers the lookup. */
   find: string;
   label: string;
@@ -41,12 +45,12 @@ interface Kind extends Omit<AppNeed, "known" | "question"> {
 }
 const KINDS: Kind[] = [
   {
-    id: "weather", first: true, find: "current weather for a city", label: "weather",
+    id: "weather", first: true, moves: true, find: "get current weather by city", label: "weather",
     asked: /\b(weather|temperature|humidity)( (like|right now|now|today|currently))? (in|at|for) \p{Lu}/u,
     known: (q) => ({ place: placeIn(q) }),
   },
   {
-    id: "exchange", first: true, find: "currency exchange rate", label: "exchange rate",
+    id: "exchange", first: true, moves: true, find: "currency exchange rate", label: "exchange rate",
     asked: /\bexchange rate\b|\b(price|worth|value) of (one |1 |a )?(bitcoin|ethereum|BTC|ETH)\b|\b(bitcoin|ethereum|BTC|ETH) (price|worth)\b/i,
     known: (q) => {
       const [from, to = /^(BTC|ETH)$/.test(from ?? "") ? "USD" : undefined] = currencies(q);
@@ -54,12 +58,12 @@ const KINDS: Kind[] = [
     },
   },
   {
-    id: "stock", first: true, find: "stock quote market data", label: "stock quote",
+    id: "stock", first: true, moves: true, find: "stock quote market data", label: "stock quote",
     asked: /\b(stock|share) (price|quote)\b|\b(stock|shares) (is |are )?trading at\b/i,
     known: (q) => ({ symbol: q.match(/(?:\$|\()([A-Z]{1,5})\b\)?/)?.[1], name: nameIn(q) }),
   },
   {
-    id: "rankings", first: true, find: "google search results", label: "Google search results",
+    id: "rankings", first: true, only: /\b(google|serp(er|api)?)\b/i, find: "google search results", label: "Google search results",
     asked: /\bgoogle (search )?(rankings?|results|positions?)\b|\brank(s|ed|ing|ings)? (first |highest |top )?(on|in) google\b/i,
     known: (q) => ({ text: quoted(q) ?? clean(q.match(/\bfor (.{2,80})$/i)?.[1]) }),
   },
@@ -90,10 +94,13 @@ const KINDS: Kind[] = [
   },
 ];
 
+/** Search words in quotes say nothing about when: rankings for "who won the last world cup" are still today's. */
+const unquoted = (q: string) => q.replace(/["“][^"”]*["”]/g, " ");
+
 /** What a task's own words call for, if anything, leaving out kinds already tried. No kind asks about a person. */
 export function appNeed(query: string, questions: string[], tried: string[] = []): AppNeed | null {
   for (const { asked, known, ...need } of KINDS)
-    if (!tried.includes(need.id)) for (const q of [...questions, query]) if (asked.test(q) && !(need.first && DATED.test(q))) return { ...need, question: q, known: known(q) };
+    if (!tried.includes(need.id)) for (const q of [...questions, query]) if (asked.test(q) && !(need.first && DATED.test(unquoted(q)))) return { ...need, question: q, known: known(q) };
   return null;
 }
 
@@ -218,10 +225,12 @@ function flat(value: Record<string, unknown>, above = "", depth = 0): Array<[str
 
 /** The list a reply is about, or the reply itself when it is one record. */
 export function recordsIn(response: unknown): Record<string, unknown>[] {
+  // By what they hold, not by how many: ten related searches of one word say less than eight results.
+  const held = (list: Record<string, unknown>[]) => list.reduce((n, r) => n + Object.keys(r).length, 0);
   const listIn = (v: unknown, depth: number): Record<string, unknown>[] => {
     if (Array.isArray(v)) return v.filter(isRecord);
     if (!isRecord(v) || depth > 3) return [];
-    return Object.values(v).map((x) => listIn(x, depth + 1)).reduce((a, b) => (b.length > a.length ? b : a), []);
+    return Object.values(v).map((x) => listIn(x, depth + 1)).reduce((a, b) => (held(b) > held(a) ? b : a), []);
   };
   const own = isRecord(response) ? Object.values(response).filter((v) => v !== null && typeof v !== "object").length : 0;
   const list = own < 6 ? listIn(response, 0) : [];
@@ -237,11 +246,26 @@ function nowWords(question: string, label: string, rows: object[]): string {
   return [...new Set((question.match(NOW) ?? []).map((w) => ` ${w.toLowerCase()}`))].join("");
 }
 
-function toDoc(t: Tool, need: Pick<AppNeed, "label" | "question">, args: AppInputs, response: unknown, fetchedAt: string, foundBy?: AppInputs): Doc {
+/** The same share on five exchanges can hold prices that are months apart. Only those close to the newest are kept, the newest first. */
+const STAMP = /\b(date|time|timestamp|last|updated|refreshed)\b/i;
+const CLOSE_MS = 4 * 24 * 60 * 60_000; // a long weekend
+function recent(rows: Record<string, Value>[]): Record<string, Value>[] {
+  const at = (row: Record<string, Value>) => Math.max(...Object.entries(row).map(([k, v]) => (STAMP.test(k) && /^\d{4}-\d\d-\d\d/.test(String(v)) ? Date.parse(String(v).replace(" ", "T")) : NaN)).filter(Number.isFinite));
+  // A forecast's last day is not the newest reading.
+  const newest = Math.max(...rows.map(at).filter((t) => t <= Date.now() + 24 * 60 * 60_000));
+  return Number.isFinite(newest) ? rows.filter((r) => at(r) >= newest - CLOSE_MS && at(r) <= newest).sort((a, b) => at(b) - at(a)) : rows;
+}
+
+/** "NVIDIA (NVDA)": the question itself says which name the symbol stands for, so the row may carry it. */
+const calledIn = (question: string, known: Known, args: AppInputs) =>
+  known.name && known.symbol && !Object.values(args).includes(known.name) && question.replace(/[($)]/g, " ").replace(/\s+/g, " ").includes(`${known.name} ${known.symbol}`) ? ` (${known.name})` : "";
+
+function toDoc(t: Tool, need: Pick<AppNeed, "label" | "question" | "moves"> & { known?: Known }, args: AppInputs, response: unknown, fetchedAt: string, foundBy?: AppInputs): Doc {
   const list = (inputs: AppInputs) => Object.entries(inputs).filter(([k]) => !SIZE_FIELD.test(k)).map(([k, v]) => `${k}=${v}`).join(", ");
-  const asked = list(args) + (foundBy ? ` (found for ${list(foundBy)})` : "");
+  const asked = list(args) + calledIn(need.question, need.known ?? {}, args) + (foundBy ? ` (found for ${list(foundBy)})` : "");
   const wanted = termsOf(need.question);
-  const rows = recordsIn(response).map((r) => Object.fromEntries(fewer(flat(r), wanted))).filter((r) => Object.keys(r).length).map((r) => ({ "asked for": asked, ...r }));
+  const read = recordsIn(response).map((r) => Object.fromEntries(fewer(flat(r), wanted))).filter((r) => Object.keys(r).length);
+  const rows = (need.moves ? recent(read) : read).map((r) => ({ "asked for": asked, ...r }));
   if (!rows.length) throw new ReadError("empty_page");
   // There is no page behind an app's reply, so the source names the call itself.
   const url = `produck-app:${t.tool}?${new URLSearchParams(Object.entries(args).map(([k, v]) => [k, String(v)]))}`;
@@ -260,15 +284,18 @@ export interface AppAnswer {
   gap?: { reason: "app_input_needed" | "app_not_connected"; provider: string; needs?: string[] };
 }
 
-/** One lookup, then at most two calls: the app, and first a symbol or id it needs from the same app. */
+/** One lookup, then the app, after a symbol or id it needs from the same app. If it fails, one other tool that fits is asked. */
 export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => number, answer: AppAnswer): Promise<void> {
-  const look = () => cachedCall(FIND_APPS, { body: { query: need.find } });
-  // The catalogue sometimes offers nothing and then, a moment later, the right tools. An empty lookup is not recorded as good.
-  const found = await look().catch((err) => {
-    if (err instanceof CallError && err.status === NOTHING_OFFERED && callsLeft() >= 2) return look();
+  const look = (query = need.find) => cachedCall(FIND_APPS, { body: { query } });
+  // The catalogue can offer nothing for one wording and the right tools for another. An empty lookup is not recorded as good.
+  const fitting = (response: unknown) => readTools(response).filter((t) => !need.only || need.only.test(`${t.app} ${t.tool.replace(/_/g, " ")} ${t.description}`));
+  const again = () => callsLeft() >= 2 && look(need.label);
+  const found = await look().then(async (r) => (fitting(r.response).length ? r : ((await again()) || r)), (err) => {
+    const retry = err instanceof CallError && err.status === NOTHING_OFFERED && again();
+    if (retry) return retry;
     throw err;
   });
-  const tools = readTools(found.response).map((tool) => {
+  const tools = fitting(found.response).map((tool) => {
     const no = refused(tool);
     return { tool, no, ...(no ? { args: {}, missing: [] } : fill(tool, need.known, given)) };
   });
@@ -304,9 +331,19 @@ export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => n
     else if (locked) answer.gap = { reason: "app_not_connected", provider: locked.tool.app };
     return;
   }
-  answer.chosen = appRoute(pick.tool.app, pick.tool.tool);
-  const reply = await run(pick.tool, pick.args);
-  answer.docs.push(toDoc(pick.tool, need, pick.args, reply.response, reply.fetchedAt, foundBy));
+  const ask = async ({ tool, args }: typeof pick & {}, by?: AppInputs) => {
+    answer.chosen = appRoute(tool.app, tool.tool);
+    const reply = await run(tool, args);
+    answer.docs.push(toDoc(tool, need, args, reply.response, reply.fetchedAt, by));
+  };
+  try {
+    await ask(pick, foundBy);
+  } catch (err) {
+    // One app being down is no reason to fall back to a web page's old copy of a live value, if another tool has it.
+    const other = allowed.find((t) => t.tool.tool !== pick.tool.tool && !t.missing.length && !(ahead && lookupFor(ahead) === t));
+    if (!(err instanceof CallError && err.scope === "provider") || !other || callsLeft() < 1) throw err;
+    await ask(other);
+  }
 }
 
 export function parseAppInputs(value: unknown, bad: (message: string) => Error): AppInputs {
