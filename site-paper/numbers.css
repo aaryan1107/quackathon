@@ -942,3 +942,6 @@ html:not(.motion-ready) .arch {
     stroke-dashoffset: 0 !important;
   }
 }
+
+.next .next-link { margin-top: 1.6em; font-size: 1.0625rem; }
+.next .next-link a { color: inherit; font-weight: 600; text-underline-offset: 3px; }

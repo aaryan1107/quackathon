@@ -205,7 +205,8 @@ function fewer(fields: Array<[string, Value]>, asked: Set<string>): Array<[strin
   const kept = new Set([...fields].sort((x, y) => worth(y) - worth(x)).slice(0, FIELD_LIMIT));
   return fields.filter((f) => kept.has(f));
 }
-const LONGEST = 280;
+/** Short enough for a whole search result to fit in one quote. A quote that is cut loses its last columns. */
+const LONGEST = 160;
 const plain = (s: string) => s.replace(/<\/?[a-z][^<>]{0,500}>/gi, " ").replace(/\s+/g, " ").trim();
 const short = (s: string) => (s.length <= LONGEST ? s : `${s.slice(0, LONGEST).replace(/\s+\S*$/, "")} …`);
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

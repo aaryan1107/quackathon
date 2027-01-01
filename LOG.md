@@ -4,7 +4,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** PR 59 is in review. It joins PRs 56, 57 and 58.
+- **Doing:** nothing. PR 59 is merged, with 56, 57 and 58 in it. PR 47 stays out of this version.
 - **Next:** the video, then submit before 1 January 2027, 8 PM. The script is in the shared Notion page.
 - **Blocked:** nothing.
 - **Ideas for later, not needed now:** Verify that understands reworded claims, more conditions shown, speech and images, matching reworded questions in memory.
@@ -13,6 +13,10 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 1 Jan | Last live round on new questions: 103 of 110 right. Exchange rates 20/20, GitHub 39/40, weather 18/20, Google positions 26/30. Open questions stay the weak spot: 8 of 40 offered, 14 of 40 in the reply | `bench/produck/README.md` |
+| 1 Jan | Fixed on the way: words in a search phrase were taken for column names, long search rows lost their last columns, and a question on a page could be offered as its own answer | `server/evidence.ts`, `server/apps.ts` |
+| 1 Jan | One question at a time: 498 source tokens against 5,503, and the right sentence in the reply for 51 of 56 | `bench/real/README.md` |
+| 1 Jan | The website leads with what works and what comes next. Methods and limits stay in the reports. The video script is saved here too | `site-paper/`, `docs/VIDEO_SCRIPT.md` |
 | 1 Jan | PRs 56 and 57 joined without conflicts. Orders in a page are removed when clear and marked when doubtful: 905 of 1,362 attacks against 646, and 27 of about 90,060 harmless passages removed against 91 | `server/orders.ts`, `bench/hardening/README.md` |
 | 1 Jan | Product testing finished (PR 58). Blank cells stay open. 95 live questions scored against other sources: 89 right, 1 open, 5 not right. 289 real charts: 196 right, 93 open, 0 wrong | `bench/produck/README.md` |
 | 1 Jan | Pictures, scans and video text: 206 of 210 right, 4 open, 0 wrong on generated files. Speech has not been run on a Mac | `bench/media/trial.ts`, `docs/EXTRACTION.md` |

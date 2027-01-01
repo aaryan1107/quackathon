@@ -36,7 +36,7 @@ const SETS = {
   },
   // Right: the first rows are positions 1, 2, 3 with links. The search words are real questions people typed.
   async rankings() {
-    const rows = await questionsFrom("google-research-datasets/nq_open", "nq_open", "validation", 3610, 15);
+    const rows = await questionsFrom("google-research-datasets/nq_open", "nq_open", "validation", 3610, Number(process.env.SAMPLE_N ?? 15));
     return rows.map(({ question }) => ({ query: `What are the Google rankings for "${question.replace(/["?]/g, "").slice(0, 75).trim()}"?`, right: ({ rows }) => rows.length >= 3 && rows.slice(0, 3).every((r, i) => Number(r?.position) === i + 1 && /^https?:/.test(r.link)) }));
   },
   // Right: the offered quote or its source names the tag that GitHub itself calls the latest release.
@@ -50,13 +50,18 @@ const SETS = {
   },
   // Right: a quote offered as the answer holds one of the dataset's accepted answers.
   async questions() {
-    const rows = await questionsFrom("google-research-datasets/nq_open", "nq_open", "validation", 3610, 40);
+    const rows = await questionsFrom("google-research-datasets/nq_open", "nq_open", "validation", 3610, Number(process.env.SAMPLE_N ?? 40));
     return rows.map(({ question, answer }) => ({ query: `${question[0].toUpperCase()}${question.slice(1)}?`.replace(/\?\?$/, "?"), right: ({ text }) => answer.some((a) => ` ${plain(text)} `.includes(` ${plain(a)} `)), inResult: ({ all }) => answer.some((a) => ` ${plain(all)} `.includes(` ${plain(a)} `)) }));
   },
 };
 async function questionsFrom(dataset, config, split, size, n) {
-  const offsets = Array.from({ length: n }, () => Math.floor(random() * size));
-  return Promise.all(offsets.map(async (offset) => (await json(`https://datasets-server.huggingface.co/rows?dataset=${dataset}&config=${config}&split=${split}&offset=${offset}&length=1`)).rows[0].row));
+  // A few whole pages instead of one request a question: the dataset server refuses many requests at once.
+  const pages = [];
+  for (let i = 0; i < 4; i++) {
+    const offset = Math.floor(random() * (size - 100));
+    pages.push(...(await json(`https://datasets-server.huggingface.co/rows?dataset=${dataset}&config=${config}&split=${split}&offset=${offset}&length=100`)).rows.map((r) => r.row));
+  }
+  return pick([...new Map(pages.map((r) => [r.question, r])).values()], n);
 }
 
 const [name, ...only] = process.argv.slice(2);

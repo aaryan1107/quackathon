@@ -41,19 +41,29 @@ Three or four runs are too few, so on 1 January 2027 the same engine was asked q
 | --- | ---: | ---: | ---: | ---: | --- |
 | Exchange rates | 20 | 20 | 0 | 0 | Within 2% of the European Central Bank's latest rate |
 | GitHub's latest release | 40 | 39 | 1 | 0 | The tag GitHub names, on repositories never tried before |
-| Google positions | 15 | 13 | 0 | 2 | Positions 1, 2 and 3 in order with links. Search phrases from Natural Questions on Hugging Face |
-| Weather | 20 | 17 | 0 | 3 | Within 4 degrees of Open-Meteo at the same time |
-| **Live total** | **95** | **89** | **1** | **5** | |
+| Weather | 20 | 18 | 0 | 2 | Within 4 degrees of Open-Meteo at the same time |
+| Google positions | 30 | 26 | 0 | 4 | Positions 1, 2 and 3 in order with links. Search phrases from Natural Questions on Hugging Face |
+| **Live total** | **110** | **103** | **1** | **6** | |
 | Real SVG charts from GitHub and Hugging Face | 289 | 196 | 93 | 0 | The dataset's own table. Before the chart work: 76 right, 5 wrong |
-| Open questions from Natural Questions | 40 | 5 | 23 | 12 | An accepted answer in an offered quote. It was somewhere in the reply for 16 |
+| Open questions from Natural Questions | 40 | 8 | 21 | 11 | An accepted answer in an offered quote. It was somewhere in the reply for 14 |
 
-- **Google positions** were 5 of 15 at first. The 13 is a rerun of the same questions after the fixes, so it is not blind. In the last two a Tavily list was called a Google one. That is fixed too, but was not run live again.
+These are the last rounds, each on a new random selection (seeds 2027, 4242 and 7). Earlier rounds the same day, which found the faults:
+
+| Set | Rounds before, in order |
+| --- | --- |
+| Google positions | 5 of 15, 5 of 15, 13 of 15, 27 of 30 |
+| Exchange rates | 20 of 20, 19 of 20 |
+| Weather | 17 of 20, 18 of 20 |
+| GitHub | 9 of 19, 13 of 19 |
+| Natural Questions | 5 of 40 (in the reply 16), 9 of 40 (in the reply 22) |
+
+- **Google positions:** in 3 of the 4 misses the first three positions were right, but a long row was cut and the scorer could not read it. They still count as not right.
 - **GitHub** was 9 of 19 on a first list, before GitHub's own choice of latest release was used. The 40 are a new list.
 - **Charts:** 594 were split in two by a hash before anyone looked, and only the first half was used for tuning. By source: Our World in Data 69 of 75, a Hugging Face set drawn by a model 99 of 176, Vega-Lite examples 28 of 38. Grouped and stacked bars stay open unless the file describes each point.
 - **Natural Questions is the weak spot.** Finding a page and choosing one sentence from it, in other words than the question's, is what PR 47 works on. Some of its answers are also years old.
 - **Slack** was tested offline, on 20 excerpts of real public programming chats from `spencer/software_slacks` on Hugging Face, where user names are already replaced. Gemini wrote 40 questions with an answer and 20 without. The right message was in the reply for 36 of 40, and the reply held 11% of the text. Only 1 was offered as the answer, none of the offers was wrong, and 1 of the 20 questions without an answer got a suggestion. No private workspace was read.
 
-**Credits:** all of today's app calls together cost 87 credits for 239 calls. Produck also put 200 credits on hold for runs it calls pending, which leaves 129 to use until it releases them. No more live calls were made after that was seen.
+**Credits:** Produck shows no price for each call. Over the day an app call cost about 0.4 credits. It also holds credits for runs it calls pending and releases them later.
 
 Run it again with `node --env-file=.env --import tsx bench/produck/sample.mjs <new-name> rates weather`. The GitHub set needs no key and no credits: `SAMPLE_REPOS=unseen node --import tsx bench/produck/sample.mjs <new-name> github`.
 

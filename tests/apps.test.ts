@@ -378,3 +378,20 @@ test("another engine's search is not called a Google ranking, and the catalogue 
     assert.equal(map.status === "found", second[0] === SERP);
   }
 });
+
+test("a word in a search phrase is not taken for a column, and long results keep their last columns", async () => {
+  const SERP = tool("SERPER_SEARCH_WEB", "serper", { query: text }, ["query"]);
+  const organic_results = [1, 2, 3].map((position) => ({ position, title: `Emma page ${position}`, link: `https://example.org/${"long-path-".repeat(6)}${position}`, snippet: "Emma and Hook have a long story together. ".repeat(12), date: position === 2 ? "1 year ago" : null }));
+  apps([SERP], { serper: { organic_results } });
+  const map: any = await research({ query: 'What are the Google rankings for "who is emma dating in once upon a time"?', budget: { maxCalls: 2 } });
+  assert.deepEqual(answers(map).slice(0, 3).map((e: any) => e?.quote.match(/Emma page (\d)/)?.[1]), ["1", "2", "3"]);
+});
+
+test("a question on the page is not the answer to the same question", async () => {
+  const ask = (content: string, query = "What kind of plate boundary is Nepal on?") =>
+    research({ query, project: `n${content.length}${query.length}`, budget: { maxCalls: 0 }, inputs: [{ kind: "text", url: "https://example.org/", content }] }) as any;
+  assert.deepEqual(answers(await ask("Is Nepal on a plate boundary? What kind of plate boundary is Nepal on?")), []);
+  const map = await ask("What kind of plate boundary is Nepal on? Nepal is on a convergent plate boundary of the continental kind.");
+  assert.match(answers(map)[0].quote, /convergent/);
+  assert.match(answers(await ask("The survey covers Nepal. The first survey question is: how old are you?", "What is the first survey question?"))[0].quote, /how old are you/);
+});
