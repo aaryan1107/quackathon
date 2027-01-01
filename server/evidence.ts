@@ -258,10 +258,14 @@ for (const [i, list] of ["price prices pricing cost costs fee fees charge pay mu
 
 const KINDS = ["a price", "a limit", "a number", "a duration", "a frequency", "a date", "a time", "a person or group", "a place", "a reason", "an amount", "a measurement", "a measurement", "a measured value", "a phone number", "an email address", "a version number"];
 /** What the question itself asks for. Words it quotes, such as a search phrase, ask nothing: rankings for "where is the suez canal" want no place. */
+const ownWords = (question: string) => question.replace(/["“][^"”]{2,300}["”]/g, " ");
 const asksOf = (question: string) => {
-  const own = question.replace(/["“][^"”]{2,300}["”]/g, " ");
+  const own = ownWords(question);
   return ASKS.filter((a) => a.asked.test(own));
 };
+/** "Is Nepal on a plate boundary?" on a page asks the same and answers nothing. */
+const onlyAsks = (unit: Unit, question: string) =>
+  !unit.columns && /^[^.!?]{3,}\?["'”’)\]*\s]*$/.test(unit.text) && !/\b(asks?|asked|asking|questions?)\b/i.test(question);
 /** The kind of value a question asks for that none of these texts states, in plain words. */
 export const missingValue = (question: string, texts: string[]) =>
   ASKS.flatMap((a, i) => (asksOf(question).includes(a) && !texts.some((t) => a.stated(t, question)) ? [KINDS[i]] : []))[0];
@@ -561,7 +565,7 @@ export function leavesBlank(unit: Unit, question: string): boolean {
   // A heading inside the table is the same text across it, or the column names once more.
   const label = new Set(cells).size === 1 && cells[0].split(/\s+/).length <= 4 && (cells.length > 2 || /^\d+$/.test(cells[0]));
   if (cells.length > 1 && (label || row === unit.columns || cells.slice(1).every(blank))) return true;
-  const asked = termsOnce(question);
+  const asked = termsOnce(ownWords(question)); // "dating" in a search phrase does not ask for the date
   const names = cellsOf(pageNames(unit.columns)).map((name, i) => ({ terms: [...termsOnce(name)], blank: blank(cells[i]), key: i === 0 }));
   const fit = ({ terms }: { terms: string[] }) => terms.filter((t) => asked.has(t)).length / (terms.length || 1);
   const filled = names.filter((n) => !n.blank);
@@ -854,7 +858,7 @@ export class Pool {
             const local = termsOf(item);
             return own.filter((t) => local.has(t)).length + above.length + titled.length <= terms.length / 2;
           });
-        const same = !otherVersion && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) && isAskedPoint(unit, terms, question.text) !== false &&
+        const same = !otherVersion && !onlyAsks(unit, question.text) && !leavesBlank(unit, question.text) && countsAsked(unit, question.text) && !looseLabels(unit, terms, asks, question.text) && isAskedPoint(unit, terms, question.text) !== false &&
           namesWithNoun.every(({ exact, extended }) => !extended.test(unit.text) || exact.test(unit.text)) &&
           symbols.every((code) => code.test(said) || code.test(doc.title));
         const allowed =
