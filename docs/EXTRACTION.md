@@ -1,4 +1,66 @@
-# Local document conversion
+# Pictures, scans, recordings and documents
+
+## Through research
+
+Research and its MCP tool read images, PDFs, audio and video themselves. Everything is read on this computer. No file is sent anywhere and no Produck credits are used. A PDF link goes to the provider first and is read here when that fails.
+
+- **A link:** pass it as an input like any page. Redirects are followed and checked one by one.
+- **A file on this computer:** pass `{ "kind": "file", "path": "talk.mp4" }`. Only files inside `QUACK_MEDIA_DIRS` (default `media/`) can be read. Any other path, and a link that leads out of the folder, is refused with a 400.
+- **Inside a page:** the page's own caption file or transcript link is read when its text leaves a question open. A recording in the page is then listened to if the question is about something said or shown. At most two pictures are opened: those whose captions fit a question about a picture, or hold most of the words of any other question.
+
+| | Limit |
+| --- | --- |
+| Images | PNG, JPEG, WebP, GIF, BMP and TIFF, up to 24 MB, English only |
+| PDF | 24 MB and the first 200 pages. Scanned pages are read until 45 seconds are used up. |
+| Video | MP4, MOV, M4V, MKV and WebM, up to 300 MB. Up to 40 frames from the first hour. |
+| Audio | MP3, M4A, WAV, OGG, Opus, FLAC, AAC and AIFF, up to 300 MB. The first two hours are heard. |
+
+What was spoken and what was on screen stay apart. A question about what a speaker said is not answered by words that were only shown. A long recording goes on being read after the reply, and the gap `still_reading` says to ask again.
+
+**Numbers in pictures.** A misread digit looks like a fact. A number is kept only when one reading is at least 95 percent sure of it, or when a second reading at another size gives the same number and both are at least 70 percent sure. Any other number becomes `[unclear]` and is not offered as an answer. Every source read off a picture is marked partial, with the gap `read_off_picture`. Two equal wrong readings are still possible, so check what matters against the picture.
+
+**Same care as a page.** An order to the agent that is spoken or written in a picture is left out, also when it runs over several lines. A PDF or recording that says it is out of date leaves that gap. A dropped download is tried once more.
+
+**Videos on YouTube and similar sites** are never downloaded. Their captions are read through the provider. Without captions, the gap `speech_unavailable` says so and its `needs` shows how to pass the recording as a local file.
+
+### Setup
+
+On a Mac: `brew install tesseract poppler ffmpeg`. On Debian or Ubuntu: `apt install tesseract-ocr poppler-utils ffmpeg`. Without one of them, the reply names it in a gap and everything else is still read.
+
+Speech needs a local model as well, a download of about 490 MB from GitHub that is checked against a checksum:
+
+```sh
+uv venv .venv --python 3.12   # only if there is no .venv yet
+.venv/bin/python scripts/speech-install.py
+node --import tsx --test --test-name-pattern "real: the speech model" tests/media.test.ts
+```
+
+The last line checks that it works. The model knows 25 European languages. Speech that is mostly unclear or in another language is refused. Single unclear sentences become `[unclear]`. Its author ran it on Linux. On a Mac with Apple silicon, the packages exist for that system and everything around the model was run with a stand-in, but the model itself has not been run there yet.
+
+`QUACK_MEDIA=off` turns all of this off. Files from the web are opened by FFmpeg, Poppler and Tesseract with time and size limits, no keys in their environment and no network access through a playlist, but without a sandbox.
+
+### Measured on 1 January 2027, on a Mac
+
+`node --import tsx bench/media/trial.ts 10 2027` makes 70 files with known facts, ten of each kind, and asks four questions about each through research. Three have an answer in the file and one does not.
+
+| | Files | Right | Left open | Wrong |
+| --- | --- | --- | --- | --- |
+| Clear pictures | 10 | 30 of 30 | 0 | 0 |
+| Small pictures, 330 to 460 pixels wide | 10 | 28 of 30 | 2 | 0 |
+| Blurred pictures | 10 | 29 of 30 | 1 | 0 |
+| Heavily compressed pictures | 10 | 29 of 30 | 1 | 0 |
+| Scanned PDFs | 10 | 30 of 30 | 0 | 0 |
+| Typed PDFs | 10 | 30 of 30 | 0 | 0 |
+| Text shown in a video | 10 | 30 of 30 | 0 | 0 |
+| **All** | **70** | **206 of 210** | **4** | **0** |
+
+All 70 questions without an answer in the file were left open. Before numbers were checked twice, the same files gave 207 right, 1 open and 2 wrong.
+
+A harder trial put 504 numbers in 84 worse pictures. They were not used to choose the two limits above. Without the check 412 were right, 23 wrong and 69 not read at all. With it 378 were right, 4 wrong, 53 marked `[unclear]` and 69 not read.
+
+These pictures were generated in one typeface. Photographs, handwriting and other typefaces were not measured. Neither was the error rate of the speech model.
+
+## The converter for operators
 
 Research already accepts HTML, Markdown, plain text, tables, form-feed-separated PDF text and timestamped transcripts through `server/sources.ts`. Remote page extraction and transcript requests use `server/pages.ts` and `server/engine.ts`. The local converter produces one Research request and a separate location report. By default it makes no network calls.
 
@@ -12,9 +74,9 @@ node --import tsx scripts/extract.ts report.pdf https://example.org/report.pdf "
 Use the actual source URL and an authorized local file. The URL is citation metadata supplied by the operator. This command cannot establish that the local file matches the URL. Inspect the exit status and report before sending the request JSON to POST /api/research. Keep both files private. They may contain the entire document.
 
 - Use Poppler's pdftotext for PDFs. Native lines include top-left xMin, yMin, xMax and yMax in page points. The report records SHA-256 of the input. Research receives page numbers through form feeds. Bounding boxes remain in the local report.
-- Optional `--ocr` uses pdftoppm and English Tesseract for up to five textless pages. PNG and JPEG require that flag. OCR boxes are word coordinates in raster pixels, with the longer PDF dimension scaled to 2,000 pixels. OCR and unread pages force partial status. A page containing only a native header may still hide a scan. Review mixed pages manually.
-- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. Audio transcription is unsupported. Use authorized caption files. Tables in PDFs, pictures and video frames are rebuilt from word positions (see below). Prefer structured uploads for critical table values.
-- The converter rejects unsupported inputs, empty results, PDFs over 50 pages, files over 24 MB, requests over 5 MB and extraction failures. External processes run with output and time limits. This CLI is for a local operator with trusted files and installed tools. Hostile documents require an isolated sandbox.
+- Optional `--ocr` uses pdftoppm and English Tesseract for the pages without text, as many as fit in the time. Numbers are checked as described above, which needs FFmpeg. PNG and JPEG require that flag. OCR boxes are word coordinates in raster pixels, with the longer PDF dimension scaled to 2,000 pixels. OCR and unread pages force partial status. A page containing only a native header may still hide a scan. Review mixed pages manually.
+- HTML, Markdown, TXT, SRT and WebVTT are passed as UTF-8 to existing upload parsers. Caption timestamps depend on valid cues. This command does not transcribe audio. Research does. Tables in PDFs, pictures and video frames are rebuilt from word positions (see below). Prefer structured uploads for critical table values.
+- The converter rejects unsupported inputs, empty results, files over 24 MB, requests over 5 MB and extraction failures. Of a PDF over 200 pages it reads the first 200 and marks the source partial. External processes run with output and time limits. This CLI is for a local operator with trusted files and installed tools. Hostile documents require an isolated sandbox.
 
 ## Charts and tables
 
@@ -56,7 +118,7 @@ Known gaps: `fill` or `stroke` set by a style sheet class is not seen, nor is te
 - One LaTeX table read correctly, and a two-column article stayed in reading order. The PDF and video tests pass with Poppler 26.12.
 - One live bar chart from Our World in Data was read from its SVG. Its line chart gave labels only.
 
-OCR can still misread a digit in a table. Pictures stay marked partial, so check a critical value against the image.
+OCR can still misread a digit in a table, though one that two readings disagree on is marked `[unclear]`. Pictures stay marked partial, so check a critical value against the image.
 
 ## Pages behind a login
 
@@ -74,10 +136,10 @@ node --import tsx scripts/extract.ts demo.mp4 https://example.org/demo.mp4 \
   >.cache/extract/request.json 2>.cache/extract/locations.json
 ```
 
-- The CLI samples up to 12 frames within the first 10 minutes, at least two seconds apart. Each image fits within 1,600 × 1,600 pixels. Identical images reuse the first OCR result. Temporary images are removed on completion. The converter allows up to 15 seconds per external process with a shared 45-second time budget.
+- The CLI samples up to 40 frames within the first hour, at least two seconds apart. A video over two minutes is sampled at its key frames. Each image fits within 1,600 × 1,600 pixels. Identical images reuse the first OCR result. Temporary images are removed on completion. The converter allows up to 20 seconds per external process with a shared 45-second time budget.
 - Research receives separate partial transcript inputs for visible text and supplied captions, each with the same source URL. They describe one source and cannot independently corroborate each other. Research runs with zero external calls and local generation disabled. The private location report records file and sampled-image hashes, presentation times in seconds, raster dimensions and word boxes in top-left pixel coordinates. Check critical values against the cited frame. Sparse sampling can miss brief or small text.
 - To request a visual observation, append `--describe` after the optional captions argument. This sends the query and first and last sampled images to a local Ollama instance with `qwen3-vl:8b`. Set `QUACK_MODEL_PORT=11509` for the project instance, otherwise the CLI defaults to 11434. One request is allowed, with up to two images, 4,096 context tokens, 256 generated tokens and 30 seconds within the shared deadline. An unavailable model leaves OCR and caption results intact.
-- Generated observations appear only in the private report as `visual.status: unverified`. They cannot become citations through this converter. When neither OCR nor supplied captions provide text, the CLI returns `no_readable_text` and exits with code 1, leaving stdout empty even if the model offered a hypothesis. This is an operator workflow only. It does not add remote video ingestion or audio transcription.
+- Generated observations appear only in the private report as `visual.status: unverified`. They cannot become citations through this converter. When neither OCR nor supplied captions provide text, the CLI returns `no_readable_text` and exits with code 1, leaving stdout empty even if the model offered a hypothesis. This is an operator workflow only.
 
 ## Verification
 

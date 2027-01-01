@@ -263,8 +263,10 @@ function namesIn(question: string): string[] {
 export const SPEAKER = /\b(presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster)\b|\b(said|says|say|mentioned?|mentions)\b.*\bin the (video|webinar|recording|episode|podcast|clip|talk)\b/i;
 const MEDIUM = String.raw`(?:(?:short|attached|linked|whole|full|audio|video|sound|voice) )*(?:audio|recording|clip|podcast|episode|video|webinar|interview|talk|speech|memo|note|file|track)`;
 const SAYS = "(?:say|says|said|mention|mentions|mentioned|tell|tells|told|state|states|stated|explain|explains|explained)";
+/** "On the video recorder" is about something else. */
+const ENDS = String.raw`(?=\s*(?:[,.?!;:]|$)|\s+(?:is|are|was|were|do|does|did|can|should|about|what|which|who|how|when|where|why)\b)`;
 /** "According to the recording", "does the audio clip say", "the host said": where the words are, not what they are about. */
-const IN_RECORDING = new RegExp(String.raw`\b(?:in|on|from|during|according to) (?:the|this|that|my) ${MEDIUM}\b|\b(?:the|this|that|my) ${MEDIUM} (?=${SAYS}\b)|\b(?:the|this|that) (?:host|guest|caller|presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster) (?=${SAYS}\b)`, "gi");
+const IN_RECORDING = new RegExp(String.raw`\b(?:in|on|from|during|according to) (?:the|this|that|my) ${MEDIUM}${ENDS}|\b(?:the|this|that|my) ${MEDIUM} (?=${SAYS}\b)|\b(?:the|this|that) (?:host|guest|caller|presenter|speaker|narrator|instructor|interviewer|interviewee|podcaster) (?=${SAYS}\b)`, "gi");
 const RECORDING = /\b(video|webinar|recording|demo|tour|clip|episode|talk|podcast)\b/i;
 const WHERE = /\b(where|when|what (point|time|moment|minute|timestamp))\b/i;
 /** Words about the recording or the control, not about what is said in it. */

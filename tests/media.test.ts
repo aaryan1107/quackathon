@@ -229,6 +229,8 @@ test("words about the recording are not looked for in what was said", async () =
   // What the recording says is not answered by a page.
   const page = { kind: "markdown", url: "https://example.org/a", content: "Refunds take 30 days." };
   assert.deepEqual(quoted(await about("How long do refunds take, according to the recording?", [{ url: "https://a.example/talk.mp3" }, page])), []);
+  const shop = { kind: "markdown", url: "https://example.org/b", content: "The warranty on the video recorder lasts 2 years." };
+  assert.match(quoted(await about("How long does the warranty on the video recorder last?", [{ url: "https://a.example/talk.mp3" }, shop]))[0].quote, /2 years/);
 });
 
 test("asked only what is said, a short recording is quoted whole and a long one is opened at its start", async () => {

@@ -184,23 +184,28 @@ function parseCaptions(text: string): Segment[] {
  * Which lines are, or are part of, an order to an agent, when a line can end anywhere: in speech, captions and text read
  * off a picture. Neighbours are also read as one. Beside a line that is an order by itself, only one that runs on goes too.
  */
-export function orderedLines(lines: string[]): Set<number> {
+export function orderedLines(all: string[]): Set<number> {
   const bad = new Set<number>();
-  for (let size = 1; size <= 3; size++)
-    for (let i = 0; i + size <= lines.length; i++) {
-      const run = lines.slice(i, i + size);
-      const text = run.join(" ");
-      const known = run.some((_, k) => bad.has(i + k));
-      if (known && (size > 2 || !/^\p{Ll}/u.test(run.at(-1)!))) continue;
-      for (const order of ordersIn(text)) {
-        const from = text.indexOf(order);
-        let at = 0;
-        run.forEach((line, k) => {
-          if (at < from + order.length && at + line.length > from) bad.add(i + k);
-          at += line.length + 1;
-        });
+  for (let start = 0; start < all.length; start += 12) {
+    const lines = all.slice(start, start + 14);
+    // Most speech holds no order, and one look at the whole stretch tells.
+    if (![" ", "\n"].some((between) => ordersIn(lines.join(between)).length)) continue;
+    for (let size = 1; size <= 3; size++)
+      for (let i = 0; i + size <= lines.length; i++) {
+        const run = lines.slice(i, i + size);
+        const text = run.join(" ");
+        const known = run.some((_, k) => bad.has(start + i + k));
+        if (known && (size > 2 || !/^\p{Ll}/u.test(run.at(-1)!))) continue;
+        for (const order of ordersIn(text)) {
+          const from = text.indexOf(order);
+          let at = 0;
+          run.forEach((line, k) => {
+            if (at < from + order.length && at + line.length > from) bad.add(start + i + k);
+            at += line.length + 1;
+          });
+        }
       }
-    }
+  }
   return bad;
 }
 /** The tool name scripts/extract.ts gives to text it read from video frames. It only ever keeps lines apart. */
