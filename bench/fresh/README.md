@@ -9,7 +9,7 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
 | `fresh4` | **scored once, now used:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
 | `fresh5` | **scored once, now used:** 300 true and 600 wrong claim pairs (450 PAWS, 450 VitaminC) | `afab4144aa7b5e6da92a2a7c6d1beb9ce8d5db70edede33b713ef20b1a7a2800` |
-| `fresh6` | **locked, not scored:** 123 papers from the QASPER test and dev parts, 120 answerable and 91 unanswerable questions: 31 marked by annotators, 60 borrowed | `92569327ca81dc8f8c9a36530912c2b01dbce5456349a1e825521d93ba27155c` |
+| `fresh6` | **scored once, now used:** 123 papers from the QASPER test and dev parts, 120 answerable and 91 unanswerable questions: 31 marked by annotators, 60 borrowed | `92569327ca81dc8f8c9a36530912c2b01dbce5456349a1e825521d93ba27155c` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
@@ -148,3 +148,33 @@ Locked on 1 January 2027 at about 14:25 IST, for one score of the last version o
 - The last version is expected to offer fewer false candidates. It counts as better only if false candidates fall against `7c62370` with a paired sign test below 0.05 on all 91, and right candidates and evidence do not fall by more than 5 of 120 each. Any other result is reported as not proven.
 - Whatever the result is, no version is changed after it and scored on this set again.
 - The last version is `8e9544a`. It replaced `8e572ce` at 15:29 IST, one minute into the run and before any reply was saved or read, so the run was started again. Added before the run, at about 15:30: final answers are also made for the 91 unanswerable questions, from `8e9544a` and from `35f4eaa` with its readers, in that order, with the same model and setup as before. Only these 91, because time is short. The answers are read in random order without the version names.
+
+### Result on `fresh6`
+
+One session on 1 January 2027, 15:30 to 15:41 IST, no failed request. The last version is `8e9544a`.
+
+| `fresh6`, 120 answerable and 91 unanswerable | `35f4eaa` readers on | `7c62370` | `8e9544a` |
+| --- | ---: | ---: | ---: |
+| Right candidate | 34/120 | 42/120 | 37/120 |
+| Right evidence anywhere in the reply | 71/120 | 83/120 | 86/120 |
+| Unanswerable questions given a candidate | 12/91 | 13/91 | 8/91 |
+| ... marked by annotators | 8/31 | 7/31 | 6/31 |
+| ... borrowed | 4/60 | 6/60 | 2/60 |
+| Candidates that were right | 37/95 | 46/132 | 41/111 |
+| Tokens per reply | 387 | 467 | 494 |
+| Median time | 1.3 s | 0.9 s | 0.8 s |
+
+- **By the rule written before the score, the last version is not proven better than `7c62370`.** False candidates fall by 5 and none is added, but p = 0.063, not below 0.05. Right candidates fall by 5, which is just within the limit, and evidence rises by 3.
+- Against `35f4eaa` it finds the right evidence more often: 23 gained and 8 lost (p = 0.011). Right candidates (13 gained, 10 lost) and false candidates (2 more, 6 fewer) are not proven different.
+- The times were not the same in an earlier session, where `35f4eaa` took 0.5 s and `7c62370` 3.9 s. They depend on what else the Mac does, so they don't show which version is faster.
+
+Final answers on the 91 unanswerable questions, same answering model and setup, no failed answer:
+
+| | `35f4eaa` readers on | `8e9544a` |
+| --- | ---: | ---: |
+| Answered although the key says it is missing | 13/91 | 21/91 |
+| ... real errors after reading | 4 | 7 |
+| ... unclear | 5 | 6 |
+| ... the paper does state it | 4 | 8 |
+
+The last version leads to more such answers: 10 more and 2 fewer (p = 0.039). For real errors alone it is 4 more and 1 fewer, which proves nothing (p = 0.38). 17 of its 21 answers came without a candidate, from near passages, although the reply now warns that they are only related. One reader judged them in random order without the version names, and is part of this project. Final answers to the 120 answerable questions were not run.
