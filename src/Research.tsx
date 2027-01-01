@@ -17,10 +17,20 @@ const STATUS = {
   found: "Every question has a candidate passage.",
   partial: "Part of this is still open.",
   blocked: "Nothing could be read.",
-  not_found: "Nothing in the pages read answers this.",
+  not_found: "No candidate passage was found.",
 };
 
 const cells = (row: string) => row.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+
+// Warn before submission without truncating a question or silently dropping conditions.
+const trimmedLines = (text: string) => text.split("\n").map((l) => l.trim());
+export function questionHint(text: string) {
+  const lines = trimmedLines(text);
+  const total = lines.filter(Boolean).length;
+  if (total > 8) return `You have ${total} questions. Send up to 8 at a time.`;
+  const index = lines.findIndex((line) => line.length > 300);
+  return index < 0 ? "" : `Line ${index + 1} has ${lines[index].length} characters. Aim for 300 or fewer. Keep any conditions that affect the answer.`;
+}
 
 export function Research() {
   const [query, setQuery] = useState("");
@@ -38,9 +48,12 @@ export function Research() {
   const [ran, setRan] = useState({ project: "workbench", maxCalls: 8 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [edited, setEdited] = useState(false);
+  const topic = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLDivElement>(null);
 
   async function run(request: Record<string, unknown>, settings: typeof ran) {
+    setEdited(false);
     setBusy(true);
     setError("");
     try {
@@ -61,13 +74,13 @@ export function Research() {
   function submit(event: FormEvent) {
     event.preventDefault();
     const calls = Number(maxCalls);
-    const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
-    const inputs = [...lines(urls).map((url) => ({ kind: "url", url })), ...pastes.filter((p) => p.content.trim())];
+    const requested = trimmedLines(questions).filter(Boolean);
+    const inputs = [...trimmedLines(urls).filter(Boolean).map((url) => ({ kind: "url", url })), ...pastes.filter((p) => p.content.trim())];
     void run(
       {
         query,
         project,
-        ...(lines(questions).length ? { questions: lines(questions) } : {}),
+        ...(requested.length ? { questions: requested } : {}),
         ...(inputs.length ? { inputs } : {}),
         ...(version.trim() ? { freshness: { version: version.trim() } } : {}),
         ...(enumerate ? { enumerate } : {}),
@@ -84,6 +97,10 @@ export function Research() {
   }
 
   function fill(example: Example) {
+    setError("");
+    setMap(null);
+    setEdited(false);
+    topic.current?.focus();
     setQuery(example.query);
     setQuestions(example.questions.join("\n"));
     setUrls(example.urls.join("\n"));
@@ -96,15 +113,24 @@ export function Research() {
 
   const setPaste = (i: number, change: Partial<Paste>) => setPastes(pastes.map((p, j) => (j === i ? { ...p, ...change } : p)));
 
+  const examples = (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {EXAMPLES.map((example) => (
+        <button key={example.label} type="button" className="btn-quiet" disabled={busy} onClick={() => fill(example)}>{example.label}</button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="lg:grid lg:min-h-[calc(100dvh-3.25rem)] lg:grid-cols-[24rem_minmax(0,1fr)]">
-      <form onSubmit={submit} className="space-y-5 border-line bg-panel p-4 max-lg:border-b sm:p-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r">
+      <form onSubmit={submit} onChange={() => setEdited(true)} className="space-y-5 border-line bg-panel p-4 max-lg:border-b sm:p-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r">
         <Field label="What are you researching?">
-          <textarea className="field" rows={2} required maxLength={1000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="GitHub REST API rate limits" />
+          <textarea ref={topic} className="field" rows={2} required maxLength={1000} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="GitHub REST API rate limits" />
         </Field>
         <Field label="Questions to answer" hint="One fact per line, up to 8. Leave empty to use the topic itself.">
-          <textarea className="field" rows={4} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder={"How many requests per hour without a login?\nWhat happens after the limit?"} />
+          <textarea aria-describedby="question-hint" className="field" rows={4} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder={"How many requests per hour without a login?\nWhat happens after the limit?"} />
         </Field>
+        <p id="question-hint" role="status" className="text-sm text-gap empty:hidden">{questionHint(questions)}</p>
         <Field label="Pages to read" hint="One https address per line. Leave empty to search the web.">
           <textarea className="field" rows={2} value={urls} onChange={(e) => setUrls(e.target.value)} placeholder="https://" inputMode="url" spellCheck={false} />
         </Field>
@@ -119,7 +145,7 @@ export function Research() {
                 <option value="transcript">Transcript</option>
               </select>
               <input aria-label="Where it came from" className="field min-w-0" required value={p.url} onChange={(e) => setPaste(i, { url: e.target.value })} placeholder="https://example.com/page" spellCheck={false} />
-              <button type="button" aria-label={`Remove pasted text ${i + 1}`} className="shrink-0 rounded-md px-2 text-soft hover:text-gap" onClick={() => setPastes(pastes.filter((_, j) => j !== i))}>
+              <button type="button" aria-label={`Remove pasted text ${i + 1}`} className="shrink-0 rounded-md px-2 text-soft hover:text-gap" onClick={() => { setPastes(pastes.filter((_, j) => j !== i)); setEdited(true); }}>
                 <X className="size-4" aria-hidden />
               </button>
             </div>
@@ -170,7 +196,14 @@ export function Research() {
           <Skeleton />
         ) : map ? (
           <div className={busy ? "opacity-50 transition-opacity" : "transition-opacity"}>
-            <Result key={`${map.trace}-${map.usage.outboundAttempts}-${map.usage.elapsedMs}`} map={map} project={ran.project} onMore={more} busy={busy} />
+            <details className="mb-4">
+              <summary className="cursor-pointer textlink">Load another example</summary>
+              {examples}
+            </details>
+            {(edited || error) && (
+              <p role="status" className="mb-4 text-gap">These results are from the previous request. Run Research to update them.</p>
+            )}
+            <Result key={`${map.trace}-${map.usage.outboundAttempts}-${map.usage.elapsedMs}`} map={map} project={ran.project} onMore={more} busy={busy || edited || !!error} />
           </div>
         ) : (
           <div className="max-w-xl">
@@ -179,11 +212,7 @@ export function Research() {
               Ask for a few facts. QuackLens reads the sources, keeps the exact words that bear on each question, and leaves a question open when nothing supports an answer.
             </p>
             <p className="mt-6">Fill the form with an example:</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {EXAMPLES.map((example) => (
-                <button key={example.label} type="button" className="btn-quiet" onClick={() => fill(example)}>{example.label}</button>
-              ))}
-            </div>
+            {examples}
           </div>
         )}
       </div>
@@ -220,13 +249,31 @@ function Skeleton() {
 
 // ---------------------------------------------------------------------------------------------- result
 
-function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: string; onMore: () => void; busy: boolean }) {
+export function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: string; onMore: () => void; busy: boolean }) {
   const evidence = (ids: string[] = []) => ids.flatMap((id) => map.evidence.find((e) => e.id === id) ?? []);
   const general = map.gaps.filter((g) => !g.question);
   const left = Object.entries(map.omitted);
-  const show = (e: Evidence, note?: string) => (
-    <Quote key={e.id} evidence={e} note={note} source={map.sources.find((s) => s.id === e.snapshot)!} task={map.trace} project={project} />
-  );
+  // Visibility belongs to a question. Reuse a citation's saved text across questions in this result only.
+  const [expanded, setExpanded] = useState(() => new Set<string>());
+  const [passages, setPassages] = useState(() => new Map<string, Passage | string | null>());
+  function toggle(question: string, items: Evidence[]) {
+    const keys = items.map((e) => question + ":" + e.id);
+    const hide = keys.every((key) => expanded.has(key));
+    const next = new Set(expanded);
+    for (const key of keys) {
+      if (hide) next.delete(key);
+      else next.add(key);
+    }
+    setExpanded(next);
+    if (hide) return;
+    for (const { id } of items) {
+      if (passages.has(id) && typeof passages.get(id) !== "string") continue;
+      const save = (value: Passage | string | null) => setPassages((prev) => new Map(prev).set(id, value));
+      save(null);
+      void post<Passage>("/api/research/open", { task: map.trace, id, project })
+        .then(save, (err: Error) => save(err.message));
+    }
+  }
   return (
     <div className="max-w-3xl">
       <h2 className="text-2xl font-semibold tracking-tight">{STATUS[map.status]}</h2>
@@ -237,12 +284,21 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
         {map.questions.map((q) => {
           const main = evidence(q.candidates);
           const limits = evidence(q.qualifiers).filter((e) => !main.includes(e));
-          const near = evidence(q.near).filter((e) => !main.includes(e) && !limits.includes(e));
+          const near = [...new Set(evidence(q.near))].filter((e) => !main.includes(e) && !limits.includes(e));
+          const firstTwo = near.slice(0, 2);
+          const shown = (e: Evidence) => expanded.has(q.id + ":" + e.id);
+          const show = (e: Evidence, note?: string) => (
+            <Quote key={e.id} evidence={e} note={note} source={map.sources.find((s) => s.id === e.snapshot)!}
+              shown={shown(e)} toggle={() => toggle(q.id, [e])} passage={passages.get(e.id)} />
+          );
           const open = map.gaps.filter((g) => g.question === q.id);
           const conflict = map.conflicts?.filter((c) => c.question === q.id) ?? [];
           return (
             <li key={q.id} className="py-6">
               <h3 className="text-lg font-semibold">{q.text}</h3>
+              {"answer" in q && q.answer === "unchecked_candidate" && (
+                <p className="mt-2 text-gap">Unchecked match. Read the source before using this quote.</p>
+              )}
               {open.map((g) => (
                 <p key={g.reason} className="mt-2 flex gap-2 text-gap">
                   <CircleHelp className="mt-0.5 size-4.5 shrink-0" aria-hidden /> <span>{GAP_TEXT[g.reason] ?? g.reason}{g.reading && ` ${READING_TEXT[g.reading]}`}</span>
@@ -250,15 +306,21 @@ function Result({ map, project, onMore, busy }: { map: EvidenceMap; project: str
               ))}
               {q.savedAs && <p className="mt-2 text-soft">Answered from earlier research on “{q.savedAs}”</p>}
               {conflict.length > 0 && <p className="mt-2 text-gap">Sources disagree on this. Compare the quotes before using one.</p>}
+              {!main.length && firstTwo.length === 2 && (
+                <button type="button" className="btn-quiet mt-3" aria-expanded={firstTwo.every(shown)}
+                  onClick={() => toggle(q.id, firstTwo)}>
+                  {firstTwo.every(shown) ? "Hide both contexts" : "Review first two passages in context"}
+                </button>
+              )}
               <ul className="mt-3 space-y-5">
                 {main.slice(0, 2).map((e) => show(e))}
                 {limits.map((e) => show(e, "May limit the answer above"))}
-                {!main.length && near.map((e) => show(e, "Related, not confirmed. Check that it states the answer"))}
+                {!main.length && near.map((e) => show(e, "Unconfirmed. Check the passage before using it."))}
               </ul>
               {main.length > 0 && near.length > 0 && (
                 <div className="mt-3">
                   <Fold title={plural(near.length, "related passage")}>
-                    <ul className="space-y-5">{near.map((e) => show(e))}</ul>
+                    <ul className="space-y-5">{near.map((e) => show(e, "Unconfirmed related passage"))}</ul>
                   </Fold>
                 </div>
               )}
@@ -348,7 +410,7 @@ function Draft({ task, project }: { task: string; project: string }) {
       <h3 className="text-lg font-semibold">Check an answer</h3>
       <form onSubmit={check} className="mt-2">
         <label className="block text-soft" htmlFor="draft">Paste an answer to see what it leaves out, compared with the pages above.</label>
-        <textarea id="draft" className="field mt-2 min-h-24 w-full" value={draft} maxLength={8000} required onChange={(e) => { setDraft(e.target.value); setChecked(null); }} />
+        <textarea id="draft" className="field mt-2 min-h-24 w-full" value={draft} readOnly={busy} maxLength={8000} required onChange={(e) => { setDraft(e.target.value); setChecked(null); }} />
         <button className="btn-quiet mt-3" disabled={busy || !draft.trim()}>{busy ? "Checking…" : "Check answer"}</button>
       </form>
       <div aria-live="polite">
@@ -442,20 +504,14 @@ function SourceLink({ source, href, full }: { source: Source; href?: string; ful
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-function Quote({ evidence: e, source, task, project, note }: { evidence: Evidence; source: Source; task: string; project: string; note?: string }) {
-  const [passage, setPassage] = useState<Passage | null>(null);
-  const [shown, setShown] = useState(false);
-  const [error, setError] = useState("");
-  async function toggle() {
-    setShown(!shown);
-    if (shown || passage) return;
-    setError("");
-    try {
-      setPassage(await post<Passage>("/api/research/open", { task, id: e.id, project }));
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
+function Quote({ evidence: e, source, note, shown, toggle, passage }: {
+  evidence: Evidence;
+  source: Source;
+  note?: string;
+  shown: boolean;
+  toggle: () => void;
+  passage?: Passage | string | null;
+}) {
   const heads = e.columns ? cells(e.columns) : [];
   return (
     <li>
@@ -488,7 +544,7 @@ function Quote({ evidence: e, source, task, project, note }: { evidence: Evidenc
       </p>
       {shown && (
         <div className="mt-2 rounded-md bg-panel p-4">
-          {error ? <p role="alert" className="text-gap">{error}</p> : passage ? <Around passage={passage} /> : <p role="status" className="text-soft">Opening the passage…</p>}
+          {typeof passage === "string" ? <p role="alert" className="text-gap">{passage}</p> : passage ? <Around passage={passage} /> : <p role="status" className="text-soft">Opening the passage…</p>}
         </div>
       )}
     </li>
