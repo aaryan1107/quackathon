@@ -276,7 +276,7 @@ export interface AppAnswer {
   gap?: { reason: "app_input_needed" | "app_not_connected"; provider: string; needs?: string[] };
 }
 
-/** One lookup, then at most two calls: the app, and first a symbol or id it needs from the same app. */
+/** One lookup, then the app, after a symbol or id it needs from the same app. If it fails, one other tool that fits is asked. */
 export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => number, answer: AppAnswer): Promise<void> {
   const look = (query = need.find) => cachedCall(FIND_APPS, { body: { query } });
   // The catalogue can offer nothing for one wording and the right tools for another. An empty lookup is not recorded as good.
@@ -320,9 +320,19 @@ export async function askApp(need: AppNeed, given: AppInputs, callsLeft: () => n
     else if (locked) answer.gap = { reason: "app_not_connected", provider: locked.tool.app };
     return;
   }
-  answer.chosen = appRoute(pick.tool.app, pick.tool.tool);
-  const reply = await run(pick.tool, pick.args);
-  answer.docs.push(toDoc(pick.tool, need, pick.args, reply.response, reply.fetchedAt, foundBy));
+  const ask = async ({ tool, args }: typeof pick & {}, by?: AppInputs) => {
+    answer.chosen = appRoute(tool.app, tool.tool);
+    const reply = await run(tool, args);
+    answer.docs.push(toDoc(tool, need, args, reply.response, reply.fetchedAt, by));
+  };
+  try {
+    await ask(pick, foundBy);
+  } catch (err) {
+    // One app being down is no reason to fall back to a web page's old copy of a live value, if another tool has it.
+    const other = allowed.find((t) => t.tool.tool !== pick.tool.tool && !t.missing.length && !(ahead && lookupFor(ahead) === t));
+    if (!(err instanceof CallError && err.scope === "provider") || !other || callsLeft() < 1) throw err;
+    await ask(other);
+  }
 }
 
 export function parseAppInputs(value: unknown, bad: (message: string) => Error): AppInputs {

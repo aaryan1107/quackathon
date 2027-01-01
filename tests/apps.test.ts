@@ -299,3 +299,12 @@ test("a site that limits requests is not asked again, and the search service's o
   assert(!urls.some((u) => u.includes("exa.ai")));
   assert(!urls.some((u) => u.endsWith("/c")), urls.join());
 });
+
+test("when the chosen app fails, another tool that fits is asked before the web", async () => {
+  const LATEST = tool("OTHER_GET_LATEST", "other", { symbol: text }, ["symbol"]);
+  apps([QUOTE, LATEST], { finnhub: new CallError("provider", "failed", "down"), other: { symbol: "AAPL", price: 271.5 } });
+  const map: any = await research({ query: "What is the stock price of Apple (AAPL)?" });
+  assert.deepEqual(ran(), ["produck:apps", "finnhub:app:FINNHUB_GET_QUOTE", "other:app:OTHER_GET_LATEST"]);
+  assert.equal(map.status, "found");
+  assert.match(answers(map)[0].quote, /271\.5/);
+});
