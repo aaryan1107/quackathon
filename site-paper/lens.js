@@ -203,6 +203,7 @@
     // strips keep the exact size they have under the lens
     const em = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; let y = tight ? 8 : 26 + 16 * em; const y0 = y; const inner = trayBox[3] - 24, hs = L.cuts.map(it => it.box[3] - it.box[1] + (/trial|older/.test(it.key) ? 20 * em : 0));
     const free = inner - y0 - (tight ? 30 : 34) * em - hs.reduce((a, b) => a + b, 0), g = Math.min(26, free / 4); // on a short screen the strips lie on a pile
+    tray.classList.toggle('pile', free < 0);
     L.cuts.forEach((it, i) => {
       const li = strips.find(s => s.dataset.key === it.key), w = it.box[2] - it.box[0], h = hs[i];
       const sx = Math.max(6, [10, 18, 8, 22][i] * Math.min(1, (trayBox[2] - 24 - w) / 30));

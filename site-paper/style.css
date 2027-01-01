@@ -120,8 +120,10 @@ html:not(.moving) .tray{position:sticky;top:24px}
 .over .stamp{position:absolute;left:50%;top:50%;margin:0;background:none;visibility:hidden;font-size:var(--stamp)}
 .live .tray{position:absolute;padding:0}
 .live .tray h3{position:absolute;left:14px;top:10px}
-.live .strips li{position:absolute;margin:0;white-space:pre;visibility:hidden;width:auto;transform-origin:50% 50%;z-index:4}
-.live .strips li.in{visibility:visible}
+.live .strips li{position:absolute;margin:0;white-space:pre;width:auto;transform-origin:50% 50%;z-index:4}
+/* Before a sentence is cut out, its place in the tray shows it in outline, so the tray is never empty. */
+.live .strips li:not(.in){background:none;color:rgba(255,255,255,.62);outline:1px dashed rgba(255,255,255,.4);outline-offset:-1px;z-index:1}
+.live .pile .strips li:not(.in):not(:first-child){visibility:hidden}
 .live .cells{display:block;position:relative;height:1.4em}
 .live .cells span{position:absolute;top:0}
 .live .tray-note{position:absolute;left:14px;bottom:10px;margin:0;visibility:hidden}
