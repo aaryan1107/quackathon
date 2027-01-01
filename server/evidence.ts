@@ -484,6 +484,8 @@ const READ = 8;
 /** What a reader must score before a passage is a candidate, and before one that the word rules chose may stay one. Set on the check parts of bench/real/train_data.py. */
 const ANSWERS = 5;
 const STAYS = 4;
+/** With the search models, once the best passage is a candidate, how far below the bar others may follow. Set on practice pages. */
+const FOLLOW = 2;
 /** Unconfirmed passages shown for each question. Without the search models, none once a reader has found one that answers. */
 const NEAR = 3;
 /** With the search models: lines from different places on the page, also beside a candidate, which may be the wrong one. */
@@ -723,11 +725,13 @@ export class Pool {
       // The readers look for one short answer. They cannot turn down a passage for a yes or no question, or for one that asks two things.
       const simple = parts.length <= 1 && !YES_NO.test(question.text);
       if (opinions) {
+        const found = places && scored.some((s) => s.readable && (opinions.get(s.unit.key) ?? 0) >= ANSWERS);
+        const answers = found ? ANSWERS - FOLLOW : ANSWERS;
         for (const s of scored) {
           const opinion = opinions.get(s.unit.key);
           if (opinion === undefined) continue;
           s.reading = opinion;
-          s.strong = (s.readable && opinion >= ANSWERS) || (s.strong && (opinion >= STAYS || !simple));
+          s.strong = (s.readable && opinion >= answers) || (s.strong && (opinion >= STAYS || !simple));
         }
         // What was read and found to answer comes first, the surest first.
         const sure = (s: (typeof scored)[number]) => (s.strong ? s.reading : 0);

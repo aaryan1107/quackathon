@@ -117,7 +117,7 @@ Measured with the real engine on 161 answerable and 60 unanswerable questions ab
 
 Most candidates are still wrong, so every quote has to be read. Later commits differ from that score in three ways. Verify is stricter about word order, which was only replayed on pairs already used. The last two were chosen on held-back practice papers:
 
-- A passage is a candidate only when it is at least as likely to answer as not. Before, a lower bar was used to find more. In the stored practice scores this lowers right candidates from 73 to 56 of 325 and wrong ones from 47 to about 25.
+- The best passage becomes a candidate only when it is about as likely to answer as not. Others may follow it at the earlier, lower bar. In the stored scores of the held-back papers this changes right candidates from 73 to 57 of 325 and wrong ones from 47 to 26. The bar sits slightly under even odds (0.05 on the logistic scale), because at even odds a plain question on a known support-page check lost its answer.
 - A reply that has only related lines for a question now says so in its notice. A local model (gpt-oss 20B) answered 80 practice questions from replies to papers whose answering paragraphs were cut out. It still answered 50 without the notice and 35 with it. On the 80 uncut papers it answered 57 and 52. Three of the six answers it gave up had the evidence in front of it. Some of the 35 may be fair, because a paper can state a fact twice.
 
 A page is read once and kept for its next questions. On new pages with one question each, a blind run measured a median of 3.9 s, against 1.9 s before: 4.0 s for the first question on a page, 2.5 s after that, and 6.5 s on pages over 45,000 characters.
