@@ -6,11 +6,25 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | --- | --- | --- |
 | `fresh1` | 100 answerable and 100 unanswerable questions over 87 documents, 50 true and 100 wrong claim pairs | `80de4b44987827c4eb69dea6c7e56430abed79268ad81bcf08bf9690a12893df` |
 | `fresh2` | 60 answerable and 50 unanswerable questions, research papers only, for models trained on SQuAD | `6d417130cb00cb37639b226d63d52775f4f645f3be1ed91c74932347002d133e` |
-| `fresh3` | **not scored yet, kept for one last check:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
+| `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
 Plan for `fresh3`, written before its first score: one run of the release commit with its local models on, and one of the main version it replaces, with its readers on and with words only. The main numbers are recall, reach, false candidates and precision over all 240 questions, with papers and support pages also shown apart, and Verify on the 150 pairs. A run is repeated only if the machine failed, and then both are reported. No later engine version is scored on it.
+
+The one score, 1 January 2027, on a quiet GPU:
+
+| `fresh3` | `35f4eaa` words only | `35f4eaa` readers on | `189c0ee` readers and search on |
+| --- | ---: | ---: | ---: |
+| Right candidate | 8/140 | 15/140 | 21/140 |
+| Right evidence anywhere in the reply | 41/140 | 47/140 | 56/140 |
+| Unanswerable questions given a candidate | 24/100 | 17/100 | 18/100 |
+| Candidates that were right | 8/134 | 15/85 | 21/101 |
+| True rewordings recognised by Verify | 1/50 | 1/50 | 1/50 |
+| Wrong claims passed as supported | 0/100 | 0/100 | 0/100 |
+| Failed requests | 9 | 9 | 9 |
+
+The readers were trained on SQuAD 2.0 by their publisher, and no question here comes from it. The gain over words only is larger than chance (p = 0.001 for right candidates, 0.004 for evidence). The gain over the readers alone may be chance (p = 0.11 and 0.06). On `fresh1` and `fresh2` the release had looked better, with 3 false candidates in 90 on papers. Those sets had been scored several times by then, so this table is the one to quote. The 9 failures are questions over 300 characters, which the product refuses.
 
 Sources: [SQuAD 2.0](https://huggingface.co/datasets/rajpurkar/squad_v2) training articles no earlier set uses (CC BY-SA 4.0), [QASPER](https://allenai.org/data/qasper) (CC BY 4.0), [TechQA](https://huggingface.co/datasets/nvidia/TechQA-RAG-Eval) (Apache 2.0), [PAWS](https://github.com/google-research-datasets/paws) and [VitaminC](https://github.com/TalSchuster/VitaminC). A private salt picks everything. Questions, keys, the salt and all replies stay in `.cache/`, so **the build script alone cannot recreate the sets**.
 
