@@ -149,3 +149,55 @@ test("a response Produck cut short is completed from the site, or marked partial
   assert.equal(got.content, 'Big\nFirst "part" only. And');
   setTransport(null);
 });
+
+const textOf = (body: string) => parsePage({ url: "https://acme.test/spec", html: `<html><head><title>Spec</title></head><body><main><h1>Spec</h1>${body}</main></body></html>` }).slices.map((s) => s.text).join("\n");
+
+test("prose wrapped at a fixed width inside pre is one line again, and its sentences can be quoted whole", () => {
+  const text = textOf(`<pre>
+2.  Tokens
+
+   A relay token names the gateway that made it, and every gateway MUST
+   refuse a token that it did not make itself.  Tokens last for nine
+   minutes unless the operator sets another time.
+
+   o  The "gw" member holds the name of the gateway, which is compared
+      as it is written, without folding upper and lower case.
+   o  The "exp" member is a number.
+</pre>`);
+  assert.match(text, /every gateway MUST refuse a token that it did not make itself\./);
+  assert.match(text, /Tokens last for nine minutes unless the operator sets another time\./);
+  assert.match(text, /compared as it is written, without folding/);
+  assert.match(text, /case\.\n\s+o  The "exp" member is a number\./);
+  assert.match(text, /2\.  Tokens\n/);
+});
+
+test("code, listings and tables inside pre keep their lines", () => {
+  for (const code of [
+    "const gateway = createGateway({ name: 'north', port: 8080 });\nconst token = gateway.sign({ minutes: 9 });\nawait gateway.close();",
+    "docker run --name gateway --publish 8080:8080 acme/gateway\ndocker logs --follow gateway\ndocker rm gateway",
+    "Name            Port     Region                 Owner team\nnorth           8080     Europe                 Platform\nsouth           9090     Asia                   Platform",
+    "the quick list of things to buy for the office party\napples\nbread",
+    "  --retries    how often a failed request is sent once more\n  --timeout    how long to wait for the first answer",
+  ])
+    assert.ok(textOf(`<pre>${code}</pre>`).includes(code.trimEnd()), code);
+});
+
+test("a power keeps its mark, so 2 to the 31 never reads as 231", () => {
+  assert.match(textOf("<p>The limit is 2<small><sup>31</sup></small>-3 bytes.</p>"), /2\^31-3 bytes/);
+  assert.match(textOf("<table><tr><th>Name</th><th>Most</th></tr><tr><td>Rows</td><td>10<sup>6</sup></td></tr></table>"), /10\^6/);
+  assert.match(textOf("<p>Add 1<sup>1</sup>/<sub>2</sub> cups.</p>"), /Add 1 1\/2 cups/);
+  // A footnote mark is not a power.
+  assert.match(textOf('<p>It opened in 1998<sup><a href="#n3">3</a></sup>.</p>'), /19983|1998 3|1998\b/);
+  assert.match(textOf("<p>Members<sup>2</sup> get in free.</p>"), /Members2 get/);
+});
+
+test("a bold second line of headings under a spanning one names the columns", () => {
+  const text = textOf(`<table><tr><td></td><td rowspan="2"><b>Lodge</b></td><td colspan="2"><b>Summer</b></td></tr>
+<tr><td></td><td><strong>First day</strong></td><td><strong>Last day</strong></td></tr>
+<tr><td></td><td>Pine Lodge</td><td>May 2</td><td>October 9</td></tr></table>`);
+  assert.match(text, /Summer \/ First day \| Summer \/ Last day/);
+  assert.match(text, /Pine Lodge \| May 2 \| October 9/);
+  // A bold row of data is still data.
+  const data = textOf(`<table><tr><th>Lodge</th><th colspan="2">Summer</th></tr><tr><td><b>Pine</b></td><td><b>May 2</b></td><td><b>October 9</b></td></tr><tr><td>Fir</td><td>May 3</td><td>May 4</td></tr></table>`);
+  assert.match(data, /\n\| Pine \| May 2 \| October 9 \|/);
+});

@@ -944,6 +944,10 @@ function inOrder<T extends { candidates: Unit[] }>(result: T, docs: State["docs"
   return { ...result, candidates: [...result.candidates].sort((a, b) => at(a) - at(b)) };
 }
 
+/** "Do not take more than 3 in 24 hours" holds for the tablets named in the line that opens its list, so that line goes with it. */
+const introduced = ({ lead, text }: Unit) => !!lead && !text.includes(lead) && countTokens(lead) <= LEAD_TOKENS && !givesOrders(lead);
+const LEAD_TOKENS = 70;
+
 /** Conditions quoted from the section that answers a question. The rest are counted, not hidden. */
 const CONDITIONS = 6;
 
@@ -1081,6 +1085,7 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
       ...(qualifies ? { relation: "qualifies" } : {}),
       ...(!qualifies && !results.some((r) => r.candidates.includes(unit)) ? { unconfirmed: true } : {}),
       ...(copies ? { copies } : {}),
+      ...(unit.before === undefined && introduced(unit) ? { before: unit.lead } : {}),
     };
   };
 

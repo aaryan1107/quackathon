@@ -34,6 +34,57 @@ const MAX_SECTION_TOKENS = 800;
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** Nobody wraps prose narrower than this, and a shorter line may simply have ended. */
+const WRAP_WIDTH = 60;
+const BULLET = /^\s*(?:[-*+•o]|\d+[.)]|\[[\w-]+\])\s+/;
+const indentOf = (line: string) => line.length - line.trimStart().length;
+function isProse(line: string): boolean {
+  const text = line.replace(BULLET, "").trim();
+  const parts = text.split(/\s+/);
+  const columns = /[^.?!:\s] {2,}\S|\t/.test(text);
+  return !columns && !/[{}|\\]|=>|;$|^[$>#]\s|^\/\/|^--?\w/.test(text) && parts.filter((w) => /^["'(\[]*\p{L}[\p{L}'’/-]*["')\].,:;?!]*$/u.test(w)).length >= 0.7 * parts.length;
+}
+/**
+ * Plain text inside <pre>, such as a standard, a manual page or an email, breaks its lines at a fixed width. Each sentence
+ * has to be one line again to be quoted whole. Lines are joined only when all of them, up to the last, end where the next
+ * word would not have fitted, and all read as prose. Code, listings and tables stay as they are.
+ */
+function unwrap(text: string): string {
+  const lines = text.split("\n").map((l) => l.trimEnd());
+  const widest = Math.max(...lines.map((l) => l.length));
+  const out: string[] = [];
+  for (let from = 0; from < lines.length; ) {
+    let to = from + 1;
+    // The text of a bullet goes on under its first word. The first line of a paragraph may be indented more.
+    const hanging = lines[from].match(BULLET)?.[0].length;
+    const edge = hanging ?? indentOf(lines[to] ?? "");
+    while (to < lines.length && lines[to] && !BULLET.test(lines[to]) && indentOf(lines[to]) === edge && (hanging !== undefined || edge <= indentOf(lines[from]))) to++;
+    const run = lines.slice(from, to);
+    const width = run.length > 2 ? Math.max(...run.map((l) => l.length)) : widest;
+    const full = (line: string, i: number) => i === run.length - 1 || line.length + 1 + run[i + 1].trim().split(/\s/)[0].length > width;
+    if (run[0] && run.length > 1 && width >= WRAP_WIDTH && run.every(full) && run.every((l, i) => isProse(l) || (i > 0 && i === run.length - 1))) out.push([run[0], ...run.slice(1).map((l) => l.trim())].join(" "));
+    else out.push(...run);
+    from = to;
+  }
+  return out.join("\n");
+}
+/** "2<sup>31</sup>" is 2^31. Without the mark it would read as 231, a number the page never states. */
+function raise($: cheerio.CheerioAPI, root: cheerio.Cheerio<AnyNode>) {
+  root.find("sup").each((_, sup) => {
+    const power = $(sup).text().trim();
+    if (!/^[-−+]?\d{1,4}$/.test(power) || $(sup).find("a").length || $(sup).closest("a").length) return;
+    // What stands right before it, which may be inside other marks: 2<small><sup>31</sup></small>.
+    let node: AnyNode | null = sup;
+    while (node && !node.prev && node.parent && INLINE.has(tag(node.parent as AnyNode))) node = node.parent as AnyNode;
+    node = node?.prev ?? null;
+    while (node && "children" in node && node.children.length) node = node.children.at(-1)!;
+    if (node?.type !== "text" || !/\d$/.test((node as unknown as { data: string }).data)) return;
+    // "1<sup>1</sup>/<sub>2</sub>" is one and a half.
+    const next = sup.next ? $(sup.next).text() : "";
+    $(sup).text((/^\s*[/⁄]/.test(next) ? " " : "^") + power);
+  });
+}
+
 class Builder {
   readonly slices: Slice[] = [];
   private readonly seen = new Set<string>();
@@ -141,6 +192,14 @@ const INLINE = new Set([
 
 const tag = (node: AnyNode) => (node.type === "tag" ? (node as Element).name : "");
 
+/** "First day | Last day" under a heading that spans both is a second line of headings, also when the page only made it bold. */
+function underHeads($: cheerio.CheerioAPI, own: Element[]): boolean {
+  const above = $(own[0]).parent().closest("table").find("tr").first().children("th, td").toArray();
+  const spans = above.some((c) => Number($(c).attr("colspan")) > 1 && squash($(c).text()));
+  const named = own.filter((c) => squash($(c).text()));
+  return spans && named.length > 1 && named.every((c) => c.name === "th" || squash($(c).find("b, strong").text()) === squash($(c).text())) && !named.some((c) => /\d/.test($(c).text()));
+}
+
 /** Rows with colspan and rowspan filled in, so every value stays under its own header. */
 function grid($: cheerio.CheerioAPI, table: Element): { cells: string[][]; headerRows: number } {
   const cells: string[][] = [];
@@ -151,7 +210,7 @@ function grid($: cheerio.CheerioAPI, table: Element): { cells: string[][]; heade
     .each((r, tr) => {
       const row = (cells[r] ??= []);
       const own = $(tr).children("th, td").toArray();
-      if (inHeader && own.length && own.every((c) => c.name === "th")) headerRows = r + 1;
+      if (own.length && ((inHeader && own.every((c) => c.name === "th")) || (r === 1 && underHeads($, own)))) headerRows = r + 1;
       else if (own.length) inHeader = false;
       let c = 0;
       for (const cell of own) {
@@ -182,6 +241,14 @@ function tableMarkdown($: cheerio.CheerioAPI, table: Element): string | null {
   const body = cells.slice(headCount).filter((r) => r.some(Boolean));
   if (!body.length) return null;
   return [row(head), row(head.map(() => "---")), ...body.map(row)].join("\n");
+}
+
+/** Some pages number their chapters with a list. An item with its own title and paragraphs is a section, not one line of a list. */
+function isSection($: cheerio.CheerioAPI, li: Element): boolean {
+  if ($(li).children("h1, h2, h3, h4, h5, h6").length) return true;
+  const blocks = $(li).children("p");
+  const title = squash(blocks.first().text());
+  return blocks.length > 1 && title.length > 0 && title.length <= 80 && squash(blocks.first().children("b, strong").text()) === title;
 }
 
 /** Expects a document that has already been through sanitizeHtml. */
@@ -229,7 +296,7 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
       return;
     }
     if (name === "pre") {
-      out.line($(el).text().replace(/\s+$/, ""));
+      out.line(unwrap($(el).text().replace(/\s+$/, "")));
       return;
     }
     if (name === "table") {
@@ -262,14 +329,16 @@ export function sliceHtml($: cheerio.CheerioAPI, pageTitle: string): Slice[] {
       name === "nav" || role === "navigation" || role === "contentinfo" ||
       (["header", "footer", "aside"].includes(name) && !article);
     const inner = () => {
-      children(article, name === "li" ? "- " : prefix);
-      endLine(name === "li" ? "- " : prefix);
+      const own = name === "li" ? (isSection($, el) ? "" : "- ") : prefix;
+      children(article, own);
+      endLine(own);
     };
     if (chrome) out.inChrome(inner);
     else inner();
   };
 
   const body = $("body")[0] ?? $.root()[0];
+  raise($, $(body as AnyNode));
   walk(body as AnyNode, false, "");
   endLine();
   return out.finish();
@@ -304,7 +373,7 @@ export function sliceMarkdown(md: string, pageTitle: string, literal = false): S
       const fence = line.trim().slice(0, 3);
       const code: string[] = [];
       while (++i < lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i]);
-      out.line(code.join("\n"));
+      out.line(unwrap(code.join("\n")));
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(\S.*)$/);
