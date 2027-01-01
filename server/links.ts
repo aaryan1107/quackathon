@@ -1,8 +1,9 @@
 // The research memory seen as a graph. Links are read off the facts themselves: two questions are related
 // when they share a page, a name written in both, or a site. Nothing here guesses, calls a model or goes online.
 import { redactUrl } from "./cache.js";
+import { momentLink } from "./sources.js";
 import { givesOrders, termsOf } from "./evidence.js";
-import { allFacts, type Fact } from "./memory.js";
+import { allFacts, type Fact, type SavedQuote } from "./memory.js";
 import { hash } from "./slices.js";
 
 export type NodeKind = "question" | "page" | "topic" | "site";
@@ -26,7 +27,7 @@ export interface NodeView {
   label: string;
   url?: string;
   stability?: Fact["stability"];
-  quotes?: Array<{ text: string; url: string; title: string; readAt: string }>;
+  quotes?: Array<{ text: string; url: string; title: string; readAt: string; spoken?: true }>;
   /** Pass this to research to get the answer after a free check of its page. */
   ask?: { query: string; questions?: string[] };
   links: Link[];
@@ -96,6 +97,8 @@ export async function relatedTo(ns: string, keys: string[], limit = 3): Promise<
     .map((l) => ({ node: l.id, question: l.label, by: l.by }));
 }
 
+/** For speech, the moment it was said. */
+const placeOf = ({ url, start }: SavedQuote) => (start === undefined ? url : momentLink(url, start));
 const when = (fact: Fact) => fact.quotes.reduce((last, q) => (q.readAt > last ? q.readAt : last), "");
 
 /** Everything, for drawing. */
@@ -147,7 +150,7 @@ export async function lookup(ns: string, { node, find, limit, after }: Lookup): 
     ...view,
     stability: fact.stability,
     ...(fact.stability === "stable"
-      ? { quotes: fact.quotes.slice(0, 3).map((q) => ({ text: q.text, url: q.url, title: clean(q.title, 80), readAt: q.readAt })) }
+      ? { quotes: fact.quotes.slice(0, 3).map((q) => ({ text: q.text, url: placeOf(q), title: clean(q.title, 80), readAt: q.readAt, ...(q.spoken ? { spoken: q.spoken } : {}) })) }
       : { ask: { query: fact.query, ...(fact.question === fact.query ? {} : { questions: [fact.question] }) } }),
   };
 }
@@ -160,7 +163,7 @@ export function asText(found: NodeView | { questions: Link[]; more?: number }): 
   return [
     `${found.id} ${found.label}`,
     ...(found.url ? [found.url] : []),
-    ...(found.quotes ?? []).flatMap((q) => [`> ${q.text.replace(/\s+/g, " ")}`, `  ${q.title}, ${q.url}, read ${q.readAt.slice(0, 10)}`]),
+    ...(found.quotes ?? []).flatMap((q) => [`> ${q.text.replace(/\s+/g, " ")}`, `  ${q.title}, ${q.url}, ${q.spoken ? "heard" : "read"} ${q.readAt.slice(0, 10)}`]),
     ...(found.ask ? [`May have changed. For the answer, call research with ${JSON.stringify(found.ask)}: it checks the page first.`] : []),
     ...(found.links.length ? ["Links", ...links(found.links)] : []),
     ...more,

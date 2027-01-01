@@ -140,6 +140,8 @@ test("with the search models, related lines stand beside a candidate and come fr
 
 test("a reply with only related lines tells the agent not to answer from them", async () => {
   const ask = (question: string) => research({ query: "Heater", questions: [question], inputs: [{ kind: "markdown", url: "https://b.example/h", content: "# Heater\n\nThe heater runs at 24 volts. The heater was replaced in May after a long delay." }], budget: { maxCalls: 0 } } as any);
+  const brief: any = await research({ query: "Heater", questions: ["Which technician replaced the heater, and why was the delay so long?"], inputs: [{ kind: "markdown", url: "https://b.example/h", content: "# Heater\n\nThe heater runs at 24 volts. The heater was replaced in May after a long delay." }], budget: { maxCalls: 0 }, detail: "brief" } as any);
+  assert.match(brief.notice, /not_found.*do not state it/);
   const none: any = await ask("Which technician replaced the heater, and why was the delay so long?");
   assert.equal(none.questions[0].answer, "not_found");
   assert(none.questions[0].near.length);
