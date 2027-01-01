@@ -132,3 +132,61 @@ test("hostile transforms stay quick", () => {
   figure(svg(Array.from({ length: 300 }, (_, i) => T(i, i, "a", `transform="${"rotate(1) ".repeat(500)}"`) + T(i, i, "b", `transform="${"rotate(".repeat(500)}"`)).join("")));
   assert.ok(Date.now() - start < 3000);
 });
+
+// A bar chart whose numbers and names stand where they are easily matched to the wrong bar.
+const lying = (draw: (city: string, orders: number, top: number) => string) => svg(each((c, v, i) => `<rect x="50" y="${40 + i * 50}" width="${v * 3}" height="20"/>${draw(c, v, 40 + i * 50)}`));
+
+test("names above lying bars and values under the names are read when the bars show what belongs together", async () => {
+  await answers(lying((c, v, top) => T(50, top - 5, c) + T(55 + v * 3, top + 14, v)), "| Noida | 72 |");
+  matched(lying((c, v, top) => T(50, top - 5, c) + T(320, top - 5, v, 'text-anchor="end"')));
+  matched(lying((c, v, top) => T(50, top - 5, c) + T(55 + v * 3, top + 14, v)).replace("</title>", `</title>${T(50, 15, "Orders by city")}`));
+  const upright = (under: (v: number) => number) => svg(each((c, v, i) => `<rect x="${x(i) - 20}" y="${y(v)}" width="40" height="${v * 1.8}"/>${T(x(i), 215, c)}${T(x(i), 230, under(v))}`));
+  matched(upright((v) => v));
+  unmatched(upright((v) => 100 - v)); // a number that the bar does not bear out may be anything
+  matched(svg(each((c, v, i) => `<rect x="${x(i) - 30}" y="${y(v)}" width="60" height="${v * 1.8}"/>${T(x(i), 215, c)}${T(x(i) - 30, y(v) - 5, v)}`)));
+});
+
+test("names below lying bars, stacks, groups, second names and lines over bars stay unread", () => {
+  for (const title of ["", T(50, 32, "Orders by city")]) unmatched(lying((c, v, top) => T(50, top + 32, c) + T(55 + v * 3, top + 14, v)).replace("</title>", `</title>${title}`));
+  unmatched(lying((c, v, top) => `<rect x="${50 + v * 3}" y="${top}" width="30" height="20"/>${T(50, top - 5, c)}${T(55 + v * 3, top + 14, v)}`));
+  const bars = (more: (v: number, i: number) => string) => svg(each((c, v, i) => `<rect x="${x(i) - 20}" y="${y(v)}" width="40" height="${v * 1.8}"/>${T(x(i), 215, c)}${more(v, i)}`));
+  unmatched(bars((v, i) => T(x(i), y(v) - 5, v) + T(x(i), 230, ["North", "South", "West", "East"][i])));
+  unmatched(bars((_, i) => T(x(i), y([20, 95, 10, 80][i]), [20, 95, 10, 80][i])));
+  unmatched(bars((v, i) => (i ? T(x(i), y(v) - 5, v) : "")));
+});
+
+test("a real number format and a name with its value in one label are read", async () => {
+  const printed = (list: string[]) => svg(names + each((_, v, i) => T(x(i), y(v), list[i])));
+  matched(svg(names + each((_, v, i) => T(x(i), [150, 140, 20, 190][i], ["369,000", "400,000", "2.17 million", "8,918"][i]))), "369,000");
+  matched(printed(["72% in 2019", "45% in 2019", "90% in 2020", "61% in 2019"]), "72% in 2019");
+  matched(printed(each((_, v) => `${v} deaths per 100,000 people|`).split("|")), "72 deaths per 100,000 people");
+  const list = (labels: string[]) => svg(labels.map((l, i) => T(200, 40 + i * 40, l)).join(""));
+  await answers(list(["Product A 72.5%", "Product B 45.1%", "Product C 30.2%"]), "Product A 72.5%", ["What value does the chart show for Product A?"]);
+  await answers(list(["Noida ($72M)", "Pune ($45M)", "Delhi ($90M)"]), "Noida ($72M)", [VALUE]);
+  for (const other of [["Noida 62", "Pune 14", "Delhi 3", "0", "50"], ["Phase 1", "Phase 2", "Step 3"], ["Jan 5", "Feb 9", "Mar 12"], ["Noida 2019", "Pune 2020", "Delhi 2021"]])
+    await open(list(other), [VALUE, "What value does the chart show for Jan?", "What value does the chart show for Phase?"]);
+});
+
+test("a letter or a repeated field name does not pick the wrong point", async () => {
+  const point = (a: string, b: number) => `<path d="M0" aria-label="a: ${a}; b: ${b}"/>`;
+  const chart = svg(point("A", 28) + point("B", 55) + point("C", 43));
+  await answers(chart, "a: B; b: 55", ["What value does the chart show for B?"]);
+  await answers(chart, "a: A; b: 28", ["What value does the chart show for A?"]);
+  const grouped = svg(["A", "B"].flatMap((c, i) => ["x", "y"].map((g, k) => `<path d="M0" aria-label="category: ${c}; value: ${i * 2 + k + 1}; group: ${g}"/>`)).join(""));
+  await answers(grouped, "category: A; value: 2; group: y", ["What value does the chart show for y in A?"]);
+  await open(grouped, ["What value does the chart show for y?"]);
+});
+
+/** matplotlib's own way: every letter a shape, numbered by its code or by its place in the font. */
+const outline = (left: number, top: number, text: string, { written = text, from = 29, turn = "" } = {}) =>
+  `<g id="text_1"><!-- ${written} --><g transform="translate(${left} ${top}) ${turn} scale(0.1 -0.1)">${[...text].map((l, i) => `<use xlink:href="#DejaVuSans-${(l.charCodeAt(0) - from).toString(16)}" transform="translate(${i * 60} 0)"/>`).join("")}</g></g>`;
+
+test("text drawn as shapes is read only when its written form fits every shape", async () => {
+  const mid = (at: number, text: string) => at - text.length * 3;
+  for (const from of [29, 0]) await answers(svg(each((c, v, i) => outline(mid(x(i), c), 220, c, { from }) + outline(mid(x(i), String(v)), y(v), String(v), { from }))), "| Noida | 72 |");
+  const draw = (more: (v: number) => { text?: string; written?: string; from?: number }) =>
+    svg(each((c, v, i) => outline(mid(x(i), c), 220, c) + outline(mid(x(i), String(v)), y(v), more(v).text ?? String(v), more(v))));
+  for (const wrong of [() => ({ written: "99" }), (v: number) => ({ written: `${v}0` }), (v: number) => ({ from: v === 45 ? 30 : 29 })]) assert.doesNotMatch(figure(draw(wrong)), /72|99|matched/);
+  assert.doesNotMatch(figure(svg(`<g opacity="0">${each((c, v, i) => outline(x(i), 220, c) + outline(x(i), y(v), String(v)))}</g>`)), /72/);
+  assert.doesNotMatch(figure(svg(`<g><!-- Noida: 72 --><g><path d="M0"/></g></g><g><!-- Pune: 45 --></g>${names}`)), /72|45/);
+});

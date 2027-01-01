@@ -43,6 +43,9 @@ const INVISIBLE = /[\u200B\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/u;
 export const stripInvisible = (text: string) => text.replace(INVISIBLE, "");
 
+/** Where the written form of text drawn as shapes is kept for the chart reader. */
+export const OUTLINED = "data-outlined-text";
+
 type Decls = Map<string, { value: string; important: boolean }>;
 const PROPS = new Set([
   "display", "visibility", "opacity", "font-size", "font", "color", "background", "background-color", "position",
@@ -226,6 +229,8 @@ export function sanitizeHtml($: cheerio.CheerioAPI): HiddenReport | null {
     if (node.type === "comment") {
       const text = (node as unknown as { data: string }).data;
       if (looksLikeInstruction(text)) note(node, "html-comment", text);
+      // matplotlib draws letters as shapes and writes the text they show above them. The chart reader checks it against the shapes.
+      else if (text.length <= 200 && $(node).parent().is("svg g")) $(node).nextAll().first().filter("g").attr(OUTLINED, text.trim());
       $(node).remove();
       return;
     }
