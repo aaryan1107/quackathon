@@ -25,7 +25,7 @@ export type MediaKind = "image" | "pdf" | "audio" | "video";
 const KINDS: Record<MediaKind, { files: RegExp; type: RegExp; most: number }> = {
   image: { files: /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i, type: /^image\/(png|jpe?g|webp|gif|bmp|tiff)$/, most: 24 * MB },
   pdf: { files: /\.pdf$/i, type: /^application\/(x-)?pdf$/, most: 24 * MB },
-  audio: { files: /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac)$/i, type: /^audio\/(?!.*mpegurl)/, most: 300 * MB },
+  audio: { files: /\.(mp3|m4a|wav|ogg|oga|opus|flac|aac|aiff?)$/i, type: /^audio\/(?!.*mpegurl)/, most: 300 * MB },
   video: { files: /\.(mp4|mov|m4v|mkv|webm)$/i, type: /^video\/(mp4|quicktime|x-m4v|x-matroska|webm)$/, most: 300 * MB },
 };
 const kinds = Object.keys(KINDS) as MediaKind[];
@@ -72,7 +72,7 @@ export interface Reading {
 const toolEnv = () => ({ PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, LANG: "C.UTF-8" });
 const run = promisify(execFile);
 /** Only the formats listed, from this file alone: a playlist could name other files or addresses. */
-const from = (file: string) => ["-protocol_whitelist", "file,pipe", "-format_whitelist", "mov,matroska,mp3,wav,ogg,flac,aac,png_pipe,jpeg_pipe,webp_pipe,gif,bmp_pipe,tiff_pipe,image2", "-i", file];
+const from = (file: string) => ["-protocol_whitelist", "file,pipe", "-format_whitelist", "mov,matroska,mp3,wav,ogg,flac,aac,aiff,png_pipe,jpeg_pipe,webp_pipe,gif,bmp_pipe,tiff_pipe,image2", "-i", file];
 
 /** A few at a time: a page of results can hold several files, and each one keeps a processor busy. */
 function queue(width: number) {
@@ -97,6 +97,8 @@ const listening = queue(1);
 async function look(file: string, kind: "image" | "pdf" | "video", name: string, tables: boolean): Promise<Reading> {
   const lack = lacking(kind === "pdf" ? "pdf" : "pictures");
   if (lack) return { parts: [], missing: [lack] };
+  // A recording is often saved as an MP4 without any picture.
+  if (kind === "video" && (await probe(file, "-select_streams", "V", "-show_entries", "stream=index").catch(() => "unknown")) === "") return { parts: [], missing: [{ reason: "nothing_to_read" }] };
   return looking(async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "ql-look-"));
     try {
@@ -177,11 +179,11 @@ let customListener: Listener | null = null;
 /** Tests swap the speech model out here. */
 export const setListener = (l: Listener | null) => void (customListener = l);
 
+const probe = async (file: string, ...what: string[]) => (await run("ffprobe", ["-v", "error", ...from(file), ...what, "-of", "csv=p=0"], { env: toolEnv(), timeout: 15 * SECOND })).stdout.trim();
 /** Seconds of sound in a file, or null when it has none. */
 async function soundLength(file: string): Promise<number | null> {
-  const probe = async (...what: string[]) => (await run("ffprobe", ["-v", "error", ...from(file), ...what, "-of", "csv=p=0"], { env: toolEnv(), timeout: 15 * SECOND })).stdout.trim();
-  if (!(await probe("-select_streams", "a", "-show_entries", "stream=index"))) return null;
-  return Number(await probe("-show_entries", "format=duration")) || 0;
+  if (!(await probe(file, "-select_streams", "a", "-show_entries", "stream=index"))) return null;
+  return Number(await probe(file, "-show_entries", "format=duration")) || 0;
 }
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -246,7 +248,7 @@ async function readMedia(file: string, kind: MediaKind, name: string, progress =
   ]);
   const parts = [...heard.parts, ...seen.parts];
   // A talk without a word on screen, or a silent screen recording, is not missing anything.
-  const missing = [...heard.missing, ...seen.missing].filter((m) => !parts.length || !["nothing_to_read", "no_speech"].includes(m.reason));
+  const missing = [...heard.missing, ...seen.missing].filter((m, i, all) => (!parts.length || !["nothing_to_read", "no_speech"].includes(m.reason)) && all.findIndex((o) => o.reason === m.reason) === i);
   return { parts, missing };
 }
 

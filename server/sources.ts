@@ -48,6 +48,8 @@ export interface Doc {
   slices: DocSlice[];
   media: MediaSlice[];
   pictures?: Picture[];
+  /** The page's own caption files and transcript pages. */
+  transcripts?: string[];
   tokens: number;
   next: string | null;
   /** Position in a pagination chain, from 1. */
@@ -79,6 +81,8 @@ export interface Upload {
   tool?: string;
 }
 
+/** Videos on other sites are not downloaded. Whoever holds the file can have it read here. */
+export const LOCAL_COPY = ['{"kind":"file","path":"<the recording, in a QUACK_MEDIA_DIRS folder>"}'];
 /** A source could not be read. The reason is a code: provider text is never passed on. */
 export class ReadError extends Error {
   constructor(readonly reason: string, readonly needs?: string[]) {
@@ -140,6 +144,7 @@ export function fromPage(raw: RawPage, via: Doc["via"], fetchedAt: string, fromA
     slices: page.slices,
     media: page.media,
     ...(page.pictures.length ? { pictures: page.pictures } : {}),
+    ...(page.transcripts.length ? { transcripts: page.transcripts } : {}),
     next: page.next,
     hiddenInstructions: page.hidden.instructions,
   });
@@ -359,6 +364,8 @@ async function readDirect(url: string, sameOriginOnly: boolean): Promise<Doc> {
       if (!doc) throw new ReadError("not_text");
       return { ...doc, url: cited(url, doc.url) };
     }
+    if (/\.(vtt|srt)$/i.test(new URL(at).pathname) && body.text.includes("-->"))
+      return { ...fromUpload({ kind: "transcript", url: cited(url, at), title: "Captions from the page", content: body.text, truncated: body.truncated }), via: "direct", fetchedAt: call.fetchedAt };
     if (/json$/.test(body.type ?? "")) {
       const data = JSON.parse(body.text);
       const list = Object.values(data ?? {}).find((v) => Array.isArray(v) && v.length && typeof v[0] === "object");
@@ -441,7 +448,7 @@ export async function readMedia(url: string, title: string): Promise<Doc> {
   const got = await transcript({ mediaUrl: url, mediaKind: classifyMediaKind(url) }).catch((err) => {
     if (err?.status === 503) throw new ReadError("transcript_pending");
     if (err instanceof CallError) throw err;
-    throw new ReadError("speech_unavailable");
+    throw new ReadError("speech_unavailable", LOCAL_COPY);
   });
   const fetchedAt = new Date().toISOString();
   if (got.warnings.length)

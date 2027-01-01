@@ -137,7 +137,7 @@ function fetchOnce(url: string, signal?: AbortSignal): Promise<DirectResponse> {
           res.destroy();
           return resolve({ status, body: { html: "" } });
         }
-        if (!/html|^text\/(plain|markdown)$|json$/.test(type)) {
+        if (!/html|^text\/(plain|markdown|vtt)$|json$/.test(type) && !/\.(vtt|srt)$/i.test(new URL(url).pathname)) {
           res.destroy();
           return resolve({ status, body: { type } });
         }

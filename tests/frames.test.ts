@@ -64,7 +64,7 @@ test("the same words on many frames are quoted once", async (t) => {
 // The stand-in for Tesseract prints the words it is given, so these tests do not depend on how well a picture is read.
 type Cell = [text: string, x: number, y: number, paragraph?: number];
 const tsv = (cells: Cell[]) =>
-  cells.map(([text, x, y, paragraph = y], i) => [5, 1, paragraph, 1, y, i + 1, x, y, text.length * 12, 20, 90, text].join("\t")).join("\n") + "\n";
+  cells.map(([text, x, y, paragraph = y], i) => [5, 1, paragraph, 1, y, i + 1, x, y, text.length * 12, 20, 96, text].join("\t")).join("\n") + "\n";
 
 /** Converts a video of twelve different frames. `chart` is what the stand-in does when asked to read a chart. */
 function convert(t: TestContext, cells: Cell[], chart = "exit 0") {

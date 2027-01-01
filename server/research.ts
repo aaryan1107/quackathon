@@ -21,7 +21,7 @@ import { reader } from "./neural.js";
 import { cosine, embed, semanticEnabled } from "./semantic.js";
 import { countTokens, hash } from "./slices.js";
 import { allSnapshots, isRevoked, isSuperseded, latestSnapshot, readJson, saveSnapshot, snapshotById, writeJson } from "./snapshots.js";
-import { fromSpecialist, fromUpload, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
+import { fromSpecialist, fromUpload, LOCAL_COPY, momentLink, ReadError, readMedia, readUrl, sameVersion, type Doc, type Input, type Upload } from "./sources.js";
 
 interface Question extends Plain {
   /** The earlier question, in other words, whose saved finding answers this one. */
@@ -522,7 +522,7 @@ async function readPage(ns: string, state: State, meter: Meter, url: string, aga
   try {
     const doc = await getDoc(ns, state, meter, url);
     const index = addDoc(state, doc);
-    if (doc.kind === "page_description") state.failures.push({ url, reason: "speech_unavailable" });
+    if (doc.kind === "page_description") state.failures.push({ url, reason: "speech_unavailable", needs: LOCAL_COPY });
     for (const part of doc.missing ?? []) state.failures.push({ url, ...part });
     startChain(state, index, url);
   } catch (err) {
@@ -778,6 +778,13 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
   }
   if (!open.length) return false;
 
+  // What the page wrote down of its recordings is quick to read and exact, so it comes before listening.
+  const written = state.docs.flatMap((d) => (d && (state.web || d.via !== "upload") ? (d.transcripts ?? []) : [])).find((url) => !state.read.includes(pageId(url)) && isPublicHost(URL.parse(url)?.hostname ?? ""));
+  if (written && state.done.filter((d) => d === "transcript").length < 2) {
+    state.done.push("transcript");
+    await readPage(ns, state, meter, written, () => state.done.splice(state.done.lastIndexOf("transcript"), 1));
+    return true;
+  }
   if (open.some((q) => SPOKEN.test(q.text)) || SPOKEN.test(state.query)) {
     // What an upload embeds may be private. It is followed only when the web is in scope.
     const media = state.docs.flatMap((d) => (d && (state.web || d.via !== "upload") ? d.media : [])).find((m) => !state.read.includes(pageId(m.url)) && isPublicHost(URL.parse(m.url)?.hostname ?? ""));
@@ -788,9 +795,13 @@ async function advance(ns: string, state: State, meter: Meter, open: Question[])
     }
   }
   // A page often puts its numbers in a picture. At most two are read, those whose own caption fits the question best.
-  const pictured = open.filter((q) => PICTURED.test(q.text));
-  if (pictured.length && state.done.filter((d) => d === "picture").length < 2) {
-    const fits = (label: string) => Math.max(...pictured.map((q) => queryTerms(q.text).filter((t) => !PICTURED.test(t) && queryTerms(label).includes(t)).length));
+  // Few people write "in the picture", so without such a word a caption that holds most of the question is enough.
+  if (state.done.filter((d) => d === "picture").length < 2) {
+    const fits = (label: string) => Math.max(...open.map((q) => {
+      const asked = queryTerms(q.text).filter((t) => !PICTURED.test(t));
+      const named = asked.filter((t) => queryTerms(label).includes(t)).length;
+      return PICTURED.test(q.text) || (named >= 2 && named >= asked.length * 0.6) ? named : 0;
+    }));
     const [picture] = state.docs
       .flatMap((d) => (d && (state.web || d.via !== "upload") ? (d.pictures ?? []) : []))
       .filter((p) => !state.read.includes(pageId(p.url)) && isPublicHost(URL.parse(p.url)?.hostname ?? ""))
@@ -993,7 +1004,8 @@ function buildMap(state: State, ranking: Ranking, meter: Meter, hybrid: boolean,
   for (const note of state.notes) gap({ source: `s${note.doc + 1}`, reason: note.reason });
   docs.forEach((d, i) => {
     if (!d) return;
-    if (d.partial) gap({ source: `s${i + 1}`, reason: "partial_source" }, usedDocs.has(i) || unresolved);
+    const partly = /OCR$/.test(d.tool ?? "") ? "read_off_picture" : d.tool === "local speech" ? "partly_heard" : "partial_source";
+    if (d.partial) gap({ source: `s${i + 1}`, reason: partly }, usedDocs.has(i) || unresolved);
     if (d.stale) gap({ source: `s${i + 1}`, reason: "stale_copy" }, usedDocs.has(i) || unresolved);
     // Asked about that very version, the page is the right one.
     if (d.outdated && usedDocs.has(i) && !(state.version && d.version)) gap({ source: `s${i + 1}`, reason: d.outdated }, false);

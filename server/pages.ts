@@ -4,6 +4,7 @@ import {
   detectAuthWall, detectWall,
   detectMediaEmbeds,
   detectPictures,
+  detectTranscripts,
   type Picture,
   type MediaSlice,
   type WarningItem,
@@ -43,6 +44,7 @@ export interface Page {
   slices: Slice[];
   media: MediaSlice[];
   pictures: Picture[];
+  transcripts: string[];
   /** The page's own visible link to its next page, on the same origin. */
   next: string | null;
 }
@@ -127,6 +129,7 @@ export function parsePage(raw: RawPage): Page {
     $("title").first().text().replace(/\s+/g, " ").trim() || raw.title || $("h1").first().text().trim() || raw.url;
   const media = html ? detectMediaEmbeds($, raw.url) : [];
   const pictures = html ? detectPictures($, raw.url) : [];
+  const transcripts = html ? detectTranscripts($, raw.url) : [];
   let slices = html ? sliceHtml($, title) : [];
   let next = html ? nextLink($, raw.url) : null;
 
@@ -197,6 +200,7 @@ export function parsePage(raw: RawPage): Page {
     slices,
     media,
     pictures,
+    transcripts,
     next,
   };
 }

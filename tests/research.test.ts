@@ -459,7 +459,7 @@ test("8 media: a title is not speech, and an on-screen question stays open", asy
   const title = await research({ query: "Where is the export control?", inputs: [{ url }] });
   assert.deepEqual(title.questions[0].candidates, []);
   assert.equal(title.sources[0].kind, "page_description");
-  assert(gap(title, "speech_unavailable"));
+  assert.match(gap(title, "speech_unavailable").needs[0], /"kind":"file"/, "says what the agent can do instead");
   assert.notEqual(title.status, "found");
   const visual = await research({
     query: "What value does the chart on screen show for revenue?",

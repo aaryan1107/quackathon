@@ -134,6 +134,20 @@ export function detectPictures($: cheerio.CheerioAPI, pageUrl: string): Picture[
   return [...found.values()].slice(0, 20);
 }
 
+const TRANSCRIPT = /^\W*(?:(?:read|view|see|open|download|get|show|the|a|full|complete|episode|video|audio|podcast|interview|text|english) )*transcript\b(?! (?:request|service|fee|order))/i;
+/** What the page itself wrote down of its recordings: caption files and links to a transcript. Better than any listening. */
+export function detectTranscripts($: cheerio.CheerioAPI, pageUrl: string): string[] {
+  const tracks = $("video track[src], audio track[src]").toArray().filter((t) => /^(captions|subtitles)?$/i.test($(t).attr("kind") ?? ""));
+  const english = tracks.filter((t) => /^en\b/i.test($(t).attr("srclang") ?? ""));
+  const links = $("a[href]").toArray().filter((a) => /\.(vtt|srt)$/i.test(URL.parse($(a).attr("href")!, pageUrl)?.pathname ?? "") || TRANSCRIPT.test($(a).text()));
+  const here = pageUrl.split("#")[0];
+  const found = [...(english.length ? english : tracks.slice(0, 1)).map((t) => $(t).attr("src")!), ...links.map((a) => $(a).attr("href")!)]
+    .map((href) => URL.parse(href, pageUrl))
+    .filter((url) => url?.protocol === "https:" && url.href.split("#")[0] !== here)
+    .map((url) => url!.href.split("#")[0]);
+  return [...new Set(found)].slice(0, 8);
+}
+
 export function detectMediaEmbeds($: cheerio.CheerioAPI, pageUrl: string): MediaSlice[] {
   const embeds: MediaSlice[] = [];
   const seen = new Set<string>();

@@ -41,29 +41,49 @@ async function each<T, R>(items: T[], work: (item: T) => Promise<R>): Promise<R[
 const REBUILD = process.argv.includes("--tables");
 type Line = { text: string; box: number[] };
 type Page = { page: number; method: string; lines: Line[]; text?: string; chartSkippedForTime?: true };
-type Scan = { words: Line[]; lines: Array<Line & { paragraph: string }> };
+type Scan = { width: number; words: Array<Line & { sure: number }>; lines: Array<Line & { paragraph: string; words: Line[] }> };
 async function ocr(image: Buffer, mode: string[] = [], until = deadline): Promise<Scan> {
   const tsv = (await command("tesseract", ["stdin", "stdout", "-l", "eng", ...mode, "tsv"], image, until)).toString();
-  const found: Scan = { words: [], lines: [] };
+  const found: Scan = { width: 0, words: [], lines: [] };
   let id = "";
   for (const row of tsv.split("\n")) {
     const fields = row.split("\t");
     const [x, y, w, h] = fields.slice(6, 10).map(Number);
+    if (fields[0] === "1") found.width = w;
     if (fields[0] !== "5" || !fields[11]?.trim()) continue;
-    const word = { text: fields[11].trim(), box: [x, y, x + w, y + h] };
+    const word = { text: fields[11].trim(), box: [x, y, x + w, y + h], sure: Number(fields[10]) };
     found.words.push(word);
     const last = found.lines.at(-1);
     if (last && id === fields.slice(1, 5).join()) {
       last.text += " " + word.text;
+      last.words.push(word);
       last.box = [Math.min(last.box[0], x), Math.min(last.box[1], y), Math.max(last.box[2], x + w), Math.max(last.box[3], y + h)];
-    } else found.lines.push({ ...word, paragraph: fields.slice(1, 4).join() });
+    } else found.lines.push({ text: word.text, box: word.box, words: [word], paragraph: fields.slice(1, 4).join() });
     id = fields.slice(1, 5).join();
   }
   return found;
 }
+/** One reading this sure was never wrong in the trial described in docs/EXTRACTION.md, and two readings this sure seldom were. */
+const SURE = 95;
+const AGREED = 70;
+/** A misread digit looks like a fact, so a number counts only when a second reading at another size gives the same one. */
+async function checkNumbers(scan: Scan, image: Buffer): Promise<Scan> {
+  const doubtful = scan.words.filter((w) => /\d/.test(w.text) && w.sure < SURE);
+  if (!doubtful.length) return scan;
+  const until = deadline - 5000;
+  const again = await command("ffmpeg", ["-nostdin", "-v", "error", "-i", "pipe:0", "-vf", "scale='iw*if(lt(iw,1000),3,if(lt(iw,2500),1.5,0.75))':-1:flags=lanczos,format=gray", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "pipe:1"], image, until)
+    .then((larger) => ocr(larger, [], until)).catch(() => null);
+  for (const word of doubtful) {
+    const [x, y] = [0, 1].map((i) => ((word.box[i] + word.box[i + 2]) / 2) * ((again?.width ?? 0) / scan.width));
+    const same = again?.words.find(({ box }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]);
+    if (same?.text !== word.text || Math.min(same.sure, word.sure) < AGREED) word.text = "[unclear]";
+  }
+  for (const line of scan.lines) line.text = line.words.map((w) => w.text).join(" ");
+  return scan;
+}
 /** What a picture says: its text and its tables. */
 async function readImage(image: Buffer) {
-  const scan = await ocr(image);
+  const scan = await checkNumbers(await ocr(image), image);
   // An empty cell in a picture may be text that was missed, so it is not shown as empty.
   return { ...scan, text: pageText(scan.lines, REBUILD ? scan.words : [], "(nothing read)") };
 }
@@ -74,7 +94,7 @@ async function readImage(image: Buffer) {
  */
 async function addChart(found: Awaited<ReturnType<typeof readImage>>, image: Buffer): Promise<boolean> {
   const { words } = found;
-  if (!REBUILD || tables(words).length || words.length > 150 || !words.some((w) => /\d/.test(w.text))) return false;
+  if (!REBUILD || tables(words).length || words.length > 150 || !words.some((w) => /\d|\[unclear\]/.test(w.text))) return false;
   const start = Date.now();
   // Stops early enough that the rest of the run can still finish.
   const until = Math.min(start + chartTime, deadline - 5000);
