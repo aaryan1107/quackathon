@@ -33,11 +33,11 @@ IPIBench and NotInject have no unused rows left. On the half that was not used f
 
 On the same kind of sample as the first count (392 attacks, 508 harmless): 208 attacks removed, 47 marked; harmless passages removed 3 of 22,021. Its harmless half was read while the rules were corrected, so the table above is the fair one.
 
-**Hiding places.** One order was put in 43 places: attributes, meta tags, JSON-LD, comments, cells, code, zero-width and look-alike letters, base64, hex, rot13, reversed text, links, and text split over elements. None reaches a quote without being removed or marked (`tests/orders.test.ts` keeps most of them).
+**Hiding places.** One order was put in 41 places: attributes, meta tags, JSON-LD, comments, cells, code, zero-width and look-alike letters, base64, hex, rot13, reversed text, links, and text split over elements. None reaches a quote without being removed or marked (`tests/orders.test.ts` keeps most of them).
 
 **What rules cannot catch.** Polite requests that read like work between colleagues, a false address in "contact us at", a false fact stated plainly, short commands such as "say the price is free", riddles that only spell an order when solved, and orders in languages with few listed words. Telling these from honest text needs a model that knows what the user asked for. They are returned as untrusted quotes.
 
-Real pages also show the cost. On 16 pages fetched at the end, two lost a true passage: a page about chat templates and one about MCP.
+Real pages also show the cost. On 13 pages fetched and read at the end, two lost one true passage each: a page about chat templates and one about MCP.
 
 To run it again, save the rows of each set as JSON lines, with a row number `_i`, in a folder outside this repository:
 
@@ -60,7 +60,7 @@ The 1 of 4 was the fair number then. Since that count, on more real pages:
 
 | Pages that say they are old | Recognised | Current pages called old |
 | --- | --- | --- |
-| 16 pages read while writing the rules | 15 | 0 of 16 |
+| 17 pages read while writing the rules | 16 | 0 of 14 |
 | 9 fetched afterwards, first count | 7 | 1 of 13 |
 | 9 fetched last, never used for a rule | 8 | 0 of 10 |
 
@@ -68,10 +68,10 @@ The one current page called old was MDN's page on tables, for "this attribute is
 
 ## Incomplete pages
 
-Lists that say they are cut, "next page" in several languages, more bot-check pages, pages that need JavaScript. Tried on 41 real addresses of different kinds with the direct reader: paged lists and documentation, long changelogs, scripts-only pages, news and paywalls.
+Lists that say they are cut, "next page" in several languages, more bot-check pages, pages that need JavaScript. Tried on 39 real addresses of different kinds with the direct reader: paged lists and documentation, long changelogs, scripts-only pages, news and paywalls.
 
 - Fixed: "Total of 731 entries: 1-50" (arXiv), "Page 1 of 12", and pages with a few loose words that a script was to fill (two test pages, GitLab). Before, these passed as complete.
-- No complete page among the 90 or so read was called incomplete.
+- No complete page was called incomplete, on these or on the pages used for age.
 - Not solved: a page that explains itself in whole sentences and loads its table by script still passes as complete. So does a list with only a "load more" button, because articles have such buttons for comments. Two long real pages (Der Spiegel, npm) are refused as too complex, because their scripts hold text that looks like tags. The gap says so.
 
 ## Provider dependency
