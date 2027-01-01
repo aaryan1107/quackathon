@@ -4,8 +4,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** nothing. PRs 56 to 63 are merged. PR 47 stays out of this version.
-- **Next:** the video, then submit before 1 January 2027, 8 PM. The script, live run first, is in the shared Notion page and in `docs/VIDEO_SCRIPT.md`.
+- **Doing:** nothing. The video is submitted. PRs 56 to 64 are merged. PR 47 stays out of this version.
+- **Next:** nothing before the results.
 - **Blocked:** nothing.
 - **Ideas for later, not needed now:** Verify that understands reworded claims, more conditions shown, speech and images, matching reworded questions in memory.
 
@@ -13,6 +13,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 1 Jan | README rewritten after the submission: results first, pictures, an example that was run, settings and limits. The product code is unchanged. Checked on a fresh clone: 793 of 795 tests pass, 0 fail, 2 skipped | `README.md`, `docs/images/` |
+| 1 Jan | The website links our LinkedIn and X posts | `site-paper/` |
 | 1 Jan | Second round of four AI judges on the final version: 7.6 of 10 on average, 7.5 in the first round. Details below | This file, "Scores from four AI judges" |
 | 1 Jan | The website shows which live answers came through Produck apps, 64 of 70, and the cut-out box is never empty | PR 63, `site-paper/` |
 | 1 Jan | The video script puts the live Produck run first, as all four judges asked | PR 62, `docs/VIDEO_SCRIPT.md` |
