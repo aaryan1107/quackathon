@@ -76,8 +76,9 @@ function raise($: cheerio.CheerioAPI, root: cheerio.Cheerio<AnyNode>) {
     // What stands right before it, which may be inside other marks: 2<small><sup>31</sup></small>.
     let node: AnyNode | null = sup;
     while (node && !node.prev && node.parent && INLINE.has(tag(node.parent as AnyNode))) node = node.parent as AnyNode;
-    const before = node?.prev ? $(node.prev).text() : "";
-    if (!/\d$/.test(before)) return;
+    node = node?.prev ?? null;
+    while (node && "children" in node && node.children.length) node = node.children.at(-1)!;
+    if (node?.type !== "text" || !/\d$/.test((node as unknown as { data: string }).data)) return;
     // "1<sup>1</sup>/<sub>2</sub>" is one and a half.
     const next = sup.next ? $(sup.next).text() : "";
     $(sup).text((/^\s*[/⁄]/.test(next) ? " " : "^") + power);
