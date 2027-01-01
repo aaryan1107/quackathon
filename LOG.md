@@ -4,8 +4,8 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 ## Right now
 
-- **Doing:** nothing. PR 59 is merged, with 56, 57 and 58 in it. PR 47 stays out of this version.
-- **Next:** the video, then submit before 1 January 2027, 8 PM. The script is in the shared Notion page.
+- **Doing:** nothing. PRs 56 to 63 are merged. PR 47 stays out of this version.
+- **Next:** the video, then submit before 1 January 2027, 8 PM. The script, live run first, is in the shared Notion page and in `docs/VIDEO_SCRIPT.md`.
 - **Blocked:** nothing.
 - **Ideas for later, not needed now:** Verify that understands reworded claims, more conditions shown, speech and images, matching reworded questions in memory.
 
@@ -13,6 +13,10 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 1 Jan | Second round of four AI judges on the final version: 7.6 of 10 on average, 7.5 in the first round. Details below | This file, "Scores from four AI judges" |
+| 1 Jan | The website shows which live answers came through Produck apps, 64 of 70, and the cut-out box is never empty | PR 63, `site-paper/` |
+| 1 Jan | The video script puts the live Produck run first, as all four judges asked | PR 62, `docs/VIDEO_SCRIPT.md` |
+| 1 Jan | After the first round: the site and the reports say exactly what each live set was checked against | PR 61 |
 | 1 Jan | Last live round on new questions: 103 of 110 right. Exchange rates 20/20, GitHub 39/40, weather 18/20, Google positions 26/30. Open questions stay the weak spot: 8 of 40 offered, 14 of 40 in the reply | `bench/produck/README.md` |
 | 1 Jan | Fixed on the way: words in a search phrase were taken for column names, long search rows lost their last columns, and a question on a page could be offered as its own answer | `server/evidence.ts`, `server/apps.ts` |
 | 1 Jan | One question at a time: 498 source tokens against 5,503, and the right sentence in the reply for 51 of 56 | `bench/real/README.md` |
@@ -87,6 +91,31 @@ What we are doing, what is done, which problems came up and how each was solved.
 | Questions got an answer the page does not give | Near-miss tests | Any passage on the topic counted | A candidate must state the kind of fact asked for |
 | Our own test runner reported three false failures | Checking failures before reporting them | Each step got a new project name | Keep the name for the whole task |
 | GitHub rejected a push | Push error | The commit held a private email address | Commit with the no-reply address |
+
+## Scores from four AI judges
+
+These are AI models playing a strict hackathon judge. They are not the event's judges. Each got the same brief and the same evidence: the write-up, the script, the reports, part of the code and the website. None saw another's answer. Out of 10:
+
+| Category | Opus | Gemini Neon | Grok 4.7 | DeepSeek | Round 2 | Round 1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Problem and usefulness | 7.5 | 7.5 | 7.2 | 8.0 | 7.6 | 7.7 |
+| Originality | 6.5 | 7.0 | 6.9 | 6.5 | 6.7 | 6.4 |
+| Architecture | 7.5 | 6.8 | 7.7 | 8.5 | 7.6 | 7.7 |
+| Engineering quality | 8.3 | 7.8 | 8.2 | 8.5 | 8.2 | 8.4 |
+| Working | 6.8 | 6.7 | 7.4 | 7.5 | 7.1 | 7.3 |
+| Honest claims | 7.3 | 7.2 | 7.5 | 8.0 | 7.5 | 7.5 |
+| Design | 7.6 | 8.3 | 7.8 | 7.0 | 7.7 | 7.9 |
+| Use of Produck | 7.5 | 8.0 | 8.4 | 8.5 | 8.1 | 7.9 |
+| Dynamic discovery | 7.5 | 7.8 | 7.1 | 8.5 | 7.7 | 7.4 |
+| Demo and pitch | 6.8 | 7.6 | 7.5 | 8.0 | 7.5 | 6.5 |
+| **Average, round 2** | **7.3** | **7.5** | **7.6** | **7.9** | **7.6** | |
+| Average, round 1 | 6.6 | 7.4 | 7.7 | 8.2 | | 7.5 |
+
+- **When:** both on 1 January. Round 1 was on the version before PR 61, round 2 on `c332158`, before PR 63.
+- **How round 2 was kept apart:** a new folder for each judge, no project notes, the first scores locked away, and a line about the earlier reviews removed from their copy of the script. In round 1, Opus ran inside the working session.
+- **How to read it:** a change of 0.1 is within chance. The demo script is the clear gain. DeepSeek cannot open images, so it judged the design from the text.
+- **Strongest, in their words:** real Produck calls to two apps in one request, and careful measuring.
+- **Weakest:** questions worded unlike the page. On the blind set the right sentence was offered for 15 of 100.
 
 ## Live checks
 
