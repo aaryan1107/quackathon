@@ -7,8 +7,8 @@ Questions and claim pairs that people outside this project wrote and labelled, o
 | `fresh1` | 100 answerable and 100 unanswerable questions over 87 documents, 50 true and 100 wrong claim pairs | `80de4b44987827c4eb69dea6c7e56430abed79268ad81bcf08bf9690a12893df` |
 | `fresh2` | 60 answerable and 50 unanswerable questions, research papers only, for models trained on SQuAD | `6d417130cb00cb37639b226d63d52775f4f645f3be1ed91c74932347002d133e` |
 | `fresh3` | **scored once, now used:** 140 answerable and 100 unanswerable questions over 214 documents (174 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `fc2e9b7f5d1a768507f3047218ed782ffee3a9b265fd1ed632d698bd2fa91878` |
-| `fresh4` | **locked, not scored:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
-| `fresh5` | **locked, not scored:** 300 true and 600 wrong claim pairs (450 PAWS, 450 VitaminC) | `afab4144aa7b5e6da92a2a7c6d1beb9ce8d5db70edede33b713ef20b1a7a2800` |
+| `fresh4` | **scored once, now used:** 160 answerable and 90 unanswerable questions over 221 documents (181 research papers, 40 IBM support pages), 50 true and 100 wrong claim pairs | `2f335a365cf89a7bc199dc3d95e9ae88771ff1d40e1f65267f5eabb9859f4382` |
+| `fresh5` | **scored once, now used:** 300 true and 600 wrong claim pairs (450 PAWS, 450 VitaminC) | `afab4144aa7b5e6da92a2a7c6d1beb9ce8d5db70edede33b713ef20b1a7a2800` |
 
 `fresh3` shares no document, claim pair or Wikipedia page with the other two. One claim sentence appears in both, with other evidence. Most of its paper questions were labelled by one annotator, where the other sets need two. Its support pages have answerable questions only.
 
@@ -86,3 +86,32 @@ Claude then read all wrong and invented answers, knowing which version gave each
 On `fresh1` and `fresh2`, which had been used before, the same comparison gave 39/100 and 62/98.
 
 For `fresh4` the answers will be read without showing which version they come from.
+
+### Result on `fresh4` and `fresh5`
+
+One session on 1 January 2027, 11:54 to 12:24 IST, quiet GPU, no failed request. The new version is `7c62370`.
+
+| `fresh4`, 160 answerable and 90 unanswerable | `35f4eaa` words only | `35f4eaa` readers on | `189c0ee` | `7c62370` |
+| --- | ---: | ---: | ---: | ---: |
+| Right candidate | 14/160 | 19/160 | 21/160 | 38/160 |
+| Right evidence anywhere in the reply | 58/160 | 59/160 | 69/160 | 90/160 |
+| Unanswerable questions given a candidate | 26/90 | 15/90 | 20/90 | 28/90 |
+| Candidates that were right | 14/132 | 19/107 | 21/103 | 39/181 |
+| Papers only, right candidate | 12/120 | 16/120 | 18/120 | 34/120 |
+| Papers only, right evidence | 45/120 | 47/120 | 54/120 | 73/120 |
+| Support pages only, right evidence | 13/40 | 12/40 | 15/40 | 17/40 |
+| Wrong claims passed as supported, of 100 | 2 | 2 | 2 | 2 |
+| Tokens per reply | 378 | 369 | 364 | 471 |
+| Median time | 0.04 s | 0.5 s | 1.9 s | 3.9 s |
+
+- Against `189c0ee` the new version gains 19 right candidates and loses 2, and gains 27 on evidence and loses 6 (both p below 0.001).
+- It also offers more candidates on unanswerable questions: 12 more and 4 fewer than `189c0ee` (p = 0.08), 15 more and 2 fewer than `35f4eaa` with its readers (p = 0.002). Read without showing the version, 17 of 28 are real errors, against 11 of 20 and 8 of 15. In the others the quote answers the question or may do so.
+- Nearly all of the gain is on papers, a kind the search model was tuned on. On support pages it is 17/40 against 15/40.
+- The search step did not finish in time for 5 of 250 questions. Most documents here have one question, so most times include reading a new page.
+
+| `fresh5`, 300 true and 600 wrong claim pairs | `35f4eaa` | `7c62370` | `7c62370`, new rule off |
+| --- | ---: | ---: | ---: |
+| True pairs recognised | 7/300 | 12/300 | 7/300 |
+| Wrong pairs passed as supported | 1/600 | 1/600 | 1/600 |
+
+The new rule adds 5 true pairs and no wrong one. The wrong pair passes in every version, so an older rule lets it through. The plan said that no wrong pair may pass, so by that rule the new check stays out of the verdict. Together with the 2 pairs in `fresh4`, main passes 3 of 700 wrong pairs here, all from PAWS. On reading, all three are real errors: two swap the names of two people, one mixes up a road description.
