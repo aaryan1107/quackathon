@@ -4,7 +4,7 @@
 
 Built for the Produck Quackathon. It works over MCP, over HTTP and in a local workbench.
 
-[Website](https://aaryan1107.github.io/quackathon/) · Posts on [LinkedIn](https://lnkd.in/p/gbrVbPfF) and [X](https://x.com/KansalAaryan/status/2138998560062656929) · [How it was measured](#results) · [Build log](LOG.md)
+[Website](https://aaryan1107.github.io/quackathon/) · Posts on [LinkedIn](https://lnkd.in/p/gbrVbPfF), [X](https://x.com/KansalAaryan/status/2138998560062656929) and [our build story on X](https://x.com/chammiose/status/2139291102033465751) · [How it was measured](#results) · [Build log](LOG.md)
 
 [![The QuackLens website: 1,461 tokens with QuackLens beside the 5,504 tokens of the whole article](docs/images/website.webp)](https://aaryan1107.github.io/quackathon/)
 

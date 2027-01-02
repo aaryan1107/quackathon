@@ -13,6 +13,7 @@ What we are doing, what is done, which problems came up and how each was solved.
 
 | When | What | Where |
 | --- | --- | --- |
+| 2 Jan | A second X post, the build story, is linked from the website and the README | `site-paper/`, `README.md` |
 | 1 Jan | README rewritten after the submission: results first, pictures, an example that was run, settings and limits. The product code is unchanged. Checked on a fresh clone: 793 of 795 tests pass, 0 fail, 2 skipped | `README.md`, `docs/images/` |
 | 1 Jan | The website links our LinkedIn and X posts | `site-paper/` |
 | 1 Jan | Second round of four AI judges on the final version: 7.6 of 10 on average, 7.5 in the first round. Details below | This file, "Scores from four AI judges" |
